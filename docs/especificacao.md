@@ -211,7 +211,7 @@ O projeto é um monorepo Gradle com seis módulos. A regra central: a lógica de
 2. `ScanDevice` pede o inventário de apps ao `AppInventory`.
 3. Cada `SignalCollector` devolve os sinais de cada app.
 4. O `RiskScorer` (domínio puro) calcula score e nível.
-5. O resultado é gravado como nova varredura e comparado com a anterior.
+5. O resultado é gravado como nova varredura (SPEC-018) e comparado com a anterior (SPEC-050).
 6. A interface observa o repositório e se atualiza.
 
 **Contratos principais do domínio**
@@ -243,7 +243,7 @@ interface CardReader { suspend fun read(tag: NfcTagHandle): CardReadResult }
 | Sinal | API do Android |
 | --- | --- |
 | Inventário | Cinco etapas: `PackageManager.getInstalledPackages` sem flags, filtrando apps com `FLAG_SYSTEM` ou `FLAG_UPDATED_SYSTEM_APP` e o pacote do próprio app; uma consulta dos serviços de HCE de todos os pacotes (linha S3); uma leitura dos serviços de acessibilidade ligados (linha S4); a consulta do pagamento padrão (linha S7); depois `getPackageInfo` de cada app de usuário com permissões e serviços (inclusive desligados) e o instalador |
-| S1 origem | O inventário lê `getInstallSourceInfo().installingPackageName` (API 30+) ou `getInstallerPackageName` (abaixo). `InstallSourceCollector(trustedInstallers, knownBankPackages, knownCloneApps)` compara exatamente os campos já lidos: loja OU (banco E clonador) dispensa S1; nulo gera S1. Três conjuntos obrigatórios e copiados; montagem no Hilt pela SPEC-018 (ADR-017, SPEC-019) |
+| S1 origem | O inventário lê `getInstallSourceInfo().installingPackageName` (API 30+) ou `getInstallerPackageName` (abaixo). `InstallSourceCollector(trustedInstallers, knownBankPackages, knownCloneApps)` compara exatamente os campos já lidos: loja OU (banco E clonador) dispensa S1; nulo gera S1. Três conjuntos obrigatórios e copiados, montados dentro do provider da lista de coletores no Hilt do `app` (`DetectionModule`, SPEC-018; ADR-017, SPEC-019) |
 | S2 NFC | `android.permission.NFC` em `requestedPermissions` |
 | S3 HCE | Uma consulta `queryIntentServices` por varredura com a ação `android.nfc.cardemulation.action.HOST_APDU_SERVICE` e `MATCH_DISABLED_COMPONENTS`, ficando com os serviços que exigem `android.permission.BIND_NFC_SERVICE` (inclusive desligados). Off-host e NFC-F não contam; não exige serviço exportado, meta-data nem a permissão `NFC` no pacote (ADR-018) |
 | S4 acessibilidade | Uma leitura de `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES` por varredura: o que o usuário ligou, inclusive um serviço que caiu. Cada entrada passa por `ComponentName.unflattenFromString` (formatos completo e curto); vazias e inválidas são ignoradas; agrupado por pacote e cruzado com os apps de usuário, sem exigir a classe entre os serviços declarados. Chave nula = nenhum serviço ligado. Legível sem permissão da API 26 à 36. Substitui o `AccessibilityManager.getEnabledAccessibilityServiceList`, que só lista os conectados (ADR-019) |

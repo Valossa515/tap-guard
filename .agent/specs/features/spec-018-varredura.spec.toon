@@ -2,12 +2,13 @@
 # .agent/specs/features/spec-018-varredura.spec.toon
 # SPEC-018 (issue #14) – interface library: outputs.*.status e o resultado devolvido ou a excecao propagada ou a falha do build
 # Emenda 1.1 (2026-11-27 revisao do architect; sem mudanca de comportamento): TrustedAppsRepository vira TrustedAppRepository (singular como ScanRepository e os DAOs); AC-029 pedido pelo usuario no BATCH-04 (nove sinais no ScanReport pelo grafo real); estimativas por arquivo no documento de arquitetura (nenhum batch passa de 500)
+# Emenda 1.2 (2026-11-30 decisao do usuario no review do BATCH-04; sem mudanca de comportamento): BR-013 troca sem aquecimento por cronometra so a chamada do ScanDevice; o aquecimento do JVM e do Robolectric nao e controlado e a medida em aparelho fica na SPEC-022 (medido: a frio 0.61 a 0.77 s; dentro da classe 0.26 a 0.28 s; comentario na #17)
 # Decisoes do usuario em 2026-11-27: retencao pela ordem de gravacao (id); finishedAt limitado a startedAt quando o relogio volta; IOException tratada no SettingsDataSource sem SettingsRepository; WeightedRiskScorer criado dentro do ScanDevice (ADR-022) para o construtor ficar com 6; LongParameterList com ignoreAnnotated Provides em app/detekt.yml
 
 feature:
   id: FT-018
   name: SPEC-018 Caso de uso de varredura
-  version: 1.1
+  version: 1.2
   status: draft
   interface: library
   estimate-lines: 1500
@@ -59,7 +60,7 @@ business-rules[15]{id,rule}:
   BR-010,Preferencias: as quatro leituras do SettingsDataSource emitem emptyPreferences em IOException (inclusive CorruptionException) e relancam o resto; gravacoes sem mudanca; SettingsRepository no core-domain fica para a primeira spec que usar preferencias
   BR-011,Hilt: no app DispatchersModule com @IoDispatcher (Dispatchers.IO) e @DefaultDispatcher (Dispatchers.Default) e ClockModule (Clock.systemUTC()) e InventoryModule (PackageManagerAppInventory) e DetectionModule (lista de coletores e ScanDevice); no core-data DataModule e RepositoryModule com @Binds das duas portas; core-detection sem Hilt nem javax.inject
   BR-012,Coletores montados: um @Provides devolve List<SignalCollector> com os nove coletores; os tres conjuntos do S1 sao montados dentro dele com argumentos nomeados (TrustedStores.packageNames; KnownBanks.apps mapeado para packageName com toSet; KnownCloneApps.packageNames) e nunca entram no grafo como Set<String>; S7 com KnownWallets.packageNames; S9 com KnownBanks.apps; S6 com o Clock do grafo; @JvmSuppressWildcards no ponto de uso da lista
-  BR-013,Desempenho: 300 apps simulados em ate 5 segundos medidos so no invoke pelo grafo real com inventario falso e Room do Robolectric e sem aquecimento; o custo do PackageManager em aparelho fica na SPEC-022
+  BR-013,Desempenho: 300 apps simulados em ate 5 segundos pelo grafo real com inventario falso e Room do Robolectric; cronometra so a chamada do ScanDevice; o aquecimento do JVM e do Robolectric nao e controlado e a medida em aparelho (com o custo do PackageManager) fica na SPEC-022
   BR-014,DefaultScanDevice no core-detection: publico; sem android.*; sem anotacoes; construtor com 6 dependencias (inventory e collectors e trustedApps e scans e clock e dispatcher); cria o WeightedRiskScorer dentro (ADR-022); o @Provides dele usa a isencao ignoreAnnotated Provides do LongParameterList em app/detekt.yml
   BR-015,Fora: comparacao entre varreduras (SPEC-050); worker (SPEC-051); pagamento padrao e lastDefaultPaymentComponent (SPEC-052); alertas e retencao de 90 dias (SPEC-053); marcar e desfazer confiavel (SPEC-033); telas e leitura da ultima varredura (SPEC-030 em diante); SettingsRepository; sem mudanca de schema ou permissao ou manifesto ou coletor ou motor ou modelo
 

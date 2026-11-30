@@ -43,7 +43,7 @@ interface ScanDevice { suspend operator fun invoke(trigger: ScanTrigger): ScanRe
 interface CardReader { suspend fun read(tag: NfcTagHandle): CardReadResult }
 ```
 
-ViewModels, repositórios, DAOs, entidades Room, workers, receptores e módulos Hilt: TODO: no code yet.
+Repositórios, DAOs e entidades Room ficam no `core-data` (SPEC-004 e SPEC-018). Módulos Hilt do `app` (SPEC-018 BATCH-04, `di/`): `DispatchersModule` e os qualificadores `@IoDispatcher` e `@DefaultDispatcher`, `ClockModule`, `InventoryModule` e `DetectionModule` (os nove coletores e o `DefaultScanDevice`). ViewModels, workers e receptores: TODO: no code yet.
 
 ## Scan Flow (planned)
 
@@ -54,6 +54,8 @@ ViewModels, repositórios, DAOs, entidades Room, workers, receptores e módulos 
 5. O `RiskScorer` (domínio puro; `WeightedRiskScorer`, SPEC-017, criado dentro do `DefaultScanDevice`) calcula score e nível com os pesos de `RiskScoreConfig`.
 6. O fim é o maior entre o início e o agora. O `ScanReport` é gravado uma vez pelo `ScanRepository` (insert e retenção numa transação) e devolvido. Erros e cancelamento não gravam nada pela metade.
 7. A comparação com a varredura anterior é da SPEC-050; a interface observa o repositório e se atualiza (SPEC-030).
+
+No `app`, o `ScanDevice` vem do `DetectionModule` (Hilt, SPEC-018 BATCH-04): o laço roda no `@DefaultDispatcher` (`Dispatchers.Default`), o inventário no `@IoDispatcher` (`Dispatchers.IO`) e o Room no executor próprio. Um só `Clock` (`Clock.systemUTC()`) serve ao S6 e ao início e fim da varredura.
 
 ## Signal Collection (planned, especificação §8)
 

@@ -185,3 +185,27 @@ A consulta nova do `UserDecisionDao` é coberta pelo `RoomTrustedAppRepositoryTe
 Tarefas: 1. `feat` `DefaultScanDevice`; 2. `test` testes e plano de testes; 3. `docs` documentação e ADR-023.
 
 Sem emenda. Na revisão do próprio teste, antes de rodar, tirei um `@Suppress("LongParameterList")` que eu tinha posto no ajudante `device()`. A exceção do ADR-015/ADR-019 só vale para fixtures que repassam à fábrica de uma data class. Agora o ajudante tem 5 parâmetros: o relógio é uma propriedade da classe de teste e as três falhas viraram um só parâmetro (etapa + exceção).
+
+## BATCH-04 — tarefas e conferência (2026-11-30)
+
+**Tarefas do BATCH-04 (um commit cada):**
+1. `feat`: `DispatcherQualifiers.kt`, `DispatchersModule`, `ClockModule` e `InventoryModule`.
+2. `feat`: `DetectionModule` (nove coletores, conjuntos do S1 dentro do provider, `ScanDevice`) e `ignoreAnnotated: ['Provides']` no `app/detekt.yml`.
+3. `test`: dependências de teste do `app`, `DetectionModuleTest`, `ScanDeviceEndToEndTest` e plano de testes.
+4. `docs`: documentação do BATCH-04, ADR-023 concluído e SPEC-018 concluída.
+
+| Arquivo | Estimado | Real |
+| --- | ---: | ---: |
+| cinco arquivos de `di/` | 135 | 141 |
+| `app/build.gradle.kts`, `app/detekt.yml` | 8 | 7 |
+| `DetectionModuleTest.kt` | 150 | 135 |
+| `ScanDeviceEndToEndTest.kt` | 165 | 143 |
+| **Total** | **458** | **426** |
+
+Sem emenda e sem redividir: o `DetectionModuleTest` ficou no mesmo PR. Dois ajustes antes de rodar os testes, sem mudança de contrato:
+- o campo `@BindValue` é `AppInventory`, e o falso fica num campo privado: o Hilt liga o tipo declarado do campo, e um campo do tipo do falso não substituiria o `AppInventory` desinstalado;
+- duas linhas do `DetectionModuleTest` passavam de 120 colunas (detekt `MaxLineLength`) e foram quebradas.
+
+Conferido no BATCH-04: sem a isenção, o detekt recusa o `provideScanDevice` (limite 6); com ela, uma função comum de 6 parâmetros continua recusada.
+
+**Emenda 1.2 da spec (2026-11-30, review do BATCH-04):** a BR-013 deixa de prometer medição "sem aquecimento". Só a chamada do `ScanDevice` é cronometrada, o aquecimento do JVM e do Robolectric não é controlado, e a medida em aparelho fica na SPEC-022 (#17). Contrato e acordos de aceite sem mudança: os dois cenários continuam no `ScanDeviceEndToEndTest`.

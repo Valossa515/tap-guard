@@ -11,12 +11,12 @@
 | **Name** | `tap-guard` (repositório). Nome de exibição em português: em aberto (especificação, seção 13) |
 | **Application id** | `app`: `io.github.valossa515.tapguard`; `decoy-app`: `io.github.valossa515.tapguard.decoy` (ADR-011) |
 | **Description** | App Android que avisa o usuário comum quando há no aparelho um app com o perfil dos usados em golpes de retransmissão de cartão por NFC, e ensina por que nenhum banco pede para encostar o cartão no celular |
-| **Type** | App Android (sem backend). Projeto Gradle desde a SPEC-001; desde a SPEC-003 o app abre, com tema, componente de nível e nove telas vazias; desde a SPEC-004 tem Hilt, banco Room e DataStore (infraestrutura, sem regra); desde a SPEC-010, os modelos e contratos do domínio no `core-domain` (sem implementação) |
+| **Type** | App Android (sem backend). Projeto Gradle desde a SPEC-001; desde a SPEC-003 o app abre, com tema, componente de nível e nove telas vazias; desde a SPEC-004 tem Hilt, banco Room e DataStore (infraestrutura, sem regra); desde a SPEC-010, os modelos e contratos do domínio no `core-domain` (sem implementação); desde a SPEC-018 (concluída), a varredura completa (inventário, nove coletores, motor, gravação com retenção) ligada no Hilt do `app`, ainda sem tela |
 | **Stack** | Kotlin, Jetpack Compose, Material 3, Navigation Compose, corrotinas e Flow, Hilt, Room, DataStore, WorkManager **(planned)** |
 | **Build tool** | Gradle 9.7.0 (wrapper) com Kotlin DSL e catálogo de versões (`gradle/libs.versions.toml`), monorepo de seis módulos. Sem `build-logic` nem plugins de convenção: cada módulo declara a própria configuração |
 | **Runtime version** | `minSdk` 26 (Android 8.0), `targetSdk` 36, `compileSdk` 37 (ADR-013). Kotlin 2.4.21, AGP 9.3.3 (Kotlin embutido nos módulos Android), JDK 21 (toolchain de todos os módulos, daemon do Gradle e CI) |
 | **Source root** | `<módulo>/src/main/kotlin`. Com código: `app` (pacote `io.github.valossa515.tapguard`), `core-data` (pacote `io.github.valossa515.tapguard.core.data`), `core-domain` (pacote `io.github.valossa515.tapguard.core.domain`) e `core-detection` (pacote `io.github.valossa515.tapguard.core.detection`, desde a SPEC-011). Ainda vazios: `core-nfc`, `decoy-app` |
-| **Test root** | `<módulo>/src/test/kotlin`: teste de fumaça por módulo; no `app`, testes Robolectric de navegação, níveis, tema, cores e manifesto; no `core-data`, DAOs, migração, preferências, repositório de varreduras e Hilt; no `core-domain`, modelos e máscara de sinais (JUnit 5, sem teste de fumaça); no `core-detection`, inventário de apps nas APIs 26, 28, 30, 33 e 36 e manifesto da biblioteca (Robolectric, sem teste de fumaça) |
+| **Test root** | `<módulo>/src/test/kotlin`: teste de fumaça por módulo; no `app`, testes Robolectric de navegação, níveis, tema, cores, manifesto, grafo do Hilt e varredura ponta a ponta (SPEC-018); no `core-data`, DAOs, migração, preferências, repositório de varreduras e Hilt; no `core-domain`, modelos e máscara de sinais (JUnit 5, sem teste de fumaça); no `core-detection`, inventário de apps nas APIs 26, 28, 30, 33 e 36 e manifesto da biblioteca (Robolectric, sem teste de fumaça) |
 
 ### Problem & Purpose
 - Golpistas convencem a vítima a instalar um APK fora da loja, encostar o cartão no celular e digitar a senha. O app retransmite o cartão para um comparsa, que paga ou saca.
@@ -146,6 +146,7 @@ A SPEC-018 monta os três conjuntos no Hilt do `app`: `TrustedStores.packageName
 | `SettingsDataSource` | `core.data.settings` | As quatro preferências com padrões, sobre o DataStore `settings` |
 | `DataModule` | `core.data.di` | Hilt: banco e DataStore únicos, e cada DAO |
 | `TapGuardApplication` | `app` (raiz) | `@HiltAndroidApp` |
+| `DispatchersModule`, `ClockModule`, `InventoryModule`, `DetectionModule`, `@IoDispatcher`, `@DefaultDispatcher` | `app` (`di`) | Hilt da detecção (SPEC-018 BATCH-04, ADR-023): dispatchers por qualificador, `Clock.systemUTC()`, `PackageManagerAppInventory`, os nove coletores montados (os conjuntos do S1 dentro do provider) e o `DefaultScanDevice` |
 
 ### Demais classes (ViewModels, repositórios, DAOs, workers, receptores)
 

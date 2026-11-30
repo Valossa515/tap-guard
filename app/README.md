@@ -2,14 +2,14 @@
 
 Aplicativo Tap Guard: telas, navegação, vigia agendada, notificações e injeção de dependências.
 
-> **Estado (SPEC-003):** Activity com Compose, tema Material 3 claro e escuro, componente de nível e as nove telas da especificação (T1 a T9) **vazias**, ligadas pela navegação provisória. Sem ViewModel, sem Hilt, sem dados e sem nenhuma permissão própria.
+> **Estado (SPEC-018):** Activity com Compose, tema Material 3 claro e escuro, componente de nível e as nove telas da especificação (T1 a T9) **vazias**, ligadas pela navegação provisória (SPEC-003). Desde a SPEC-018, os módulos do Hilt da detecção (`di/`) montam o caso de uso da varredura, que nenhuma tela chama ainda (SPEC-030). Sem ViewModel e sem dados na tela. Permissões: a lista do `MergedManifestTest` (seção Regras).
 
 ## Dependências
 
 - **Módulos:** `core-domain`, `core-detection`, `core-nfc` e `core-data`.
 - **Plugins:** `com.android.application` (Kotlin embutido do AGP 9), `org.jetbrains.kotlin.plugin.compose`, `org.jetbrains.kotlin.plugin.serialization`, ktlint e detekt (com `detekt.yml` deste módulo).
 - **Bibliotecas:** Compose BOM 2026.09.00 (Material 3), `activity-compose` 1.13.0, `navigation-compose` 2.10.2 (traz o `kotlinx-serialization-core` usado pelas rotas tipadas).
-- **Testes:** JUnit 4, Robolectric 4.18, `androidx.test:core` 1.7.0 e `ui-test-junit4` (do BOM). Tudo em `src/test`, sem aparelho.
+- **Testes:** JUnit 4, Robolectric 4.18, `androidx.test:core` 1.7.0 e `ui-test-junit4` (do BOM); desde a SPEC-018, `hilt-android-testing` 2.60.1 (com `kspTest(hilt-compiler)`), `kotlinx-coroutines-test` 1.11.0 e as fixtures do domínio (`testFixtures(project(":core-domain"))`). Tudo em `src/test`, sem aparelho.
 - **applicationId e namespace:** `io.github.valossa515.tapguard` · minSdk 26 · targetSdk 36 · **compileSdk 37** (ADR-013).
 
 ## Estrutura
@@ -19,6 +19,7 @@ Pacote base `io.github.valossa515.tapguard`:
 | Pacote | Conteúdo |
 |--------|----------|
 | raiz | `MainActivity`: única Activity exportada; só chama `TapGuardTheme { TapGuardNavHost() }` |
+| `di` | Hilt da detecção (SPEC-018): `DispatcherQualifiers.kt` (`@IoDispatcher`, `@DefaultDispatcher`), `DispatchersModule`, `ClockModule`, `InventoryModule` e `DetectionModule` (seção Hilt) |
 | `navigation` | `Routes.kt` (rotas `@Serializable`, uma por tela) e `TapGuardNavHost.kt` (o grafo; único lugar que conhece o `NavController`) |
 | `ui/theme` | `Color.kt` (paleta fixa, inclusive as cores dos níveis) e `Theme.kt` (`TapGuardTheme`: segue claro/escuro do sistema, sem cores dinâmicas; fornece o modo em uso por `LocalTapGuardDarkTheme`) |
 | `ui/components` | `RiskLevelUi` (`GREEN`, `YELLOW`, `RED`), `riskLevelColors` (função pura) e `RiskLevelIndicator(level, modifier)` (cor + ícone + frase, no modo do `TapGuardTheme` em volta) |
@@ -64,7 +65,20 @@ Vetores em `src/main/res/drawable`, sem a dependência `material-icons`: `ic_lau
 
 ## Hilt
 
-`TapGuardApplication` (`@HiltAndroidApp`) é a raiz do grafo e está ligada no manifesto (`android:name`). O banco, os DAOs e o DataStore vêm do `DataModule` do `core-data`. Nenhuma tela é injetada ainda.
+`TapGuardApplication` (`@HiltAndroidApp`) é a raiz do grafo e está ligada no manifesto (`android:name`). O banco, os DAOs e o DataStore vêm do `DataModule` do `core-data`, e os repositórios de varreduras e de apps confiáveis do `RepositoryModule`. Nenhuma tela é injetada ainda.
+
+Módulos do `app` (SPEC-018, ADR-023), todos em `SingletonComponent` e sem escopo (tudo é barato e sem estado):
+
+| Módulo | Fornece |
+|--------|---------|
+| `DispatchersModule` | `@IoDispatcher` = `Dispatchers.IO` (inventário) e `@DefaultDispatcher` = `Dispatchers.Default` (laço de coletores e score) |
+| `ClockModule` | `Clock.systemUTC()`, o mesmo para o S6 e para o início e o fim da varredura |
+| `InventoryModule` | `AppInventory` = `PackageManagerAppInventory` com `@IoDispatcher`. Separado para o teste ponta a ponta trocá-lo (`@UninstallModules`) |
+| `DetectionModule` | `List<SignalCollector>` com os nove coletores (S1 a S9) e o `ScanDevice` = `DefaultScanDevice` com `@DefaultDispatcher` |
+
+- **Conjuntos do S1 dentro do provider:** `InstallSourceCollector(trustedInstallers = TrustedStores.packageNames, knownBankPackages = KnownBanks.apps.map { it.packageName }.toSet(), knownCloneApps = KnownCloneApps.packageNames)`, com argumentos nomeados. Nenhum `Set<String>` entra no grafo: três ligações do mesmo tipo seriam fáceis de trocar. S7 com `KnownWallets.packageNames`, S9 com `KnownBanks.apps`, S6 com o `Clock` do grafo.
+- **`@JvmSuppressWildcards`** na lista recebida pelo provider do `ScanDevice` (e no campo do teste): sem ele, o Dagger vê `List<? extends SignalCollector>` e não acha a ligação.
+- **Testes:** `DetectionModuleTest` (o grafo, uma classe de cada coletor, os conjuntos do S1 não trocados, as listas do S7 e do S9) e `ScanDeviceEndToEndTest` (grafo real com o inventário trocado por um falso: 300 apps em até 5 s, medidos só na chamada, e um app com os nove sinais em score 100, vermelho). O custo do `PackageManager` em aparelho fica na SPEC-022.
 
 ## Backup
 
@@ -85,12 +99,13 @@ Nada sai do aparelho por backup (RNF-01):
 - A ligação das regras de backup no manifesto, que o teste não consegue ler, é conferida pelo passo "Regras de backup no manifesto" do CI.
 - Todo texto visível fica em `strings.xml` (RNF-07). O nível nunca é comunicado só por cor (RNF-06).
 - Composables podem ter nome em PascalCase: `.editorconfig` (ktlint) e `detekt.yml` (detekt) ignoram a regra de nome de função só para `@Composable`.
+- Providers do Hilt (`@Provides`) ficam fora da `LongParameterList` do detekt (`detekt.yml`, SPEC-018): o provider do `ScanDevice` recebe as 6 dependências do que constrói. Uma função comum de 6 parâmetros continua recusada, e `@Suppress` continua proibido.
 
 ## Comandos
 
 ```bash
 ./gradlew :app:build
-./gradlew :app:testDebugUnitTest   # navegação, níveis, tema, cores e manifesto (Robolectric)
+./gradlew :app:testDebugUnitTest   # navegação, níveis, tema, cores, manifesto, grafo do Hilt e varredura ponta a ponta (Robolectric)
 ./gradlew :app:assembleDebug
 ./gradlew :app:installDebug        # instala no aparelho ou emulador conectado
 ```

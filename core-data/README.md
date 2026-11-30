@@ -2,7 +2,7 @@
 
 Biblioteca Android com o banco local (Room), as preferências (DataStore), os repositórios e o histórico de varreduras, decisões e alertas.
 
-> **Estado (SPEC-018 BATCH-02):** banco Room versão 1 com as quatro tabelas da seção 9, preferências com os padrões, o módulo do Hilt (SPEC-004), o repositório de varreduras com a retenção (`RoomScanRepository`, BATCH-01), a leitura dos apps confiáveis (`RoomTrustedAppRepository`) e as preferências que voltam aos padrões com o arquivo ilegível (BATCH-02).
+> **Estado (SPEC-018, concluída):** banco Room versão 1 com as quatro tabelas da seção 9, preferências com os padrões, o módulo do Hilt (SPEC-004), o repositório de varreduras com a retenção (`RoomScanRepository`, BATCH-01), a leitura dos apps confiáveis (`RoomTrustedAppRepository`) e as preferências que voltam aos padrões com o arquivo ilegível (BATCH-02). Os dois repositórios chegam ao `DefaultScanDevice` pelo Hilt do `app` (BATCH-04).
 
 ## Dependências
 
