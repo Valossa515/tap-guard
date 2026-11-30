@@ -179,6 +179,21 @@ Static analysis plugins such as detekt run inside the Gradle daemon, so compilin
 
 A dependency whose types appear in the module's public API (a supertype, a constructor parameter, a return type) is `api`; everything else is `implementation`. An adapter that implements a `core-domain` port and takes a `CoroutineDispatcher` exposes both, so `core-domain` and `kotlinx-coroutines-core` are `api` there. With `implementation`, a consumer of the library does not compile until it declares them itself.
 
+### Robolectric in CI
+
+Robolectric downloads one Android image per level in `@Config(sdk)` from Maven Central while the tests run, into `~/.m2/repository/org/robolectric`. That folder is outside the Gradle cache of `actions/setup-java`, so every build downloads the images again, and a failed or rate-limited download fails the tests. Cache the folder, keyed on the file that holds the Robolectric version:
+
+```yaml
+- name: Cache Robolectric images
+  uses: actions/cache@<sha> # pin by SHA
+  with:
+    path: ~/.m2/repository/org/robolectric
+    key: robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+    restore-keys: robolectric-${{ runner.os }}-
+```
+
+GitHub scopes caches by branch: a cache saved by a pull request is visible only to that pull request, and one saved on the default branch is visible to all. The cache helps every pull request only after a build on the default branch has saved it.
+
 ### Before adding or upgrading a build plugin
 
 Check that the plugin supports the project's AGP, Kotlin, Gradle and JDK versions. If it does not run with them, stop and report it. Do not change another version, disable a check or add a workaround to make it pass.
@@ -376,6 +391,17 @@ object DataModule {
 
 Pure domain classes (`RiskScorer`) have no Hilt annotations: provide them from a module in the Android module that uses them.
 
+- When a class takes several values of the same type (three `Set<String>`, two `Duration`), provide the assembled class, built with named arguments inside the provider, and keep those values out of the graph. Separate bindings of the same type are easy to swap without any error
+- Inject a `List<T>` with `@JvmSuppressWildcards`; without it Dagger looks for `List<? extends T>` and finds no binding
+- Dispatchers come through qualifiers (`@IoDispatcher`, `@DefaultDispatcher`) and the clock as `Clock.systemUTC()`, both from the `app` module
+- A `@Provides` function that assembles a use case can have more parameters than detekt's `LongParameterList` allows. Exempt only functions annotated with `@Provides`, in that module's `detekt.yml`, as for composables:
+
+```yaml
+complexity:
+  LongParameterList:
+    ignoreAnnotated: ['Provides']
+```
+
 Keep Room and DataStore as `implementation` dependencies of the data module. Hilt still assembles the whole graph in `app`, but the `app` module cannot see those types, so the test that injects the database, the DAOs and the `DataStore` lives in the data module (see `testing.md` → Hilt graph). Do not turn them into `api` just to test from `app`.
 
 ---
@@ -429,6 +455,17 @@ class RoomScanRepository @Inject constructor(
 - Multi-table writes run inside `withTransaction`
 - Repositories map entities to domain models; entities never reach a ViewModel
 - Room and Hilt use KSP only; `kapt` does not work with AGP 9's built-in Kotlin
+
+### Retention
+
+Keep the latest N rows by the autoincrement `id`, not by a timestamp: the device clock can go back, and a retention by date could delete the row just written. Run the insert and the retention in one `withTransaction`, so a failure undoes both. Reject `keep < 1` before the query: in SQLite, `LIMIT 0` deletes every row and a negative `LIMIT` deletes none.
+
+```kotlin
+@Query("DELETE FROM scan_run WHERE id NOT IN (SELECT id FROM scan_run ORDER BY id DESC LIMIT :keep)")
+protected abstract suspend fun deleteOutsideLatest(keep: Int)
+```
+
+A screen that shows "the latest" reads by `id` too, for the same reason.
 
 ### Schema files
 
@@ -561,6 +598,12 @@ Periodic work has a 15-minute minimum interval and the system may delay it. Anyt
 - Include disabled services, and check that a fully disabled user app still appears in the light list
 - A package that disappears between the list and the detail (`NameNotFoundException`) is skipped. Other `PackageManager` errors are propagated
 - Version branches (`longVersionCode` from API 28, `getInstallSourceInfo().installingPackageName` from 30 in place of `getInstallerPackageName`, `PackageInfoFlags` from 33) live in one `internal` file of extension functions. `@Suppress("DEPRECATION")` is allowed only on the old branch of an `SDK_INT` check whose other branch uses the replacement
+
+## Platform settings and component state
+
+- From API 31, a normal app can read a `Settings.Secure` key only if the key is annotated `@Readable` (and its `maxTargetSdk`, if any, is not below the app's `targetSdk`). Reading any other key throws `SecurityException`, whatever the `targetSdk`. Check the annotation in the Android source for each API level before choosing a key. Robolectric does not enforce `@Readable`, so a test passes where the device fails
+- `ServiceInfo.enabled` (and the `enabled` of any component info) is the value from the manifest, not the current state. To know which components are enabled now, query again without `MATCH_DISABLED_COMPONENTS`: the `PackageManager` then filters by the current state, including `setComponentEnabledSetting`
+- When a platform service swallows its own errors and returns an empty value (an empty list, `false`, `null`), a failure looks like "nothing found". Record that limit; do not claim the error is propagated
 
 ## Dispatchers in adapters
 

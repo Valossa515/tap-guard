@@ -209,6 +209,16 @@ Use whatever the project already uses — do NOT introduce new testing tools.
 ✓ Tests run green before committing
 ```
 
+## Mutation Check
+
+When the plan asks for a mutation check, prove that the tests catch what they claim to catch: change the production code in one specific wrong way, run the tests, expect a failure, and undo the change.
+
+- Check the contract's test strategy before writing the tests: if a requested mutation would survive it, add the missing scenario by amending the contract, before the code
+- Make sure the tests really ran for each mutation. Delete the previous test results before each run, and require results newer than the start of that run. A script that does not run the build reads the old results and reports a mutation as caught
+- Start with a control run without any mutation: it must pass. Count a mutation as caught only when an assertion fails, not when the build stops at compilation
+- Apply one mutation at a time with an exact replacement, show its diff, and restore the original file even when the run fails (`finally` or `trap`)
+- Commit no mutation. Record each one, the tests that failed and any that survived, with the reason, in the test plan
+
 ## Handling Test Failures
 
 If you detect that a test would fail due to a bug in the production code:

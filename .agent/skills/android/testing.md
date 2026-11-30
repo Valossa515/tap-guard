@@ -304,6 +304,12 @@ class DataModuleTest {
 }
 ```
 
+A module that provides a list of implementations (collectors, handlers, validators) needs a test that the list is complete. Checking the classes in the list catches a removal; an end-to-end test through the real graph, with an input that every implementation reacts to, also catches an implementation built with the wrong arguments.
+
+### Performance
+
+A performance criterion on the JVM ("300 items in 5 s") times only the call under test, with synthetic data through the real graph, and keeps a large margin (5x or more) so CI machines do not make it flaky. JVM and Robolectric warm-up is not controlled: another test in the same class or JVM may run first. Record the cold time of a single call next to the time in the suite, and measure on a device for the real number.
+
 ### DataStore
 
 Test a `DataStore` source with a real `DataStore` on a temporary file, created with `PreferenceDataStoreFactory.create(scope) { file }`. Do not fake the store.
@@ -547,3 +553,5 @@ showsEmptyStateBeforeTheFirstScan
 - ❌ Skipping the migration test when the Room version changes
 - ❌ A second `TestCoroutineScheduler` to check which dispatcher ran the code — wrap the `runTest` dispatcher and count dispatches
 - ❌ Leaving `minSdk` out of the `@Config(sdk)` list of an adapter with version branches
+- ❌ Trusting a Robolectric test for a `Settings.Secure` key: it does not enforce `@Readable`
+- ❌ Reading `ServiceInfo.enabled` as the current state of a component
