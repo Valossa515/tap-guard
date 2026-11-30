@@ -1,5 +1,7 @@
 # Plan: SPEC-018 — Caso de uso de varredura
 
+> **Status: concluída em 2026-11-30** (BATCH-04 implementado; os quatro batches entregues; o PR do BATCH-04 fecha a #14).
+
 > Planejado em 2026-11-27 · [Issue #14](https://github.com/Valossa515/tap-guard/issues/14) · RF-101 a RF-103, RNF-03 · fecha a Etapa 1.
 > A #14 foi movida com `gh` de "Pronta" para **"Em andamento"** no [Project 2](https://github.com/users/Valossa515/projects/2) antes deste plano; status confirmado por nova consulta.
 > FT-018 v1.1, `interface: library`, **`feature.estimate-lines: 1500`**, **quatro batches** (um PR cada). Dependências SPEC-004, SPEC-010 a SPEC-017 e SPEC-019, todas fechadas.
@@ -158,7 +160,7 @@ Total ~1.480; declarado 1.500. **Por que quatro e não três:** a divisão suger
 1. [x] BATCH-01 — `ScanRepository`; retenção no `ScanRunDao`; `RoomScanRepository`; `RepositoryModule`; testes (mapeamento de todos os campos, máscara escrita à mão, contagens com confiável, relatório vazio, 12 → 10 por `id`, relógio atrasado, menos de 10, cascata, rollback com pacote duplicado); `DataModuleTest`.
 2. [x] BATCH-02 — `TrustedAppRepository`; consulta no `UserDecisionDao`; `RoomTrustedAppRepository`; `catch` nas quatro leituras; testes (TRUSTED e vazio; corrompido e diretório nas quatro preferências); `DataModuleTest`.
 3. [x] BATCH-03 — `DefaultScanDevice` e `DefaultScanDeviceTest` (ordem, união, confiável verde com score 65, campos e relógio, zero apps, dispatcher, cancelamento sem gravação, quatro erros propagados sem gravação).
-4. [ ] BATCH-04 — módulos do Hilt do app, `app/detekt.yml`, dependências de teste, `DetectionModuleTest`, `ScanDeviceEndToEndTest`; documentação abaixo; `./gradlew build` e validação do SDD.
+4. [x] BATCH-04 — módulos do Hilt do app, `app/detekt.yml`, dependências de teste, `DetectionModuleTest`, `ScanDeviceEndToEndTest`; documentação abaixo; `./gradlew build` e validação do SDD.
 
 ## Documentação (cada batch documenta o que entrega; o contrato diz o batch de cada arquivo)
 
@@ -182,17 +184,17 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. Duas consul
 
 ## Critérios de aceite (resumo; detalhe em `spec-018-varredura.acceptance.toon`)
 
-- [ ] Ordem, união dos sinais, dispatcher injetado e relatório (AC-001 a AC-003, AC-006, AC-007)
-- [ ] Cancelamento e erros sem gravação parcial (AC-004, AC-005, AC-016)
-- [ ] Apps confiáveis respeitados (AC-008, AC-009)
-- [ ] Gravação de `scan_run` e `app_snapshot`, máscara e contagens (AC-010 a AC-012)
-- [ ] Retenção das 10 mais recentes por `id`, atômica, sem índice novo (AC-013 a AC-017)
-- [ ] `lastDefaultPaymentComponent` fora (AC-018)
-- [ ] `IOException` nas preferências (AC-019)
-- [ ] Grafo do Hilt, coletores montados e conjuntos do S1 não trocados (AC-020 a AC-024)
-- [ ] Nove sinais no `ScanReport` pelo grafo real (AC-029, `ScanDeviceEndToEndTest`, BATCH-04)
-- [ ] 300 apps simulados em até 5 s (AC-025)
-- [ ] Limites, documentação e qualidade (AC-026 a AC-028)
+- [x] Ordem, união dos sinais, dispatcher injetado e relatório (AC-001 a AC-003, AC-006, AC-007)
+- [x] Cancelamento e erros sem gravação parcial (AC-004, AC-005, AC-016)
+- [x] Apps confiáveis respeitados (AC-008, AC-009)
+- [x] Gravação de `scan_run` e `app_snapshot`, máscara e contagens (AC-010 a AC-012)
+- [x] Retenção das 10 mais recentes por `id`, atômica, sem índice novo (AC-013 a AC-017)
+- [x] `lastDefaultPaymentComponent` fora (AC-018)
+- [x] `IOException` nas preferências (AC-019)
+- [x] Grafo do Hilt, coletores montados e conjuntos do S1 não trocados (AC-020 a AC-024)
+- [x] Nove sinais no `ScanReport` pelo grafo real (AC-029, `ScanDeviceEndToEndTest`, BATCH-04)
+- [x] 300 apps simulados em até 5 s (AC-025)
+- [x] Limites, documentação e qualidade (AC-026 a AC-028)
 
 ## Conferência do BATCH-01 — 2026-11-27
 
@@ -215,3 +217,12 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. Duas consul
 - Tarefas em commits próprios: `DefaultScanDevice` (tarefa 1), testes e plano de testes (tarefa 2), documentação e status do ADR-023 (tarefa 3).
 - Tamanho real: 412 linhas de código e testes (79 de produção, 333 de teste; estimativa 405), abaixo de 500.
 - `./gradlew build` verde; conferência local com rodada de controle e cinco mutações, todas derrubando testes e desfeitas sem commit. Detalhes em `spec-018-varredura-tests.md`.
+
+## Conferência do BATCH-04 — 2026-11-30
+
+- Sem emenda: os módulos, os qualificadores, a isenção do detekt e os seis cenários do contrato seguiram o plano.
+- Tarefas em commits próprios: qualificadores, dispatchers, `Clock` e inventário (tarefa 1); `DetectionModule` e isenção do `@Provides` (tarefa 2); dependências de teste, testes e plano de testes (tarefa 3); documentação, ADR-023 concluído e SPEC-018 concluída (tarefa 4).
+- Tamanho real: 426 linhas de código e testes (148 de produção e configuração, 278 de teste; estimativa 458), abaixo de 500. O `DetectionModuleTest` ficou neste PR.
+- `./gradlew build` verde (571 casos, 2 ignorados no Windows, 0 falhas); schema igual. Conferência local com rodada de controle e seis mutações, todas derrubando testes e desfeitas sem commit; uma sétima, só para registro, sobreviveu como previsto (qualificador do dispatcher no provider do `ScanDevice`). Detalhes em `spec-018-varredura-tests.md`.
+- Desempenho: o caso dos 300 apps levou de 0,29 a 0,51 s em dez execuções, contando a injeção do Hilt, contra 5 s.
+- A mudança da #14 no Project 2 e o PR ficam para o usuário (sem push neste fluxo).

@@ -272,3 +272,36 @@ Mesmo cuidado dos BATCH-02 e BATCH-03: a cada rodada, aplicar a mutação e most
 6. `Clock` com fuso de São Paulo no lugar de `Clock.systemUTC()`.
 
 Uma sétima rodada, só para registro: o provider do `ScanDevice` recebendo `@IoDispatcher` no lugar de `@DefaultDispatcher`. O dispatcher do `DefaultScanDevice` é privado e `Dispatchers.IO` e `Dispatchers.Default` dividem as mesmas threads, então nenhum teste sem reflexão deve enxergar essa troca. O resultado entra no relatório como está.
+
+### Resultados do BATCH-04 — 2026-11-30
+
+- **Testes novos:** 6, todos passaram, nenhum ignorado: 4 no `DetectionModuleTest` e 2 no `ScanDeviceEndToEndTest`.
+- **Build completo:** `./gradlew build` passou em 1min31s (537 tarefas, 63 executadas): ktlint, detekt, Android lint, testes e Kover. Relatórios: core-domain 75, core-detection 420, core-data 36 (2 ignorados no Windows), core-nfc 1, app 38, decoy-app 1. São 571 casos, 569 aprovados, 2 ignorados e 0 falhas.
+- **Ignorados no Windows (rodam no CI):** os dois que já existiam no `SettingsDataSourceTest`, `written values are read back` e `writing null removes last default payment component`. Nenhum teste novo é ignorado.
+- **Desempenho:** o caso dos 300 apps levou de 0,29 a 0,51 s em dez execuções (primeira rodada, as oito da conferência e o build completo). O tempo do caso inclui a injeção do Hilt; a chamada cronometrada é menor. Limite: 5 s.
+- **Schema:** `core-data/schemas` sem diferença.
+- Não executado em aparelho nem no CI remoto (sem push).
+
+### Conferência local do BATCH-04 (todas desfeitas sem commit)
+
+Mesmo cuidado dos BATCH-02 e BATCH-03. A cada rodada, o script:
+1. aplicou a mutação com substituição exata (falha se o trecho não aparece uma única vez) e mostrou o diff dela;
+2. apagou `app/build/test-results/testDebugUnitTest/*.xml`;
+3. criou um marcador de tempo e rodou `./gradlew :app:testDebugUnitTest --tests "*DetectionModuleTest" --tests "*ScanDeviceEndToEndTest"`;
+4. conferiu no log que a tarefa `:app:testDebugUnitTest` executou e que os dois XML existiam e eram mais novos que o marcador;
+5. restaurou o arquivo com `git checkout`.
+
+A rodada de controle, sem mutação, passou (exit 0, tarefa executada, 2 XML novos, 6 testes). No fim, `git status` limpo e `git diff` vazio.
+
+| Mutação | Diff | Exit | Testes que falharam |
+| --- | --- | --- | --- |
+| Controle (sem mutação) | — | 0 | nenhum |
+| Tirar o `OverlayPermissionCollector()` da lista | +0/−1 | 1 | `list has one collector of each of the nine classes`; `app with the nine signals gets all nine with score 100 and red` |
+| Lojas e clonagem trocados no `InstallSourceCollector` | +2/−2 | 1 | `install source sets are not swapped` (app comum pelo Smart Switch sem S1) |
+| Bancos e clonagem trocados | +2/−2 | 1 | `install source sets are not swapped` (pacote da Caixa pelo Smart Switch com S1) |
+| `@DefaultDispatcher` fornecendo `Dispatchers.IO` | +1/−1 | 1 | `graph injects the scan device inventory clock and both dispatchers` |
+| S7 com conjunto vazio no lugar de `KnownWallets.packageNames` | +1/−1 | 1 | `default payment uses the known wallets and lookalike uses the known banks` |
+| `Clock` com fuso de São Paulo | +1/−1 | 1 | `graph injects the scan device inventory clock and both dispatchers` |
+| (registro) provider do `ScanDevice` com `@IoDispatcher` | +1/−1 | 0 | nenhum, como previsto |
+
+**A sétima rodada sobreviveu.** O dispatcher do `DefaultScanDevice` é privado, e `Dispatchers.IO` e `Dispatchers.Default` dividem as mesmas threads (`DefaultDispatcher-worker-N`), então a troca não aparece em nenhum teste sem reflexão. O AC-003 (`DefaultScanDeviceTest`) prova que o `DefaultScanDevice` usa o dispatcher recebido. Qual dispatcher o provider passa é conferido na revisão do código. Registrado no ADR-023 como limite conhecido.
