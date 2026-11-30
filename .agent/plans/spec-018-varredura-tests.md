@@ -226,3 +226,49 @@ A rodada de controle, sem mutação, passou (exit 0, tarefa executada, XML novo)
 | Tirar o `ensureActive()` | +0/−1 | 1 | `cancelling on the second app skips the third and saves nothing` |
 | Fim sem a correção do relógio (`finishedAt = clock.instant()`) | +1/−1 | 1 | `clock going back during the scan finishes at the start` |
 | Coletores em paralelo (`async` por coletor e `awaitAll`) | +5/−5 | 1 | `steps run in order with collectors in sequence and one save at the end` |
+
+## BATCH-04 — Hilt no app e ponta a ponta
+
+### Escopo
+
+Os módulos do Hilt do `app` (`DispatchersModule`, `ClockModule`, `InventoryModule`, `DetectionModule` e os qualificadores) e o `ScanDevice` pelo grafo real. Segue o contrato 1.2 (`DetectionModuleTest`, 4 cenários; `ScanDeviceEndToEndTest`, 2 cenários). Os módulos são só ligações e ficam fora do Kover (contrato, `excluded`); os testes do grafo os cobrem.
+
+### Infraestrutura
+
+- Robolectric `@Config(sdk = [36], application = HiltTestApplication::class)`, `@HiltAndroidTest` e `HiltAndroidRule`, como o `DataModuleTest`. `runTest` e `anInstalledApp` do `testFixtures`.
+- Dependências de teste novas no `app`: `hilt-android-testing`, `kspTest(hilt-compiler)`, `kotlinx-coroutines-test` e `testFixtures(project(":core-domain"))`.
+- A lista é injetada com `@JvmSuppressWildcards`, como no provider do `ScanDevice`.
+- **Grafo:** os coletores são tirados da lista injetada pela classe (`filterIsInstance`), sem construir outro. Os pacotes e instaladores dos casos são escritos à mão (`com.android.vending`, `com.android.shell`, `com.golpe.pagamento`, `com.golpe.nubank`); as listas de produção (`KnownBanks.apps`, `KnownCloneApps.packageNames`, `KnownWallets.packageNames`) só entram para varrer todos os bancos, clonadores e carteiras.
+- **Ponta a ponta:** `@UninstallModules(InventoryModule::class)` e `@BindValue` com um inventário falso cuja lista é definida no teste, depois da injeção. Coletores, listas, motor, Room (arquivo do Robolectric, pelo `DataModule`) e dispatchers são os reais.
+- **Tempo:** `System.nanoTime` só em volta de `scanDevice(MANUAL)`, sem a subida do Robolectric e sem aquecimento. Limite de 5 s, sem nova tentativa.
+- **Apps sintéticos pesados:** rótulo `Meu App Utilitário <i> Digital Oficial` em todos (não casa com nenhum banco, então passa pela comparação inteira, com prefixo e sufixos tirados); um terço sem instalador; metade com `NFC` e `READ_SMS`; um quinto com HCE; três padrão de pagamento; seis bancos (pacotes distintos de `KnownBanks.apps`) copiados pelo Smart Switch. Pacotes distintos (a chave de `app_snapshot` é varredura e pacote).
+- **Nove sinais:** um app sem instalador, com `NFC`, `SYSTEM_ALERT_WINDOW` e `READ_SMS`, HCE, acessibilidade ligada, padrão de pagamento fora das carteiras, instalado no agora do `Clock` injetado, rótulo `Nubank` e pacote `com.golpe.nubank`. Os nove sinais são escritos um a um no teste.
+
+### Grafo — `DetectionModuleTest`
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | Injetar `ScanDevice`, `AppInventory`, a lista, `Clock`, `@IoDispatcher` e `@DefaultDispatcher` | `DefaultScanDevice`; `PackageManagerAppInventory`; `Clock` igual a `Clock.systemUTC()`; os mesmos `Dispatchers.IO` e `Dispatchers.Default` | AC-021 |
+| 2 | Classes da lista | Nove coletores, um de cada uma das nove classes | AC-022 |
+| 3 | `InstallSourceCollector` da lista | Cada pacote de `KnownBanks.apps` por cada clonador: sem S1; app comum por cada clonador: S1; app comum pela Play: sem S1; cada pacote de banco pelo shell: S1 | AC-023 |
+| 4 | `DefaultPaymentAppCollector` e `BankLookalikeCollector` da lista | Cada carteira conhecida padrão: sem S7; pacote desconhecido padrão: S7; rótulo `Nubank` com pacote estranho: S9 | AC-024 |
+
+### Ponta a ponta — `ScanDeviceEndToEndTest`
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | 300 apps sintéticos pesados; primeira chamada de `scanDevice(MANUAL)` | Até 5 s; relatório com 300 apps; gravação sem exceção | AC-025 |
+| 2 | Um app que dispara os nove sinais | O relatório traz os nove sinais nesse app, score 100 e `RED` | AC-029 |
+
+### Conferência local (desfeita sem commit)
+
+Mesmo cuidado dos BATCH-02 e BATCH-03: a cada rodada, aplicar a mutação e mostrar o diff, apagar os XML de resultado do `app`, criar um marcador de tempo, rodar `./gradlew :app:testDebugUnitTest` com os dois testes do batch e conferir que a tarefa executou e que os XML são mais novos que o marcador. Uma rodada de controle, sem mutação, tem de passar. Cada mutação deve derrubar pelo menos um teste:
+
+1. tirar um coletor da lista (o `OverlayPermissionCollector`);
+2. trocar os conjuntos de lojas e de clonagem de lugar no `InstallSourceCollector`;
+3. trocar os conjuntos de bancos e de clonagem de lugar;
+4. `@DefaultDispatcher` fornecendo `Dispatchers.IO` (dispatcher errado);
+5. `DefaultPaymentAppCollector` com um conjunto vazio no lugar de `KnownWallets.packageNames`;
+6. `Clock` com fuso de São Paulo no lugar de `Clock.systemUTC()`.
+
+Uma sétima rodada, só para registro: o provider do `ScanDevice` recebendo `@IoDispatcher` no lugar de `@DefaultDispatcher`. O dispatcher do `DefaultScanDevice` é privado e `Dispatchers.IO` e `Dispatchers.Default` dividem as mesmas threads, então nenhum teste sem reflexão deve enxergar essa troca. O resultado entra no relatório como está.
