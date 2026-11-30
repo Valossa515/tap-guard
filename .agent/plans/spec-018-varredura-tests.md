@@ -240,7 +240,7 @@ Os módulos do Hilt do `app` (`DispatchersModule`, `ClockModule`, `InventoryModu
 - A lista é injetada com `@JvmSuppressWildcards`, como no provider do `ScanDevice`.
 - **Grafo:** os coletores são tirados da lista injetada pela classe (`filterIsInstance`), sem construir outro. Os pacotes e instaladores dos casos são escritos à mão (`com.android.vending`, `com.android.shell`, `com.golpe.pagamento`, `com.golpe.nubank`); as listas de produção (`KnownBanks.apps`, `KnownCloneApps.packageNames`, `KnownWallets.packageNames`) só entram para varrer todos os bancos, clonadores e carteiras.
 - **Ponta a ponta:** `@UninstallModules(InventoryModule::class)` e `@BindValue` com um inventário falso cuja lista é definida no teste, depois da injeção. Coletores, listas, motor, Room (arquivo do Robolectric, pelo `DataModule`) e dispatchers são os reais.
-- **Tempo:** `System.nanoTime` só em volta de `scanDevice(MANUAL)`, sem a subida do Robolectric e sem aquecimento. Limite de 5 s, sem nova tentativa.
+- **Tempo:** `System.nanoTime` só em volta de `scanDevice(MANUAL)`, sem a subida do Robolectric e sem aquecimento. Limite de 5 s, sem nova tentativa. *(Emenda 1.2: o aquecimento do JVM e do Robolectric não é controlado; ver os resultados.)*
 - **Apps sintéticos pesados:** rótulo `Meu App Utilitário <i> Digital Oficial` em todos (não casa com nenhum banco, então passa pela comparação inteira, com prefixo e sufixos tirados); um terço sem instalador; metade com `NFC` e `READ_SMS`; um quinto com HCE; três padrão de pagamento; seis bancos (pacotes distintos de `KnownBanks.apps`) copiados pelo Smart Switch. Pacotes distintos (a chave de `app_snapshot` é varredura e pacote).
 - **Nove sinais:** um app sem instalador, com `NFC`, `SYSTEM_ALERT_WINDOW` e `READ_SMS`, HCE, acessibilidade ligada, padrão de pagamento fora das carteiras, instalado no agora do `Clock` injetado, rótulo `Nubank` e pacote `com.golpe.nubank`. Os nove sinais são escritos um a um no teste.
 
@@ -278,7 +278,7 @@ Uma sétima rodada, só para registro: o provider do `ScanDevice` recebendo `@Io
 - **Testes novos:** 6, todos passaram, nenhum ignorado: 4 no `DetectionModuleTest` e 2 no `ScanDeviceEndToEndTest`.
 - **Build completo:** `./gradlew build` passou em 1min31s (537 tarefas, 63 executadas): ktlint, detekt, Android lint, testes e Kover. Relatórios: core-domain 75, core-detection 420, core-data 36 (2 ignorados no Windows), core-nfc 1, app 38, decoy-app 1. São 571 casos, 569 aprovados, 2 ignorados e 0 falhas.
 - **Ignorados no Windows (rodam no CI):** os dois que já existiam no `SettingsDataSourceTest`, `written values are read back` e `writing null removes last default payment component`. Nenhum teste novo é ignorado.
-- **Desempenho:** o caso dos 300 apps levou de 0,29 a 0,51 s em dez execuções (primeira rodada, as oito da conferência e o build completo). O tempo do caso inclui a injeção do Hilt; a chamada cronometrada é menor. Limite: 5 s.
+- **Desempenho, só a chamada do `ScanDevice`** (lida com um `println` provisório, desfeito): a frio, com o caso dos 300 apps rodando sozinho, 0,61 e 0,77 s; dentro da classe, como no build, 0,26 e 0,28 s. Na classe, o JUnit roda antes o caso dos nove sinais, no mesmo sandbox do Robolectric, e aquece as classes. Margem a frio de cerca de 6,5 vezes contra 5 s. O tempo do caso no XML (0,29 a 0,51 s na classe; 3,47 s sozinho) não serve de medida: inclui a subida do Robolectric e a injeção do Hilt.
 - **Schema:** `core-data/schemas` sem diferença.
 - Não executado em aparelho nem no CI remoto (sem push).
 
@@ -304,4 +304,12 @@ A rodada de controle, sem mutação, passou (exit 0, tarefa executada, 2 XML nov
 | `Clock` com fuso de São Paulo | +1/−1 | 1 | `graph injects the scan device inventory clock and both dispatchers` |
 | (registro) provider do `ScanDevice` com `@IoDispatcher` | +1/−1 | 0 | nenhum, como previsto |
 
-**A sétima rodada sobreviveu.** O dispatcher do `DefaultScanDevice` é privado, e `Dispatchers.IO` e `Dispatchers.Default` dividem as mesmas threads (`DefaultDispatcher-worker-N`), então a troca não aparece em nenhum teste sem reflexão. O AC-003 (`DefaultScanDeviceTest`) prova que o `DefaultScanDevice` usa o dispatcher recebido. Qual dispatcher o provider passa é conferido na revisão do código. Registrado no ADR-023 como limite conhecido.
+**A sétima rodada sobreviveu.** O dispatcher do `DefaultScanDevice` é privado, e `Dispatchers.IO` e `Dispatchers.Default` dividem as mesmas threads (`DefaultDispatcher-worker-N`), então a troca não aparece em nenhum teste sem reflexão. O AC-003 (`DefaultScanDeviceTest`) prova que o `DefaultScanDevice` usa o dispatcher recebido. Qual dispatcher o provider passa é conferido na revisão do código. Aceito pelo usuário como limite conhecido no review (ADR-023).
+
+### Review do BATCH-04 — 2026-11-30
+
+- 🟡 A medição do AC-025 é aquecida pelo caso do AC-029, na mesma classe. **Decisão do usuário (opção C):** manter a classe e emendar a BR-013 (spec 1.2): só a chamada do `ScanDevice` é cronometrada; o aquecimento do JVM e do Robolectric não é controlado; a medida em aparelho fica na SPEC-022 (comentário na #17). Resolvido.
+- 🟡 Os números de desempenho dos documentos eram tempos de caso aquecidos. Corrigidos no ADR-023, no plano e aqui. Resolvido.
+- 🔵 O qualificador do dispatcher no provider do `ScanDevice` não é coberto (sétima rodada). Aceito como limite conhecido.
+- 🔵 O `app/README.md` mudou fora da lista de documentos do contrato, porque o pacote `di` é do `app`. Registrado no PR.
+- **Veredito final:** ✅ aprovado.

@@ -207,3 +207,5 @@ Sem emenda e sem redividir: o `DetectionModuleTest` ficou no mesmo PR. Dois ajus
 - duas linhas do `DetectionModuleTest` passavam de 120 colunas (detekt `MaxLineLength`) e foram quebradas.
 
 Conferido no BATCH-04: sem a isenção, o detekt recusa o `provideScanDevice` (limite 6); com ela, uma função comum de 6 parâmetros continua recusada.
+
+**Emenda 1.2 da spec (2026-11-30, review do BATCH-04):** a BR-013 deixa de prometer medição "sem aquecimento". Só a chamada do `ScanDevice` é cronometrada, o aquecimento do JVM e do Robolectric não é controlado, e a medida em aparelho fica na SPEC-022 (#17). Contrato e acordos de aceite sem mudança: os dois cenários continuam no `ScanDeviceEndToEndTest`.
