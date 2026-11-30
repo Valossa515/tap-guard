@@ -11,6 +11,8 @@
 # outputs.errors is checked: a 3-digit HTTP status, an integer exit code, or an
 # outcome identifier (a result type or UI state).
 #
+# Files with Windows line endings (CRLF) are read the same as LF files.
+#
 # Usage:
 #   bash validate-spec.sh <file-or-directory> [...]
 #
@@ -49,6 +51,7 @@ table_rows() {
   # table_rows <file> <table-name>
   awk -v tbl="$2" '
     function ind(s) { match(s, /[^ ]/); return RSTART - 1 }
+    { sub(/\r$/, "") }
     inTable {
       if ($0 ~ /^[ ]*$/ || $0 ~ /^[ ]*#/ || ind($0) <= tIndent) { inTable = 0 }
       else { row = $0; sub(/^[ ]*/, "", row); print row; next }
@@ -71,6 +74,7 @@ check_row_counts() {
       inTable = 0
     }
     {
+      sub(/\r$/, "")
       if (inTable) {
         if ($0 ~ /^[ ]*$/ || $0 ~ /^[ ]*#/ || ind($0) <= tIndent) flush()
         else { rows++; next }
@@ -100,7 +104,8 @@ check_ids() {
   [ -n "$ids" ] || return 0
 
   while IFS= read -r id; do
-    if ! echo "$id" | grep -qE "$pattern"; then
+    id="${id%$'\r'}"
+    if ! [[ $id =~ $pattern ]]; then
       fail "$rel" "$tbl: invalid $label id '$id' (expected pattern: $pattern)"
     fi
   done <<< "$ids"
@@ -114,28 +119,76 @@ check_ids() {
   fi
 }
 
-require_line() {
-  # require_line <file> <rel> <regex> <message>
-  grep -qE "$3" "$1" || fail "$2" "$4"
+# Lines of the file being validated, loaded once by validate_file without
+# trailing carriage returns. Checks below run as bash builtins over this array
+# instead of starting grep, sed or cut once per check: on Windows (Git Bash)
+# each new process costs milliseconds, and a large spec folder took minutes.
+FILE_LINES=()
+
+load_lines() {
+  mapfile -t FILE_LINES < "$1"
+  # One element at a time: in Git Bash (bash 5.3), "${FILE_LINES[@]%$'\r'}"
+  # does not remove the carriage return from an array filled by mapfile.
+  local i
+  for i in "${!FILE_LINES[@]}"; do
+    FILE_LINES[i]=${FILE_LINES[i]%$'\r'}
+  done
 }
 
-get_feature_ref() {
-  grep -m1 -E '^[ ]+feature-ref:' "$1" | sed 's/.*feature-ref:[ ]*//' | tr -d ' '
+# has_line <regex>: true when any line of the current file matches.
+has_line() {
+  local line
+  for line in "${FILE_LINES[@]}"; do
+    [[ $line =~ $1 ]] && return 0
+  done
+  return 1
+}
+
+# first_value <key>: sets REPLY to the value after "<key>:" on the first
+# indented line with that key, or to "". REPLY instead of $(...) because a
+# command substitution starts a subshell.
+first_value() {
+  local line re="^[ ]+$1:[ ]*(.*)$"
+  REPLY=""
+  for line in "${FILE_LINES[@]}"; do
+    if [[ $line =~ $re ]]; then
+      REPLY="${BASH_REMATCH[1]}"
+      return 0
+    fi
+  done
+}
+
+# first_line <regex>: sets REPLY to the first line that matches, or to "".
+first_line() {
+  local line
+  REPLY=""
+  for line in "${FILE_LINES[@]}"; do
+    if [[ $line =~ $1 ]]; then
+      REPLY="$line"
+      return 0
+    fi
+  done
+}
+
+require_line() {
+  # require_line <file> <rel> <regex> <message>
+  has_line "$3" || fail "$2" "$4"
 }
 
 check_feature_ref() {
   local file="$1" rel="$2" ref
-  ref=$(get_feature_ref "$file")
+  first_value feature-ref
+  ref="${REPLY// /}"
   if [ -z "$ref" ]; then
     fail "$rel" "missing 'feature-ref:' field"
     return
   fi
-  if ! echo "$ref" | grep -qE '^FT-[0-9]+$'; then
+  if ! [[ $ref =~ ^FT-[0-9]+$ ]]; then
     fail "$rel" "feature-ref '$ref' is not a valid feature id (FT-NNN)"
     return
   fi
   # Cross-file check: only when we discovered feature specs alongside this file
-  if [ -n "$KNOWN_FEATURE_IDS" ] && ! echo "$KNOWN_FEATURE_IDS" | grep -qx "$ref"; then
+  if [ -n "$KNOWN_FEATURE_IDS" ] && [[ $'\n'"$KNOWN_FEATURE_IDS"$'\n' != *$'\n'"$ref"$'\n'* ]]; then
     fail "$rel" "feature-ref '$ref' does not match any .spec.toon feature id found ($(echo "$KNOWN_FEATURE_IDS" | tr '\n' ' ' | sed 's/ $//'))"
   fi
 }
@@ -156,17 +209,19 @@ validate_feature() {
 
   # inputs must declare name, type and required columns
   local inputs_header
-  inputs_header=$(grep -m1 -E '^inputs\[[0-9]+\]\{' "$file" || true)
+  first_line '^inputs\[[0-9]+\]\{'
+  inputs_header="$REPLY"
   if [ -n "$inputs_header" ]; then
     for col in name type required; do
-      echo "$inputs_header" | grep -qE "[{,]${col}[},]" || \
+      [[ $inputs_header =~ [{,]${col}[},] ]] || \
         fail "$rel" "inputs: missing required column '$col'"
     done
   fi
 
   # feature.interface is optional and defaults to http
   local iface check_status=1
-  iface=$(grep -m1 -E '^[ ]+interface:' "$file" | sed 's/.*interface:[ ]*//' | tr -d ' ' || true)
+  first_value interface
+  iface="${REPLY// /}"
   [ -n "$iface" ] || iface="http"
   case "$iface" in
     http|command|ui|library|background) ;;
@@ -180,25 +235,24 @@ validate_feature() {
   local row
   while IFS= read -r row; do
     [ -n "$row" ] || continue
+    row="${row%$'\r'}"
     local code status when
-    code=$(echo "$row" | cut -d',' -f1)
-    status=$(echo "$row" | cut -d',' -f2)
-    when=$(echo "$row" | cut -d',' -f3)
+    IFS=',' read -r code status when _ <<< "$row"
     if [ -z "$code" ] || [ -z "$status" ] || [ -z "$when" ]; then
       fail "$rel" "errors: row '$row' must have code, status and when"
     fi
     [ "$check_status" -eq 1 ] || continue
     case "$iface" in
       http)
-        echo "$status" | grep -qE '^[0-9]{3}$' || \
+        [[ $status =~ ^[0-9]{3}$ ]] || \
           fail "$rel" "errors: '$code' has invalid HTTP status '$status'"
         ;;
       command)
-        echo "$status" | grep -qE '^[0-9]+$' || \
+        [[ $status =~ ^[0-9]+$ ]] || \
           fail "$rel" "errors: '$code' has invalid exit code '$status' (interface: command expects an integer)"
         ;;
       *)
-        echo "$status" | grep -qE '^[A-Za-z][A-Za-z0-9_.-]*$' || \
+        [[ $status =~ ^[A-Za-z][A-Za-z0-9_.-]*$ ]] || \
           fail "$rel" "errors: '$code' has invalid outcome '$status' (interface: $iface expects an identifier such as a result type or UI state)"
         ;;
     esac
@@ -210,13 +264,15 @@ validate_feature() {
   # add or change (SDD artifacts excluded). Above the PR budget, the spec must
   # be split into batches or say why it ships as one PR.
   local estimate has_batches waiver
-  estimate=$(grep -m1 -E '^[ ]+estimate-lines:' "$file" | sed 's/.*estimate-lines:[ ]*//' | tr -d ' ' || true)
+  first_value estimate-lines
+  estimate="${REPLY// /}"
   has_batches=0
-  grep -qE '^batches\[[0-9]+\]\{' "$file" && has_batches=1
-  waiver=$(grep -m1 -E '^[ ]+single-pr-reason:' "$file" | sed 's/.*single-pr-reason:[ ]*//' || true)
+  has_line '^batches\[[0-9]+\]\{' && has_batches=1
+  first_value single-pr-reason
+  waiver="$REPLY"
   if [ -z "$estimate" ]; then
     warn "$rel" "no 'feature.estimate-lines' (planner declares the estimated lines of code and tests)"
-  elif ! echo "$estimate" | grep -qE '^[1-9][0-9]*$'; then
+  elif ! [[ $estimate =~ ^[1-9][0-9]*$ ]]; then
     fail "$rel" "invalid 'feature.estimate-lines' '$estimate' (expected a positive integer)"
   elif [ "$estimate" -gt "$PR_LINE_BUDGET" ] && [ "$has_batches" -eq 0 ] && [ -z "$waiver" ]; then
     fail "$rel" "estimate-lines $estimate exceeds the PR budget of $PR_LINE_BUDGET: add 'batches' or 'feature.single-pr-reason'"
@@ -226,7 +282,7 @@ validate_feature() {
   fi
 
   # If no assumptions block, remind (schema says assumptions must be explicit)
-  grep -qE '^assumptions\[[0-9]+\]' "$file" || \
+  has_line '^assumptions\[[0-9]+\]' || \
     warn "$rel" "no 'assumptions' block (schema recommends flagging assumptions explicitly)"
 }
 
@@ -238,10 +294,11 @@ validate_acceptance() {
   require_line "$file" "$rel" '^criteria\[[0-9]+\]\{' "missing 'criteria' tabular array"
 
   local header
-  header=$(grep -m1 -E '^criteria\[[0-9]+\]\{' "$file" || true)
+  first_line '^criteria\[[0-9]+\]\{'
+  header="$REPLY"
   if [ -n "$header" ]; then
     for col in id scenario given when "then" priority; do
-      echo "$header" | grep -qE "[{,]${col}[},]" || \
+      [[ $header =~ [{,]${col}[},] ]] || \
         fail "$rel" "criteria: missing required column '$col'"
     done
   fi
@@ -252,13 +309,12 @@ validate_acceptance() {
   local row
   while IFS= read -r row; do
     [ -n "$row" ] || continue
+    row="${row%$'\r'}"
     local id priority br_ref
-    id=$(echo "$row" | cut -d',' -f1)
-    priority=$(echo "$row" | cut -d',' -f6)
-    br_ref=$(echo "$row" | cut -d',' -f7)
-    echo "$priority" | grep -qE '^(must-have|should-have|nice-to-have)$' || \
+    IFS=',' read -r id _ _ _ _ priority br_ref _ <<< "$row"
+    [[ $priority =~ ^(must-have|should-have|nice-to-have)$ ]] || \
       fail "$rel" "criteria: '$id' has invalid priority '$priority' (must-have | should-have | nice-to-have)"
-    if [ -n "$br_ref" ] && ! echo "$br_ref" | grep -qE '^BR-[0-9]+$'; then
+    if [ -n "$br_ref" ] && ! [[ $br_ref =~ ^BR-[0-9]+$ ]]; then
       fail "$rel" "criteria: '$id' has invalid business-rule-ref '$br_ref' (expected BR-NNN)"
     fi
   done < <(table_rows "$file" "criteria")
@@ -284,10 +340,10 @@ validate_contract() {
   local row paths=""
   while IFS= read -r row; do
     [ -n "$row" ] || continue
+    row="${row%$'\r'}"
     local path action
-    path=$(echo "$row" | cut -d',' -f1)
-    action=$(echo "$row" | cut -d',' -f2)
-    echo "$action" | grep -qE '^(create|modify)$' || \
+    IFS=',' read -r path action _ <<< "$row"
+    [[ $action =~ ^(create|modify)$ ]] || \
       fail "$rel" "layers: file '$path' has invalid action '$action' (create | modify)"
     paths="$paths$path"$'\n'
   done < <(table_rows "$file" "files")
@@ -303,9 +359,9 @@ validate_contract() {
   # excluded rows must carry a reason
   while IFS= read -r row; do
     [ -n "$row" ] || continue
+    row="${row%$'\r'}"
     local target reason
-    target=$(echo "$row" | cut -d',' -f1)
-    reason=$(echo "$row" | cut -d',' -f2)
+    IFS=',' read -r target reason _ <<< "$row"
     [ -n "$reason" ] || fail "$rel" "test-strategy.excluded: '$target' has no reason"
   done < <(table_rows "$file" "excluded")
 }
@@ -321,6 +377,7 @@ validate_file() {
   fi
 
   FILES_CHECKED=$((FILES_CHECKED + 1))
+  load_lines "$file"
   check_row_counts "$file" "$rel"
 
   case "$file" in
@@ -357,7 +414,7 @@ fi
 # Feature ids discovered across all inputs enable cross-file feature-ref checks
 KNOWN_FEATURE_IDS=$(for f in "${FILES[@]}"; do
   case "$f" in
-    *.spec.toon) grep -hE '^[ ]+id:[ ]*FT-[0-9]+' "$f" 2>/dev/null | sed 's/.*id:[ ]*//' | tr -d ' ' ;;
+    *.spec.toon) grep -hE '^[ ]+id:[ ]*FT-[0-9]+' "$f" 2>/dev/null | sed 's/.*id:[ ]*//' | tr -d ' \r' ;;
   esac
 done | sort -u)
 

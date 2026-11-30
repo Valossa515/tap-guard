@@ -100,7 +100,7 @@ Describe the technical design. Reference skills and conventions.
 
 ## Decomposition Rules
 
-Estimate the lines of code and tests the feature adds or changes, with the feature's own SDD artifacts left out, and record it in the plan and in `feature.estimate-lines`. Count the tests: they are often half of the lines, or more when they are parameterized or run on several API levels.
+Estimate the lines of code and tests the feature adds or changes, with the feature's own SDD artifacts left out, and record it in the plan and in `feature.estimate-lines`. Count the tests: they are often half of the lines, or more when they are parameterized or run on several API levels. Test lines are the part most often underestimated, so add a margin of about 25% on them and show it as its own line in the plan (code, tests, margin), where the reviewer can see it.
 
 One pull request carries at most **500 lines**. Above that, split the feature into **batches**, one pull request each:
 
