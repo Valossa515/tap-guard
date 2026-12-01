@@ -1,0 +1,27 @@
+# TOON v3.0 – Acceptance Criteria
+# SPEC-020 (#15): Robolectric JUnit 4 no decoy-app com valores esperados escritos a mao; aparelho na SPEC-022
+# v1.1 (2026-12-01; revisao do architect): testes de unidade so em debug; AC-013 com a verificacao do CI; AC-018 com detekt e lint nas pastas das variantes
+
+acceptance:
+  feature-ref: FT-020
+  version: 1.1
+
+criteria[18]{id,scenario,given,when,then,priority,business-rule-ref}:
+  AC-001,Duas variantes,decoy-app com a dimensao de flavors,./gradlew build,Variantes nfcOnlyDebug e nfcOnlyRelease e hceDebug e hceRelease montadas; testes de unidade em nfcOnlyDebug e hceDebug; nenhuma outra variante,must-have,BR-001
+  AC-002,applicationId por variante,As duas variantes,Ler o applicationId no teste de cada flavor,io.github.valossa515.tapguard.decoy.nfconly e io.github.valossa515.tapguard.decoy.hce; namespace io.github.valossa515.tapguard.decoy,must-have,BR-002
+  AC-003,Identificacao,Tela e rotulo de cada variante,Abrir a Activity no Robolectric e ler o rotulo,Rotulo Teste Tap Guard NFC ou Teste Tap Guard HCE; tela mostra App de teste do Tap Guard e o nome da variante; textos em recurso pt-BR,must-have,BR-003
+  AC-004,Permissoes exatas,Manifesto mesclado de cada variante,Ler requestedPermissions,Conjunto igual a android.permission.NFC; FORBIDDEN_PERMISSION com qualquer outra,must-have,BR-004
+  AC-005,Sem INTERNET,Manifesto mesclado de cada variante e passo do CI que varre os manifestos,Rodar o MergedManifestTest e o job Regras do projeto,android.permission.INTERNET ausente nas duas variantes e em src/hce,must-have,BR-004
+  AC-006,Componentes exportados,Manifesto mesclado de cada variante,Listar activities e services e receivers e providers exportados,nfcOnly so a Activity; hce a Activity e o servico; nenhum receptor ou provedor; UNEXPECTED_EXPORTED_COMPONENT caso contrario,must-have,BR-005
+  AC-007,nfcOnly sem HCE,Variante nfcOnly,Consulta do ADR-018 (queryIntentServices com HOST_APDU_SERVICE e MATCH_DISABLED_COMPONENTS) e servicos do pacote,Nenhum servico,must-have,BR-005
+  AC-008,Servico achado pelo inventario,Variante hce,Mesma consulta do ADR-018,Exatamente o servico da isca com permission BIND_NFC_SERVICE e exportado,must-have,BR-006
+  AC-009,AID proprietario,Meta-data do servico da hce,Ler o XML host-apdu-service,Uma aid-group de categoria other com so F05441504755415244484345; todo AID comeca por F e tem de 5 a 16 bytes; nenhum e PPSE ou PSE; NON_PROPRIETARY_AID caso contrario,must-have,BR-007
+  AC-010,Nenhuma resposta,Lista escrita a mao: SELECT PPSE e SELECT do AID da isca e SELECT A0000000031010 e GPO e READ RECORD e vetor vazio e vetor de 261 bytes; extras nulo e nao nulo,Chamar processCommandApdu,null em todos os casos; entrada inalterada,must-have,BR-008
+  AC-011,Sem log e sem gravacao,ShadowLog limpo e app sem arquivos,Chamar processCommandApdu nos casos do AC-010 e onDeactivated com os dois motivos,ShadowLog vazio; fileList e databaseList e shared_prefs e cache vazios; nenhuma excecao,must-have,BR-009
+  AC-012,Servico sem estado,Codigo do servico,Revisar o diff,Sem campos; sem android.util.Log; sem sendResponseApdu; parametros nao lidos; onDeactivated vazio,must-have,BR-008
+  AC-013,Artefatos no CI,Build verde no job Build e testes,Passos de artefato,decoy-nfcOnly-debug e decoy-hce-debug publicados em passos separados com upload-artifact v7.0.2 por SHA; MISSING_DECOY_APK se faltar um APK; MISSING_ARTIFACT_STEP se uma variante do build.gradle.kts nao tiver passo de artefato,must-have,BR-011
+  AC-014,Nada vai para loja,build.gradle.kts e CI e README,Revisar,Sem signingConfig de release; sem tarefa de publicacao; README diz que a isca nao vai para loja nem para aparelho fora da equipe,must-have,BR-011
+  AC-015,Sinais e niveis documentados,README do modulo e ADR-024,Revisar,nfcOnly S1 S2 amarela (45; 55 com S6) e hce S1 S2 S3 vermelha (65; 75 com S6); sem S4 S5 S7 S8 S9; o que a SPEC-022 confere listado,must-have,BR-012
+  AC-016,Escopo,Diff da SPEC-020,Revisar,Sem full nem lookalike nem variante do HCE desligado (SPEC-021); app e core-* sem mudanca; dependencias novas so de teste,must-have,BR-001
+  AC-017,Forma dos testes,Testes do decoy-app,Revisar e trocar um valor de producao (AID ou applicationId ou texto),Robolectric JUnit 4 com Config sdk 36; valores esperados escritos a mao no teste; a troca derruba o teste; robolectric e androidx-test-core so como testImplementation,must-have,BR-010
+  AC-018,Qualidade e documentacao,Os dois batches,./gradlew build e validate-spec.sh,ktlint e detekt e lint passam e analisam src/nfcOnly e src/hce e src/testNfcOnly e src/testHce (violacao em cada pasta derruba o build); testes passam; README e ADR-024 e emendas ADR-011 e ADR-012 e secao 11 e SKILLS.md e runbook atualizados,must-have,BR-013
