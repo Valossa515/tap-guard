@@ -1,0 +1,4 @@
+<resources>
+    <!-- Nome da variante nfcOnly: só a permissão de NFC (especificação, seção 11). -->
+    <string name="app_name">Teste Tap Guard NFC</string>
+</resources>
