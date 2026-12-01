@@ -14,7 +14,7 @@ layers:
     files[3]{path,action,description}:
       decoy-app/detekt.yml,create,BATCH-01 (emenda 1.1): excludes das nove regras ativas que a configuracao padrao do detekt 1.23.8 isenta em pastas de teste (TooManyFunctions e InstanceOfCheckForException e ThrowingExceptionsWithoutMessageOrCause e TooGenericExceptionCaught e FunctionNaming e ForEachOnRange e SpreadOperator e UnsafeCallOnNullableType e MagicNumber) com a lista padrao mais **/src/test*/**; comentario com o motivo
       decoy-app/build.gradle.kts,modify,BATCH-01: flavorDimensions += signals; productFlavors create(nfcOnly) com applicationIdSuffix .nfconly (BATCH-02 acrescenta create(hce) com .hce); testOptions.unitTests.isIncludeAndroidResources = true; testImplementation de robolectric e androidx-test-core; detekt { source.setFrom(fileTree(src) com include */kotlin/**/*.kt); buildUponDefaultConfig = true; config.setFrom(files(detekt.yml)) } com comentario; tasks.named(check) dependsOn o lint<Flavor>Debug de cada android.productFlavors com comentario; defaultConfig.applicationId e namespace sem mudanca
-      .github/workflows/ci.yml,modify,BATCH-01: job Regras do projeto ganha o passo APK de cada variante da isca publicado (le os create(...) do decoy-app/build.gradle.kts; falha se nao houver nenhum; para cada um exige no ci.yml name: decoy-<flavor>-debug e path: decoy-app/build/outputs/apk/<flavor>/debug/decoy-app-<flavor>-debug.apk); job Build e testes ganha Publica o APK da isca nfcOnly (upload-artifact cf430e030ddbb5b0abf93d22962f4752f3646cd9 v7.0.2; if code == true; if-no-files-found error) depois de Publica o APK de debug; BATCH-02 acrescenta o passo da hce
+      .github/workflows/ci.yml,modify,BATCH-01: job Regras do projeto ganha o passo APK de cada variante da isca publicado (le os create(...) do decoy-app/build.gradle.kts; falha se nao houver nenhum; para cada um exige no ci.yml o passo com name: decoy-<flavor>-debug e no bloco desse passo path: decoy-app/build/outputs/apk/<flavor>/debug/decoy-app-<flavor>-debug.apk e if-no-files-found: error (sugestao 4 do review)); job Build e testes ganha Publica o APK da isca nfcOnly (upload-artifact cf430e030ddbb5b0abf93d22962f4752f3646cd9 v7.0.2; if code == true; if-no-files-found error) depois de Publica o APK de debug; BATCH-02 acrescenta o passo da hce
   app:
     files[12]{path,action,description}:
       decoy-app/src/main/AndroidManifest.xml,modify,BATCH-01: uses-permission android.permission.NFC; uses-feature android.hardware.nfc required false; application com label @string/app_name e icon @mipmap/ic_launcher; activity .DecoyActivity exported true com MAIN e LAUNCHER; comentario: so NFC e nunca INTERNET
@@ -35,7 +35,7 @@ layers:
   tests:
     files[6]{path,action,description}:
       decoy-app/src/test/kotlin/.../decoy/DecoyAppSmokeTest.kt,modify,BATCH-01: apagado; substituido pelos testes abaixo
-      decoy-app/src/test/kotlin/.../decoy/MergedManifestTest.kt,create,BATCH-01: roda nas duas variantes; AC-004 AC-005 AC-006 e parte do AC-003
+      decoy-app/src/test/kotlin/.../decoy/MergedManifestTest.kt,create,BATCH-01: roda nas duas variantes; AC-004 AC-005 AC-006
       decoy-app/src/test/kotlin/.../decoy/DecoyActivityTest.kt,create,BATCH-01: roda nas duas variantes; AC-003
       decoy-app/src/testNfcOnly/kotlin/.../decoy/NfcOnlyManifestTest.kt,create,BATCH-01: AC-002 AC-003 AC-006 AC-007
       decoy-app/src/testHce/kotlin/.../decoy/HceManifestTest.kt,create,BATCH-02: AC-002 AC-003 AC-006 AC-008 AC-009

@@ -48,7 +48,7 @@ Robolectric `@Config(sdk = [36])`, valores esperados escritos à mão. O `./grad
 
 ## Artefatos do CI
 
-O job "Build e testes" publica um APK de debug por variante, ao lado do `app-debug`: `decoy-nfcOnly-debug` (`decoy-app/build/outputs/apk/nfcOnly/debug/decoy-app-nfcOnly-debug.apk`). O job "Regras do projeto" falha se uma variante declarada em `productFlavors` não tiver o seu passo de artefato. Cada execução do CI assina com uma chave de debug nova: para trocar a isca por um APK de outra execução, `adb uninstall` antes.
+O job "Build e testes" publica um APK de debug por variante, ao lado do `app-debug`: `decoy-nfcOnly-debug` (`decoy-app/build/outputs/apk/nfcOnly/debug/decoy-app-nfcOnly-debug.apk`). O job "Regras do projeto" falha se uma variante declarada em `productFlavors` não tiver o seu passo de artefato, ou se esse passo não tiver o caminho do APK ou `if-no-files-found: error`. Cada execução do CI assina com uma chave de debug nova: para trocar a isca por um APK de outra execução, `adb uninstall` antes.
 
 ## Comandos
 

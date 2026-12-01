@@ -36,7 +36,7 @@ outputs:
     NON_PROPRIETARY_AID,1,meta-data com AID que nao comeca por F ou fora de 5 a 16 bytes ou igual ao PPSE ou PSE ou categoria diferente de other
     APDU_RESPONSE_OR_SIDE_EFFECT,1,processCommandApdu devolve algo diferente de null ou altera a entrada ou registra log ou grava arquivo ou preferencia ou banco
     MISSING_DECOY_APK,1,passo de artefato do CI nao acha o APK de debug de uma variante (if-no-files-found error)
-    MISSING_ARTIFACT_STEP,1,passo APK de cada variante da isca publicado do job Regras do projeto acha variante do decoy-app sem passo de artefato no ci.yml ou nenhuma variante
+    MISSING_ARTIFACT_STEP,1,passo APK de cada variante da isca publicado do job Regras do projeto acha variante do decoy-app sem passo de artefato no ci.yml ou passo sem o path do APK ou sem if-no-files-found error ou nenhuma variante
 
 business-rules[13]{id,rule}:
   BR-001,Product flavors numa dimensao com os nomes da secao 11: nfcOnly e hce; full e lookalike e a variante do HCE desligado no manifesto sao da SPEC-021

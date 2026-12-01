@@ -92,3 +92,21 @@ Roteiro em Python no scratchpad: apaga `decoy-app/build/test-results` antes de c
 | 9 | `READ_SMS` a mais | 13 | `MergedManifestTest` › `requested permissions are exactly nfc` |
 
 Nenhuma sobreviveu; todas foram pegas por asserção (os testes compilaram e rodaram em cada uma), não por erro de compilação. No BATCH-01 só existe a `nfcOnly`, então "applicationId igual nas duas variantes" foi exercida tirando o sufixo; no BATCH-02 o `HceManifestTest` cobre o lado da `hce`. Depois da última, `git status` limpo.
+
+### Sugestões do review aplicadas — 2026-12-01
+
+- **Sugestão 4:** o passo "APK de cada variante da isca publicado" passou a recortar o bloco do passo de cada variante (do `- name:` até o próximo) e exigir nele o `path` do APK e `if-no-files-found: error`. Antes conferia `name` e `path` em qualquer lugar do arquivo, e não olhava o `if-no-files-found`.
+- Conferência do passo extraído do `ci.yml` e rodado com o Git Bash, arquivo restaurado byte a byte depois de cada mutação:
+
+| Rodada | Sai | Mensagem |
+| --- | ---: | --- |
+| Controle | 0 | "OK: artefato publicado para as variantes: nfcOnly" |
+| `if-no-files-found: error` tirado do passo da `nfcOnly` (o do `app-debug` continua com ela) | 1 | "Passo da variante nfcOnly sem if-no-files-found: error (publicaria artefato vazio)." |
+| `if-no-files-found: warn` no passo da `nfcOnly` | 1 | idem |
+| `path` errado no passo da `nfcOnly` | 1 | "Passo da variante nfcOnly sem path: …" |
+| Passo da `nfcOnly` com outro `name` | 1 | "Variante nfcOnly sem passo de artefato (name: decoy-nfcOnly-debug)." |
+| `productFlavors` sem variante | 1 | "Nenhuma variante encontrada em productFlavors do decoy-app/build.gradle.kts." |
+| Controle depois de restaurar | 0 | "OK: artefato publicado para as variantes: nfcOnly" |
+
+- **Sugestões 1 e 3:** o contrato deixou de citar o AC-003 no `MergedManifestTest`; o ADR-024 diz que subir o detekt exige reler o `default-detekt-config.yml` e atualizar o `decoy-app/detekt.yml`.
+- **Sugestão 2** (controle positivo da consulta de HCE): fica para o review do BATCH-02, no `HceManifestTest`.
