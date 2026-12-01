@@ -1,0 +1,117 @@
+# TOON v3.0 - Architecture Contract
+# SPEC-020 (#15); revisao do architect em 2026-12-01: sem mudanca de comportamento; dimensao signals; detekt e lint nas pastas das variantes; verificacao do artefato por variante no CI
+# Estimativa pelos arquivos: cerca de 697 linhas de codigo e testes (376 no BATCH-01 e 321 no BATCH-02; tabela no documento de arquitetura); feature emenda 1.1 com estimate-lines 700
+# Emenda 1.1 (2026-12-01; BATCH-01 durante os testes): com o detekt lendo src/testNfcOnly a regra FunctionNaming recusou os nomes de teste entre crases; nove regras ativas da configuracao padrao isentam so **/test/** e afins; decoy-app/detekt.yml repete essas listas e acrescenta **/src/test*/**; o build passa a usar buildUponDefaultConfig com esse arquivo; sem mudanca de comportamento; BATCH-01 sobe para cerca de 403 linhas e a feature para 724
+# Cada linha diz o batch: BATCH-01 (base e nfcOnly) ou BATCH-02 (hce)
+# Pacote: io/github/valossa515/tapguard/decoy abreviado como .../decoy
+
+contract:
+  feature-ref: FT-020
+  version: 1.1
+
+layers:
+  build:
+    files[3]{path,action,description}:
+      decoy-app/detekt.yml,create,BATCH-01 (emenda 1.1): excludes das nove regras ativas que a configuracao padrao do detekt 1.23.8 isenta em pastas de teste (TooManyFunctions e InstanceOfCheckForException e ThrowingExceptionsWithoutMessageOrCause e TooGenericExceptionCaught e FunctionNaming e ForEachOnRange e SpreadOperator e UnsafeCallOnNullableType e MagicNumber) com a lista padrao mais **/src/test*/**; comentario com o motivo
+      decoy-app/build.gradle.kts,modify,BATCH-01: flavorDimensions += signals; productFlavors create(nfcOnly) com applicationIdSuffix .nfconly (BATCH-02 acrescenta create(hce) com .hce); testOptions.unitTests.isIncludeAndroidResources = true; testImplementation de robolectric e androidx-test-core; detekt { source.setFrom(fileTree(src) com include */kotlin/**/*.kt); buildUponDefaultConfig = true; config.setFrom(files(detekt.yml)) } com comentario; tasks.named(check) dependsOn o lint<Flavor>Debug de cada android.productFlavors com comentario; defaultConfig.applicationId e namespace sem mudanca
+      .github/workflows/ci.yml,modify,BATCH-01: job Regras do projeto ganha o passo APK de cada variante da isca publicado (le os create(...) do decoy-app/build.gradle.kts; falha se nao houver nenhum; para cada um exige no ci.yml o passo com name: decoy-<flavor>-debug e no bloco desse passo path: decoy-app/build/outputs/apk/<flavor>/debug/decoy-app-<flavor>-debug.apk e if-no-files-found: error (sugestao 4 do review)); job Build e testes ganha Publica o APK da isca nfcOnly (upload-artifact cf430e030ddbb5b0abf93d22962f4752f3646cd9 v7.0.2; if code == true; if-no-files-found error) depois de Publica o APK de debug; BATCH-02 acrescenta o passo da hce
+  app:
+    files[12]{path,action,description}:
+      decoy-app/src/main/AndroidManifest.xml,modify,BATCH-01: uses-permission android.permission.NFC; uses-feature android.hardware.nfc required false; application com label @string/app_name e icon @mipmap/ic_launcher; activity .DecoyActivity exported true com MAIN e LAUNCHER; comentario: so NFC e nunca INTERNET
+      decoy-app/src/main/kotlin/.../decoy/DecoyActivity.kt,create,BATCH-01: class DecoyActivity : android.app.Activity; onCreate chama setContentView(R.layout.activity_decoy); KDoc: tela unica do app de teste; nao le nem guarda nada
+      decoy-app/src/main/res/layout/activity_decoy.xml,create,BATCH-01: LinearLayout vertical com fitsSystemWindows true e padding 24dp; TextView decoy_screen_title (@string/decoy_screen_title; textAppearance grande) e TextView decoy_variant_name (@string/app_name)
+      decoy-app/src/main/res/values/strings.xml,create,BATCH-01: decoy_screen_title = App de teste do Tap Guard
+      decoy-app/src/main/res/mipmap-anydpi/ic_launcher.xml,create,BATCH-01: adaptive-icon com background @color/ic_launcher_background e foreground @drawable/ic_launcher_foreground
+      decoy-app/src/main/res/drawable/ic_launcher_foreground.xml,create,BATCH-01: vector 108dp com frasco de laboratorio branco dentro da zona segura de 66dp
+      decoy-app/src/nfcOnly/res/values/strings.xml,create,BATCH-01: app_name = Teste Tap Guard NFC
+      decoy-app/src/nfcOnly/res/values/colors.xml,create,BATCH-01: ic_launcher_background ambar (FFFFB300)
+      decoy-app/src/hce/res/values/strings.xml,create,BATCH-02: app_name = Teste Tap Guard HCE; decoy_service_description = Servico de teste do Tap Guard (nao responde a nada)
+      decoy-app/src/hce/res/values/colors.xml,create,BATCH-02: ic_launcher_background vermelho (FFD32F2F)
+      decoy-app/src/hce/AndroidManifest.xml,create,BATCH-02: service .DecoyApduService exported true com permission android.permission.BIND_NFC_SERVICE; intent-filter HOST_APDU_SERVICE; meta-data android.nfc.cardemulation.host_apdu_service = @xml/decoy_apdu_service
+      decoy-app/src/hce/res/xml/decoy_apdu_service.xml,create,BATCH-02: host-apdu-service com description @string/decoy_service_description; uma aid-group category other com aid-filter F05441504755415244484345; comentario: F = proprietario nao registrado (ISO/IEC 7816-5) e TAPGUARDHCE em ASCII; sem PPSE nem AID de bandeira
+  hce-service:
+    files[1]{path,action,description}:
+      decoy-app/src/hce/kotlin/.../decoy/DecoyApduService.kt,create,BATCH-02: class DecoyApduService : HostApduService sem campos; processCommandApdu(commandApdu: ByteArray; extras: Bundle?): ByteArray? = null sem ler os parametros; onDeactivated(reason: Int) com corpo so de comentario; nunca sendResponseApdu nem Log; KDoc: null = nenhuma resposta (secao 11) e por que nada e guardado
+  tests:
+    files[6]{path,action,description}:
+      decoy-app/src/test/kotlin/.../decoy/DecoyAppSmokeTest.kt,modify,BATCH-01: apagado; substituido pelos testes abaixo
+      decoy-app/src/test/kotlin/.../decoy/MergedManifestTest.kt,create,BATCH-01: roda nas duas variantes; AC-004 AC-005 AC-006
+      decoy-app/src/test/kotlin/.../decoy/DecoyActivityTest.kt,create,BATCH-01: roda nas duas variantes; AC-003
+      decoy-app/src/testNfcOnly/kotlin/.../decoy/NfcOnlyManifestTest.kt,create,BATCH-01: AC-002 AC-003 AC-006 AC-007
+      decoy-app/src/testHce/kotlin/.../decoy/HceManifestTest.kt,create,BATCH-02: AC-002 AC-003 AC-006 AC-008 AC-009
+      decoy-app/src/testHce/kotlin/.../decoy/DecoyApduServiceTest.kt,create,BATCH-02: AC-010 AC-011
+  docs:
+    files[10]{path,action,description}:
+      decoy-app/README.md,modify,BATCH-01: variantes e ids e nomes e sinais e niveis esperados e instalacao por adb e artefatos do CI e nao vai para loja e detekt e lint por variante e o que fica para SPEC-021 e SPEC-022; compileSdk 37; BATCH-02 completa a hce
+      .agent/decisions.md,modify,BATCH-01: ADR-024 novo (variantes e sufixos e nomes e tela e icone e detekt e lint por variante e artefatos e verificacao no CI e sinais esperados; BATCH-02 completa AID e categoria e resposta null); emenda SPEC-020 no ADR-011 (sufixos) e no ADR-012 (APKs da isca publicados); ADR-009 parcialmente implementado
+      docs/especificacao.md,modify,BATCH-01: secao 11 com sufixos e nomes e tela e variante do HCE desligado na SPEC-021; BATCH-02 com o servico e o AID
+      .agent/SKILLS.md,modify,BATCH-01: application id do decoy-app com sufixos; decoy-app no paragrafo do MergedManifestTest; detekt e lint nas pastas das variantes; artefatos
+      .agent/project-reference.md,modify,BATCH-01: application id e decoy-app com codigo
+      .agent/context.md,modify,BATCH-01: identificador do decoy-app com sufixos
+      .agent/conventions.md,modify,BATCH-01: decoy-app deixa de ser planned
+      .agent/runbook.md,modify,BATCH-01: comandos de build e instalacao da isca e testes do decoy-app (substitui o TODO)
+      .agent/plans/spec-020-app-isca-tests.md,create,BATCH-01: plano de testes e resultados e conferencia por mutacao do tester; BATCH-02 acrescenta
+      .agent/plans/spec-020-app-isca.md,modify,BATCH-01: registro da revisao do architect e da execucao
+
+migrations[0]:
+
+dependencies:
+  uses[4]:
+    robolectric e androidx-test-core e junit4 do catalogo gradle/libs.versions.toml
+    actions/upload-artifact cf430e030ddbb5b0abf93d22962f4752f3646cd9 (v7.0.2) ja usado no ci.yml
+    padrao do app/src/test/.../MergedManifestTest.kt
+    padrao de detekt source.from do core-domain/build.gradle.kts
+  introduces[0]:
+
+test-strategy:
+  unit-tests:
+    - target: MergedManifestTest (src/test; nfcOnly e hce)
+      scenarios[6]:
+        requested-permissions-are-exactly-nfc-AC-004
+        internet-permission-is-not-requested-AC-005
+        nfc-feature-is-declared-and-not-required-AC-004
+        application-class-is-the-framework-application
+        launcher-activity-is-decoy-activity-and-exported-AC-006
+        no-receiver-and-no-provider-AC-006
+    - target: DecoyActivityTest (src/test; nfcOnly e hce)
+      scenarios[2]:
+        screen-shows-test-app-title-AC-003
+        screen-shows-the-variant-name-equal-to-the-app-label-AC-003
+    - target: NfcOnlyManifestTest (src/testNfcOnly)
+      scenarios[5]:
+        application-id-is-decoy-nfconly-AC-002
+        label-is-teste-tap-guard-nfc-AC-003
+        declares-no-service-AC-007
+        hce-query-of-adr-018-finds-nothing-AC-007
+        exported-components-are-only-the-activity-AC-006
+    - target: HceManifestTest (src/testHce; BATCH-02)
+      scenarios[6]:
+        application-id-is-decoy-hce-AC-002
+        label-is-teste-tap-guard-hce-AC-003
+        hce-query-of-adr-018-finds-exactly-the-service-with-bind-nfc-service-AC-008
+        exported-components-are-the-activity-and-the-service-AC-006
+        meta-data-has-one-other-group-with-exactly-the-proprietary-aid-AC-009
+        every-aid-starts-with-f-has-5-to-16-bytes-and-is-not-ppse-or-pse-AC-009
+    - target: DecoyApduServiceTest (src/testHce; BATCH-02)
+      scenarios[4]:
+        returns-null-for-each-hand-written-command-with-null-and-non-null-extras-AC-010
+        leaves-each-command-unchanged-AC-010
+        nothing-logged-after-commands-and-main-looper-idle-AC-011
+        no-file-database-or-shared-preferences-after-commands-and-deactivation-AC-011
+  integration-tests:
+    - target: ci.yml Regras do projeto
+      type: ci-guard
+      scenarios[2]:
+        every-decoy-flavor-has-its-artifact-step-AC-013
+        no-flavor-found-fails-AC-013
+    - target: ./gradlew build
+      type: build
+      scenarios[3]:
+        detekt-and-ktlint-and-lint-cover-every-flavor-folder-AC-018
+        apk-of-each-flavor-built-at-the-published-path-AC-013
+        unit-tests-run-in-each-flavor-debug-AC-001
+  excluded[4]{target,reason}:
+    Instalacao por adb e deteccao pelo ScanDevice,SPEC-022 em aparelho e emulador
+    Casos 1 2 e 3 do comentario da #17,SPEC-021 (variante do HCE desligado) e SPEC-022
+    Variantes release,O build monta sem assinatura e o AGP 9 so roda testes de unidade em debug; nada e publicado
+    Desenho do icone,Recurso visual sem logica; o manifesto que o liga e testado indiretamente pelo build e pelo lint

@@ -1,0 +1,4 @@
+<resources>
+    <!-- Texto fixo da tela (especificação, seção 11). O nome de cada variante fica na pasta dela. -->
+    <string name="decoy_screen_title">App de teste do Tap Guard</string>
+</resources>

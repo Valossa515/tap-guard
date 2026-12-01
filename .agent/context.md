@@ -3,7 +3,7 @@
 > Fonte: `docs/especificacao.md` (13/11/2026). A SPEC-001 criou o projeto Gradle com os seis módulos, ainda sem funcionalidade: o resto continua **(planned)** até ser implementado.
 
 ## Project Overview
-- **Name:** `tap-guard` (repositório). Nome de exibição em português: em aberto. Identificador do pacote: `io.github.valossa515.tapguard` (`decoy-app`: `io.github.valossa515.tapguard.decoy`).
+- **Name:** `tap-guard` (repositório). Nome de exibição em português: em aberto. Identificador do pacote: `io.github.valossa515.tapguard` (`decoy-app`: `io.github.valossa515.tapguard.decoy`, com sufixo por variante, `.nfconly` e `.hce`; ADR-024).
 - **Type:** App Android, só local, sem backend.
 - **Stack:** Kotlin, Jetpack Compose, Material 3, Navigation Compose, corrotinas e Flow, Hilt, Room, DataStore, WorkManager **(planned)**.
 - **Build tool:** Gradle 9.7.0 com Kotlin DSL e catálogo de versões (`gradle/libs.versions.toml`), monorepo de seis módulos (criado na SPEC-001).

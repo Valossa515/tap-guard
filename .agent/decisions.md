@@ -59,7 +59,7 @@
 
 ## ADR-009 — Testes com app isca próprio, nunca malware real
 - **Date:** 2026-11-13
-- **Status:** Aceita (planned)
+- **Status:** Aceita (parcialmente implementada: variante `nfcOnly` na SPEC-020 BATCH-01; detalhes no ADR-024)
 - **Decision:** `decoy-app` inofensivo, sem `INTERNET`, com variantes `nfcOnly`, `hce`, `full`, `lookalike`, instalado por `adb install`.
 - **Consequences:** a Etapa 2 entrega a isca antes da interface; testes ponta a ponta usam emulador no CI e aparelho físico.
 
@@ -83,6 +83,7 @@
   - Cada módulo declara a própria configuração com o catálogo; sem `build-logic` nem plugins de convenção.
 - **Alternatives:** JDK 25 (detekt falha); tirar o detekt da SPEC-001 e adiá-lo para a SPEC-002 (desnecessário com o JDK 21); gerar o arquivo do daemon com `updateDaemonJvm` + foojay (rejeitado: baixaria JDKs da internet durante o build).
 - **Consequences:** quem contribui precisa de um JDK 21 instalado, mesmo usando outro JDK no dia a dia (documentado no `CONTRIBUTING.md`). Trocar o JDK ou subir o detekt exige rever este ADR. O identificador sai da lista de decisões pendentes.
+- **Emenda SPEC-020 (2026-12-01):** `io.github.valossa515.tapguard.decoy` continua o applicationId base e o namespace do `decoy-app`, mas nenhum APK é instalado com ele: cada variante da isca acrescenta `applicationIdSuffix` (`.nfconly`, `.hce`), para ficarem instaladas juntas (ADR-024).
 
 ## ADR-012 — CI: cobertura do domínio, validação do wrapper e APK de debug
 - **Date:** 2026-11-16
@@ -96,6 +97,7 @@
   - Passos novos dentro dos jobs existentes, que já são checks obrigatórios; sem job novo e sem mudança na ruleset.
 - **Alternatives:** configurar o Kover agora e ligar os 80% só na SPEC-010 (rejeitada: dois PRs e risco de modelos entrarem sem teste); criar código de produção só para ter o que medir (rejeitada); Kover em todos os módulos (rejeitada: sem meta de cobertura neles e bug aberto `Kotlin/kotlinx-kover#815` com AGP 9); `gradle/actions` v5.0.2, só MIT (rejeitada: sem manutenção); validação do wrapper num job separado (rejeitada: rodaria em paralelo com o build, que já executaria o JAR, e não seria check obrigatório); publicar também o APK do `decoy-app` e o relatório de cobertura (adiado até haver uso).
 - **Consequences:** enquanto o `core-domain` não tiver código, a regra passa sem medir; uma configuração quebrada também mostraria "No sources", por isso a verificação negativa (classe temporária sem teste derruba o build) faz parte da conferência da spec. A SPEC-010 já nasce sob a regra: os modelos (`data class`) precisam de testes. O Kover 0.9.11 tem problema conhecido com o configuration cache do Gradle, que o projeto não liga; ligar exige rever. `actions/checkout` e `actions/setup-java` continuam em `@v4` por tag.
+- **Emenda SPEC-020 (2026-12-01):** o APK do `decoy-app` deixou de estar adiado: o CI publica um artefato por variante da isca (`decoy-<variante>-debug`) e confere que cada variante tem o seu passo (ADR-024).
 
 ## ADR-013 — compileSdk separado do targetSdk
 - **Date:** 2026-11-17
@@ -485,6 +487,36 @@
   - **Hilt do `app` (BATCH-04):** cinco arquivos em `di/` (`DispatcherQualifiers.kt`, `DispatchersModule`, `ClockModule`, `InventoryModule`, `DetectionModule`), sem escopo. A lista traz os coletores na ordem S1 a S9. Sem a isenção, o detekt recusa o provider do `ScanDevice` (6 parâmetros, limite 6); com ela, uma função comum de 6 parâmetros continua recusada (conferido no BATCH-04). O `@BindValue` do teste ponta a ponta liga o tipo declarado do campo, então o campo é `AppInventory` e o falso fica num campo privado.
   - **Desempenho medido (BATCH-04),** só a chamada do `ScanDevice` (com um `println` provisório, desfeito): a frio, com o caso rodando sozinho, 0,61 a 0,77 s; dentro da classe, como no build, 0,26 a 0,28 s, porque o JUnit roda antes o caso dos nove sinais no mesmo sandbox do Robolectric e aquece as classes. Margem a frio de cerca de 6,5 vezes contra 5 s (no clone, cerca de 25 vezes). O tempo do caso no relatório do JUnit não serve de medida: inclui a subida do Robolectric e a injeção do Hilt. **Decisão do usuário (opção C):** os dois casos ficam na mesma classe, a BR-013 foi emendada, e a medida em aparelho ficou registrada na #17 (SPEC-022).
   - **Conferência local do BATCH-04** (desfeita sem commit, com rodada de controle e resultados novos a cada rodada): tirar um coletor da lista, trocar lojas e clonagem, trocar bancos e clonagem, `@DefaultDispatcher` fornecendo `Dispatchers.IO`, S7 com conjunto vazio e `Clock` com fuso de São Paulo derrubaram, cada uma, pelo menos um teste. **Limite conhecido, aceito pelo usuário no review:** o provider do `ScanDevice` recebendo `@IoDispatcher` no lugar de `@DefaultDispatcher` não derruba nenhum teste. O dispatcher do `DefaultScanDevice` é privado, e `Dispatchers.IO` e `Dispatchers.Default` dividem as mesmas threads, então a troca só aparece com reflexão. O AC-003 prova que o `DefaultScanDevice` usa o dispatcher que recebe; qual dispatcher o provider passa é conferido na revisão do código.
+
+## ADR-024 — App isca: variantes por flavor, sufixo no applicationId, qualidade nas pastas das variantes e um artefato por variante
+- **Date:** 2026-12-01
+- **Status:** Aceita (SPEC-020, dois batches: base e variante `nfcOnly` implementadas no BATCH-01; variante `hce` no BATCH-02)
+- **Context:**
+  - A SPEC-020 (#15) entrega o `decoy-app` da §11 com as variantes `nfcOnly` e `hce`: alvo reproduzível para a SPEC-022 (#17), que instala a isca por `adb` e confere o nível dado pelo `ScanDevice`.
+  - A §11 fixa o texto da tela e as variantes, mas não o applicationId de cada uma, o nome, a resposta do serviço de HCE, os AIDs nem como o CI publica a isca (o ADR-012 tinha adiado o APK do `decoy-app` "até haver uso").
+  - Num clone descartável, o `./gradlew build` não analisava as pastas das variantes: uma violação do detekt em `src/hce/kotlin`, `src/nfcOnly/kotlin`, `src/testHce/kotlin` ou `src/testNfcOnly/kotlin` passava (a tarefa `detekt` só lê `src/main` e `src/test`), e um erro `NewApi` em `src/nfcOnly` passava (o `lint` do `check` só analisa a variante padrão). O ktlint já cobria todas as pastas.
+- **Decision:**
+  - **Uma dimensão de product flavors (`signals`)**, uma variante por combinação de sinais, com os nomes da §11. `defaultConfig.applicationId` e o `namespace` continuam `io.github.valossa515.tapguard.decoy` (ADR-011); cada variante tem `applicationIdSuffix` (`.nfconly`, `.hce`), para ficarem instaladas juntas (decisão do usuário).
+  - **Identificação:** nome "Teste Tap Guard NFC" / "Teste Tap Guard HCE" (decisão do usuário); tela `android.app.Activity` com "App de teste do Tap Guard" e o nome da variante embaixo; ícone adaptativo com um frasco de laboratório e o fundo da cor do nível esperado (âmbar, vermelho).
+  - **Nenhuma dependência de produção:** sem AndroidX nem Compose, o manifesto mesclado só tem o que o módulo declara. A única permissão é `android.permission.NFC`; `uses-feature android.hardware.nfc` com `required="false"`.
+  - **Sinais esperados**, instalada por `adb` e sem marcar como confiável: `nfcOnly` S1 e S2 (45; 55 com S6), amarela; `hce` S1, S2 e S3 (65; 75 com S6), vermelha. S4, S5, S7, S8 e S9 nunca.
+  - **Qualidade nas pastas das variantes:** `detekt { source.setFrom(fileTree("src") { include("*/kotlin/**/*.kt") }) }`; o `decoy-app/detekt.yml` repete, para as nove regras ativas que a configuração padrão do detekt 1.23.8 isenta só em pastas como `**/test/**` (`TooManyFunctions`, `InstanceOfCheckForException`, `ThrowingExceptionsWithoutMessageOrCause`, `TooGenericExceptionCaught`, `FunctionNaming`, `ForEachOnRange`, `SpreadOperator`, `UnsafeCallOnNullableType`, `MagicNumber`), a lista padrão mais `**/src/test*/**`; o `check` depende do `lint<Variante>Debug` de cada flavor, gerado de `android.productFlavors`. Conferido no clone e no BATCH-01: com a configuração, a violação derruba o build em cada pasta; uma regra fora da lista continua valendo em `src/testNfcOnly`, e o `MagicNumber` continua valendo em `src/nfcOnly`.
+  - **Um artefato por variante** no job "Build e testes" (`decoy-<variante>-debug`, mesmo `upload-artifact` v7.0.2 por SHA, `if-no-files-found: error`), um passo por APK: com vários caminhos num passo, o `if-no-files-found` só falharia se faltassem todos. O passo "APK de cada variante da isca publicado", em "Regras do projeto", lê os `create("...")` de `productFlavors` e falha se uma variante não tiver o seu passo, se o passo dela não tiver o caminho do APK ou `if-no-files-found: error` (conferidos no bloco do próprio passo, não no arquivo inteiro), ou se não houver variante. Sem assinatura de release e sem publicação em loja.
+  - **Testes** Robolectric `@Config(sdk = [36])` com valores esperados escritos à mão: `src/test` roda em todas as variantes (permissões, `INTERNET`, `uses-feature`, `Application`, componentes, tela); `src/test<Variante>` cobre applicationId, rótulo, serviços e exportados de cada uma. O `./gradlew build` roda só os testes das variantes debug (padrão do AGP 9).
+- **Alternatives:**
+  - mesmo applicationId nas variantes (recusada pelo usuário: instalar uma tiraria a outra);
+  - nome igual ao texto da tela, "App de teste do Tap Guard (…)" (recusada pelo usuário: o launcher corta);
+  - lista explícita de pastas no detekt, como o `core-domain` (recusada: uma variante nova da SPEC-021 passaria em silêncio);
+  - classe do serviço de HCE em `src/main`, declarada só no manifesto da `hce` (recusada: os testes de `src/testHce` continuariam fora do detekt, e o APK da `nfcOnly` levaria código de HCE);
+  - nomes de teste sem crases nas pastas das variantes (recusada: divergiria do resto do projeto) ou `@Suppress` (proibido);
+  - um passo de artefato com os dois caminhos (recusada: acima); só o `if-no-files-found` contra um passo apagado (recusada: um passo apagado não roda).
+- **Consequences:**
+  - A SPEC-021 acrescenta `full`, `lookalike` e a variante do serviço de HCE desligado no manifesto na mesma dimensão, com sufixo, nome, cor e passo de artefato próprios; a verificação do CI cobra o passo, e o detekt e o lint já cobrem as pastas novas.
+  - A SPEC-022 confere em aparelho a instalação por `adb`, o instalador gravado e o nível de cada variante.
+  - O lint do `decoy-app` roda uma vez por variante no CI.
+  - O `decoy-app/detekt.yml` copia as listas de isenção da configuração padrão do detekt 1.23.8. Subir o detekt exige reler o `default-detekt-config.yml` da versão nova (no jar do `detekt-core`) e atualizar o `decoy-app/detekt.yml`: uma regra nova com isenção de teste, ou uma lista padrão alterada, ficaria de fora sem nenhum aviso.
+  - O ktlint-gradle guarda em cache o resultado de arquivos apagados: no ciclo local, depois de remover um arquivo com violação, um `clean` limpa o relatório antigo. O CI começa do zero.
+  - **Conferência local do BATCH-01** (desfeita sem commit, com rodada de controle e resultados novos a cada rodada): `INTERNET` no manifesto, applicationId sem o sufixo, `uses-feature` obrigatório, tela não exportada e sem lançador, receptor exportado, rótulo trocado, segunda linha da tela com o título e `READ_SMS` a mais derrubaram, cada uma, pelo menos um teste; o passo de artefato apagado e `productFlavors` sem variante derrubaram o passo do CI.
 
 ## Pending decisions (especificação, seção 13)
 - Nome de exibição em português. (Identificador do pacote: decidido no ADR-011.)

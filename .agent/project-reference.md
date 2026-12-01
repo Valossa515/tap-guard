@@ -9,13 +9,13 @@
 | Field | Value |
 |-------|-------|
 | **Name** | `tap-guard` (repositório). Nome de exibição em português: em aberto (especificação, seção 13) |
-| **Application id** | `app`: `io.github.valossa515.tapguard`; `decoy-app`: `io.github.valossa515.tapguard.decoy` (ADR-011) |
+| **Application id** | `app`: `io.github.valossa515.tapguard`; `decoy-app`: base `io.github.valossa515.tapguard.decoy` (ADR-011), com sufixo por variante: `…decoy.nfconly`, `…decoy.hce` (ADR-024) |
 | **Description** | App Android que avisa o usuário comum quando há no aparelho um app com o perfil dos usados em golpes de retransmissão de cartão por NFC, e ensina por que nenhum banco pede para encostar o cartão no celular |
 | **Type** | App Android (sem backend). Projeto Gradle desde a SPEC-001; desde a SPEC-003 o app abre, com tema, componente de nível e nove telas vazias; desde a SPEC-004 tem Hilt, banco Room e DataStore (infraestrutura, sem regra); desde a SPEC-010, os modelos e contratos do domínio no `core-domain` (sem implementação); desde a SPEC-018 (concluída), a varredura completa (inventário, nove coletores, motor, gravação com retenção) ligada no Hilt do `app`, ainda sem tela |
 | **Stack** | Kotlin, Jetpack Compose, Material 3, Navigation Compose, corrotinas e Flow, Hilt, Room, DataStore, WorkManager **(planned)** |
 | **Build tool** | Gradle 9.7.0 (wrapper) com Kotlin DSL e catálogo de versões (`gradle/libs.versions.toml`), monorepo de seis módulos. Sem `build-logic` nem plugins de convenção: cada módulo declara a própria configuração |
 | **Runtime version** | `minSdk` 26 (Android 8.0), `targetSdk` 36, `compileSdk` 37 (ADR-013). Kotlin 2.4.21, AGP 9.3.3 (Kotlin embutido nos módulos Android), JDK 21 (toolchain de todos os módulos, daemon do Gradle e CI) |
-| **Source root** | `<módulo>/src/main/kotlin`. Com código: `app` (pacote `io.github.valossa515.tapguard`), `core-data` (pacote `io.github.valossa515.tapguard.core.data`), `core-domain` (pacote `io.github.valossa515.tapguard.core.domain`) e `core-detection` (pacote `io.github.valossa515.tapguard.core.detection`, desde a SPEC-011). Ainda vazios: `core-nfc`, `decoy-app` |
+| **Source root** | `<módulo>/src/main/kotlin`. Com código: `app` (pacote `io.github.valossa515.tapguard`), `core-data` (pacote `io.github.valossa515.tapguard.core.data`), `core-domain` (pacote `io.github.valossa515.tapguard.core.domain`) `core-detection` (pacote `io.github.valossa515.tapguard.core.detection`, desde a SPEC-011) e `decoy-app` (pacote `io.github.valossa515.tapguard.decoy`, desde a SPEC-020; recursos e testes também em `src/<variante>` e `src/test<Variante>`). Ainda vazio: `core-nfc` |
 | **Test root** | `<módulo>/src/test/kotlin`: teste de fumaça por módulo; no `app`, testes Robolectric de navegação, níveis, tema, cores, manifesto, grafo do Hilt e varredura ponta a ponta (SPEC-018); no `core-data`, DAOs, migração, preferências, repositório de varreduras e Hilt; no `core-domain`, modelos e máscara de sinais (JUnit 5, sem teste de fumaça); no `core-detection`, inventário de apps nas APIs 26, 28, 30, 33 e 36 e manifesto da biblioteca (Robolectric, sem teste de fumaça) |
 
 ### Problem & Purpose
@@ -36,7 +36,7 @@
 
 - **Style:** monorepo Gradle multimódulo; lógica de detecção isolada em módulos sem interface gráfica (para virar SDK depois sem reescrita). Dentro do `app`: camadas Interface → Domínio (casos de uso dos `core-*`) → Dados (repositórios do `core-data`).
 - **Packaging:** por módulo de capacidade (`core-domain`, `core-detection`, `core-nfc`, `core-data`). Pacotes por assunto dentro de cada módulo: `core-domain` em `inventory`, `signal`, `risk`, `scan` e `card` (SPEC-010); `core-data` em `database`, `database.entity`, `database.dao`, `settings`, `di` (SPEC-004) e `repository` (SPEC-018); `app` em `navigation`, `ui.components`, `ui.theme` e uma pasta por tela.
-- **Base package / application id:** `io.github.valossa515.tapguard` (decidido na SPEC-001, ADR-011). Namespaces: `…tapguard.core.domain`, `.core.detection`, `.core.nfc`, `.core.data`; `app` = `io.github.valossa515.tapguard`; `decoy-app` = `io.github.valossa515.tapguard.decoy`.
+- **Base package / application id:** `io.github.valossa515.tapguard` (decidido na SPEC-001, ADR-011). Namespaces: `…tapguard.core.domain`, `.core.detection`, `.core.nfc`, `.core.data`; `app` = `io.github.valossa515.tapguard`; `decoy-app` = `io.github.valossa515.tapguard.decoy` (namespace e applicationId base; cada variante instala com sufixo: `.nfconly`, `.hce`; ADR-024).
 
 ### Layer Map
 
@@ -46,7 +46,7 @@
 | Domínio | `core-domain` (Kotlin puro) | Modelos (app, sinal, score, nível), motor de score, interfaces dos coletores |
 | Adaptadores de plataforma | `core-detection`, `core-nfc` | Coletores de sinais sobre as APIs do Android e caso de uso de varredura; leitura EMV e parser TLV |
 | Dados | `core-data` | Banco local (Room), preferências (DataStore), repositórios, histórico |
-| Alvo de teste | `decoy-app` | App isca inofensivo com o perfil de um app de golpe |
+| Alvo de teste | `decoy-app` | App isca inofensivo com o perfil de um app de golpe; variante `nfcOnly` desde a SPEC-020 (S1 e S2, amarela), `hce` no BATCH-02 |
 
 ### External Integrations
 

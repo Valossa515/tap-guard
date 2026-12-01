@@ -1,0 +1,4 @@
+<resources>
+    <!-- Âmbar: a cor do nível esperado da variante (amarelo), para achá-la no launcher. -->
+    <color name="ic_launcher_background">#FFFFB300</color>
+</resources>

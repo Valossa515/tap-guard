@@ -1,0 +1,69 @@
+# TOON v3.0 – Feature Specification
+# .agent/specs/features/spec-020-app-isca.spec.toon
+# SPEC-020 (issue #15) – interface command: outputs.*.status e o codigo de saida do build e dos testes (0 sucesso; 1 falha)
+# Emenda 1.1 (2026-12-01; revisao do architect sem mudanca de comportamento): estimativa 700 pelos arquivos do contrato; testes de unidade so nas variantes debug (AGP 9); detekt e lint nas pastas das variantes; verificacao no CI de um artefato por variante
+
+feature:
+  id: FT-020
+  name: SPEC-020 App isca basico (variantes nfcOnly e hce)
+  version: 1.1
+  status: draft
+  interface: command
+  estimate-lines: 725
+
+requirement:
+  summary: O decoy-app passa a gerar duas variantes de build que disparam sinais de proposito sem fazer nada de verdade. nfcOnly declara so a permissao NFC (S1 e S2 quando instalada por adb; amarela). hce declara NFC e um servico de HCE exportado com BIND_NFC_SERVICE e AID proprietario que devolve null para todo comando (S1 e S2 e S3; vermelha). Uma tela identifica o app de teste. Sem INTERNET; nada guardado; nada em log. O CI publica as duas como artefato; nada vai para loja.
+  actor: Desenvolvedor do Tap Guard e os testes ponta a ponta da SPEC-022
+  trigger: ./gradlew build (local e no job Build e testes do CI) e adb install do APK de uma variante
+
+inputs[3]{name,type,required,constraints}:
+  comando-build,comando Gradle,true,./gradlew build no JDK 21; monta debug e release das duas variantes; testes de unidade e lint em nfcOnlyDebug e hceDebug
+  evento-ci,evento do GitHub Actions,true,pull_request para main ou push em main com codigo alterado
+  comando-apdu,ByteArray,false,qualquer comando entregue ao processCommandApdu do servico da hce; nunca lido
+
+outputs:
+  success:
+    description: Build e testes passam (testes e lint nas duas variantes debug); o CI publica os APKs de debug das duas variantes e confere que cada variante tem o seu passo de artefato
+    status: 0
+    body[4]{name,type,value}:
+      apk-nfcOnly,arquivo,decoy-app-nfcOnly-debug.apk no artefato decoy-nfcOnly-debug; applicationId io.github.valossa515.tapguard.decoy.nfconly
+      apk-hce,arquivo,decoy-app-hce-debug.apk no artefato decoy-hce-debug; applicationId io.github.valossa515.tapguard.decoy.hce
+      resposta-apdu,ByteArray?,null para qualquer comando
+      sinais-esperados,documentacao,nfcOnly S1 S2 (+S6 por 7 dias) amarela 45 ou 55; hce S1 S2 S3 (+S6) vermelha 65 ou 75
+  errors[6]{code,status,when}:
+    FORBIDDEN_PERMISSION,1,MergedManifestTest acha permissao diferente de android.permission.NFC (por exemplo INTERNET) em alguma variante
+    UNEXPECTED_EXPORTED_COMPONENT,1,exportados diferentes da Activity (nfcOnly) ou da Activity e do servico (hce)
+    NON_PROPRIETARY_AID,1,meta-data com AID que nao comeca por F ou fora de 5 a 16 bytes ou igual ao PPSE ou PSE ou categoria diferente de other
+    APDU_RESPONSE_OR_SIDE_EFFECT,1,processCommandApdu devolve algo diferente de null ou altera a entrada ou registra log ou grava arquivo ou preferencia ou banco
+    MISSING_DECOY_APK,1,passo de artefato do CI nao acha o APK de debug de uma variante (if-no-files-found error)
+    MISSING_ARTIFACT_STEP,1,passo APK de cada variante da isca publicado do job Regras do projeto acha variante do decoy-app sem passo de artefato no ci.yml ou passo sem o path do APK ou sem if-no-files-found error ou nenhuma variante
+
+business-rules[13]{id,rule}:
+  BR-001,Product flavors numa dimensao com os nomes da secao 11: nfcOnly e hce; full e lookalike e a variante do HCE desligado no manifesto sao da SPEC-021
+  BR-002,defaultConfig mantem applicationId io.github.valossa515.tapguard.decoy (ADR-011); applicationIdSuffix .nfconly e .hce; namespace continua io.github.valossa515.tapguard.decoy; as duas podem ficar instaladas juntas
+  BR-003,Nome de exibicao por flavor em recurso pt-BR: Teste Tap Guard NFC e Teste Tap Guard HCE; uma Activity lancadora e exportada mostra App de teste do Tap Guard e embaixo o nome da variante; icone que identifica teste sem lembrar banco ou carteira ou o Tap Guard
+  BR-004,Permissoes pedidas no manifesto mesclado de cada variante sao exatamente android.permission.NFC; nunca INTERNET; uses-feature android.hardware.nfc com required false
+  BR-005,nfcOnly nao declara servico; receptor ou provedor nenhum nas duas variantes; o modulo nao tem dependencia de producao
+  BR-006,hce declara um servico HostApduService exportado com android:permission BIND_NFC_SERVICE e filtro HOST_APDU_SERVICE e meta-data host_apdu_service; o inventario do ADR-018 o acha
+  BR-007,Meta-data da hce tem uma aid-group de categoria other com so o AID proprietario F05441504755415244484345 (F0 mais TAPGUARDHCE em ASCII); nenhum AID de bandeira nem PPSE nem PSE; categoria payment proibida
+  BR-008,processCommandApdu devolve null para qualquer comando e extras; nunca chama sendResponseApdu; nao le nem altera a entrada; onDeactivated vazio; classe sem estado
+  BR-009,A isca nao guarda nada (arquivo ou preferencia ou banco ou cache) e nao registra log em lugar nenhum; nao le cartao
+  BR-010,Testes Robolectric JUnit 4 no decoy-app com Config sdk 36 e valores esperados escritos a mao: manifesto mesclado por variante e consulta do ADR-018 e meta-data e tela e servico sem resposta e sem efeito; dependencias so de teste; detekt e ktlint e lint analisam todas as pastas src/*/kotlin e cada variante debug
+  BR-011,CI publica dois artefatos (decoy-nfcOnly-debug e decoy-hce-debug) em passos separados com o mesmo upload-artifact v7.0.2 por SHA e if-no-files-found error; o job Regras do projeto exige um passo de artefato para cada variante declarada; sem nova chamada ao Gradle; nada publicado em loja nem release assinado
+  BR-012,Instalacao por adb e deteccao real pelo ScanDevice e casos 2 e 3 da #17 ficam para a SPEC-022; o Robolectric so prova manifesto e servico
+  BR-013,Documentacao: README do modulo e ADR-024 novo e emendas no ADR-011 e ADR-012 e status do ADR-009 e secao 11 e SKILLS.md e documentos de contexto e runbook; ktlint e detekt e testes passam
+
+assumptions[9]:
+  Decisoes do usuario em 2026-12-01: sufixo por variante; nomes Teste Tap Guard NFC e HCE com o nome da variante embaixo do texto fixo; null sempre; variante do HCE desligado na SPEC-021 (comentario na #16)
+  AID F0 mais ASCII e categoria other sao proposta do plano: F e a categoria proprietaria nao registrada da ISO 7816-5 e nao colide com RIDs de bandeira (A0...); terminal comeca pelo PPSE e nunca seleciona o AID da isca
+  Servico exportado e com meta-data valido para o sistema NFC registra-lo como um HCE real (RegisteredServicesCache no ADR-018) embora o S3 nao exija
+  uses-feature de NFC com required false segue o app (secao 8); efeito na instalacao em emulador sem NFC conferido na SPEC-022
+  Activity do framework sem AndroidX nem Compose e icone adaptativo com fundo amarelo e vermelho por variante sao propostas; o architect fixa no contrato
+  S6 aparece nos 7 dias depois da instalacao e nao muda o nivel; a SPEC-022 confere que os sinais contem os esperados
+  Nomes fixados no contrato: dimensao signals; DecoyActivity; DecoyApduService em src/hce/kotlin; detekt com fileTree de src/*/kotlin e check dependendo do lint de cada flavor em debug (provado no projeto descartavel)
+  Estimativa 725 (emenda 1.1; era 580; 700 na revisao e 725 com o detekt.yml do BATCH-01) = 266 de codigo e recursos mais 366 de testes mais 92 de margem (~25%) pelos arquivos do contrato; sem artefatos do SDD e sem Markdown; acima de 500 e por isso dois batches
+  outputs.*.status e o codigo de saida do build e dos testes (feature.interface command)
+
+batches[2]{id,scope,estimate}:
+  BATCH-01,Base e nfcOnly: dimensao de flavors so com nfcOnly e sufixo; Activity e textos e icone; permissao NFC e uses-feature; dependencias de teste; MergedManifestTest e testes da nfcOnly e da tela; artefato decoy-nfcOnly-debug e verificacao das variantes no CI; detekt e lint nas pastas das variantes; README e ADR-024 parcial; Refs #15,403 lines
+  BATCH-02,hce: flavor e sufixo; manifesto e meta-data do servico; classe do servico; testes do manifesto e do AID e do servico sem resposta e sem efeito; artefato decoy-hce-debug; ADR-024 e emendas e secao 11 e documentos de contexto; Closes #15,321 lines

@@ -1,3 +1,28 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application />
+
+    <!--
+        App isca do Tap Guard (especificação, seção 11): existe só para disparar sinais de propósito.
+        A única permissão é a de NFC (S2). Nunca INTERNET: o MergedManifestTest do módulo confere.
+    -->
+    <uses-permission android:name="android.permission.NFC" />
+
+    <!-- Não exige NFC no aparelho: a isca instala também em emulador sem NFC (SPEC-022). -->
+    <uses-feature
+        android:name="android.hardware.nfc"
+        android:required="false" />
+
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name">
+
+        <activity
+            android:name=".DecoyActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
 </manifest>
