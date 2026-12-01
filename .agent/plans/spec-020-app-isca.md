@@ -2,7 +2,7 @@
 
 > Planejado em 2026-12-01 · [Issue #15](https://github.com/Valossa515/tap-guard/issues/15) · §11 da especificação · Etapa 2.
 > A #15 foi movida com `gh` de “Pronta” para **“Em andamento”** no [Project 2](https://github.com/users/Valossa515/projects/2) antes deste plano; status conferido por nova consulta.
-> FT-020 v1.1, `interface: command`, **`feature.estimate-lines: 700`** (emenda 1.1; era 580), **dois batches** (~376 + ~321). Dependência: SPEC-001 (#2), fechada. Desbloqueia a SPEC-021 (#16) e a SPEC-022 (#17).
+> FT-020 v1.1, `interface: command`, **`feature.estimate-lines: 725`** (emenda 1.1; era 580), **dois batches** (~403 + ~321). Dependência: SPEC-001 (#2), fechada. Desbloqueia a SPEC-021 (#16) e a SPEC-022 (#17).
 > Entrega deste planejamento: plano, feature spec e critérios de aceite. Nenhum código, teste, ADR ou documento do produto foi alterado; essas mudanças são tarefas da implementação.
 
 ## Resumo e fontes

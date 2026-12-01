@@ -9,7 +9,7 @@ feature:
   version: 1.1
   status: draft
   interface: command
-  estimate-lines: 700
+  estimate-lines: 725
 
 requirement:
   summary: O decoy-app passa a gerar duas variantes de build que disparam sinais de proposito sem fazer nada de verdade. nfcOnly declara so a permissao NFC (S1 e S2 quando instalada por adb; amarela). hce declara NFC e um servico de HCE exportado com BIND_NFC_SERVICE e AID proprietario que devolve null para todo comando (S1 e S2 e S3; vermelha). Uma tela identifica o app de teste. Sem INTERNET; nada guardado; nada em log. O CI publica as duas como artefato; nada vai para loja.
@@ -61,9 +61,9 @@ assumptions[9]:
   Activity do framework sem AndroidX nem Compose e icone adaptativo com fundo amarelo e vermelho por variante sao propostas; o architect fixa no contrato
   S6 aparece nos 7 dias depois da instalacao e nao muda o nivel; a SPEC-022 confere que os sinais contem os esperados
   Nomes fixados no contrato: dimensao signals; DecoyActivity; DecoyApduService em src/hce/kotlin; detekt com fileTree de src/*/kotlin e check dependendo do lint de cada flavor em debug (provado no projeto descartavel)
-  Estimativa 700 (emenda 1.1; era 580) = 239 de codigo e recursos mais 366 de testes mais 92 de margem (~25%) pelos arquivos do contrato; sem artefatos do SDD e sem Markdown; acima de 500 e por isso dois batches
+  Estimativa 725 (emenda 1.1; era 580; 700 na revisao e 725 com o detekt.yml do BATCH-01) = 266 de codigo e recursos mais 366 de testes mais 92 de margem (~25%) pelos arquivos do contrato; sem artefatos do SDD e sem Markdown; acima de 500 e por isso dois batches
   outputs.*.status e o codigo de saida do build e dos testes (feature.interface command)
 
 batches[2]{id,scope,estimate}:
-  BATCH-01,Base e nfcOnly: dimensao de flavors so com nfcOnly e sufixo; Activity e textos e icone; permissao NFC e uses-feature; dependencias de teste; MergedManifestTest e testes da nfcOnly e da tela; artefato decoy-nfcOnly-debug e verificacao das variantes no CI; detekt e lint nas pastas das variantes; README e ADR-024 parcial; Refs #15,376 lines
+  BATCH-01,Base e nfcOnly: dimensao de flavors so com nfcOnly e sufixo; Activity e textos e icone; permissao NFC e uses-feature; dependencias de teste; MergedManifestTest e testes da nfcOnly e da tela; artefato decoy-nfcOnly-debug e verificacao das variantes no CI; detekt e lint nas pastas das variantes; README e ADR-024 parcial; Refs #15,403 lines
   BATCH-02,hce: flavor e sufixo; manifesto e meta-data do servico; classe do servico; testes do manifesto e do AID e do servico sem resposta e sem efeito; artefato decoy-hce-debug; ADR-024 e emendas e secao 11 e documentos de contexto; Closes #15,321 lines

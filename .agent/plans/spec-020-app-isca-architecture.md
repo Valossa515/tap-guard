@@ -1,7 +1,7 @@
 # Architecture: SPEC-020 — App isca básico (`nfcOnly` e `hce`)
 
 > Entrada: `.agent/plans/spec-020-app-isca.md`, `.agent/specs/features/spec-020-app-isca.spec.toon` (FT-020 v1.1), `.agent/specs/acceptance/spec-020-app-isca.acceptance.toon` (v1.1).
-> Contrato: `.agent/specs/contracts/spec-020-app-isca.contract.toon` (v1.0) · revisão do architect em 2026-12-01.
+> Contrato: `.agent/specs/contracts/spec-020-app-isca.contract.toon` (v1.1) · revisão do architect em 2026-12-01 · emenda 1.1 no BATCH-01.
 
 **Resultado da revisão: aprovada sem mudança de comportamento.** As quatro decisões do usuário e os dois batches ficam. Mudam a configuração de build (detekt e lint nas pastas das variantes), os nomes, a estimativa (580 → 660, cada batch abaixo de 500) e entra uma verificação no CI para a mutação "tirar o passo de artefato". Pela instrução do usuário, o fluxo segue direto para o BATCH-01.
 
@@ -122,6 +122,14 @@ Total da feature: 697, arredondado para **`estimate-lines: 700`** (emenda 1.1 da
 - **Um `upload-artifact` com os dois caminhos**: o `if-no-files-found: error` só falha se nenhum arquivo existir (plano).
 - **Conferir o passo de artefato por teste Gradle**: o teste não vê o `ci.yml` de forma natural; o passo em "Regras do projeto" segue o padrão dos outros guardas.
 - **Tela em código (`TextView` criado no `onCreate`)**: igual em linhas, mas o layout dispensa código e deixa o `fitsSystemWindows` declarado.
+
+## Emenda 1.1 — detekt nas pastas de teste das variantes (BATCH-01)
+
+Com a correção do detekt, os testes da `nfcOnly` falharam na regra `FunctionNaming` (nomes entre crases). Na configuração padrão do detekt 1.23.8, nove regras ativas isentam só caminhos como `**/test/**` e `**/androidTest/**`: `TooManyFunctions`, `InstanceOfCheckForException`, `ThrowingExceptionsWithoutMessageOrCause`, `TooGenericExceptionCaught`, `FunctionNaming`, `ForEachOnRange`, `SpreadOperator`, `UnsafeCallOnNullableType` e `MagicNumber` (listas lidas do `default-detekt-config.yml` do jar). `src/testNfcOnly` não casa com nenhum, e seria analisada como produção.
+
+Decisão: `decoy-app/detekt.yml` repete a lista padrão de cada uma dessas regras e acrescenta `**/src/test*/**`; o bloco `detekt` passa a usar `buildUponDefaultConfig = true` com esse arquivo, como `app` e `core-domain`. Conferido: em `src/testNfcOnly`, `FunctionOnlyReturningConstant` (fora da lista) continua derrubando; em `src/nfcOnly`, `MagicNumber` continua derrubando. Alternativas rejeitadas: `@Suppress` nos testes (proibido); nomes de teste sem crases só nas pastas das variantes (divergiria do resto do projeto); tirar as pastas de teste do detekt (voltaria ao problema da revisão).
+
+Estimativa: +27 linhas no BATCH-01 (~403); feature ~724.
 
 ## Risks
 

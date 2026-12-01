@@ -1,17 +1,19 @@
 # TOON v3.0 - Architecture Contract
 # SPEC-020 (#15); revisao do architect em 2026-12-01: sem mudanca de comportamento; dimensao signals; detekt e lint nas pastas das variantes; verificacao do artefato por variante no CI
 # Estimativa pelos arquivos: cerca de 697 linhas de codigo e testes (376 no BATCH-01 e 321 no BATCH-02; tabela no documento de arquitetura); feature emenda 1.1 com estimate-lines 700
+# Emenda 1.1 (2026-12-01; BATCH-01 durante os testes): com o detekt lendo src/testNfcOnly a regra FunctionNaming recusou os nomes de teste entre crases; nove regras ativas da configuracao padrao isentam so **/test/** e afins; decoy-app/detekt.yml repete essas listas e acrescenta **/src/test*/**; o build passa a usar buildUponDefaultConfig com esse arquivo; sem mudanca de comportamento; BATCH-01 sobe para cerca de 403 linhas e a feature para 724
 # Cada linha diz o batch: BATCH-01 (base e nfcOnly) ou BATCH-02 (hce)
 # Pacote: io/github/valossa515/tapguard/decoy abreviado como .../decoy
 
 contract:
   feature-ref: FT-020
-  version: 1.0
+  version: 1.1
 
 layers:
   build:
-    files[2]{path,action,description}:
-      decoy-app/build.gradle.kts,modify,BATCH-01: flavorDimensions += signals; productFlavors create(nfcOnly) com applicationIdSuffix .nfconly (BATCH-02 acrescenta create(hce) com .hce); testOptions.unitTests.isIncludeAndroidResources = true; testImplementation de robolectric e androidx-test-core; detekt { source.setFrom(fileTree(src) com include */kotlin/**/*.kt) } com comentario; tasks.named(check) dependsOn o lint<Flavor>Debug de cada android.productFlavors com comentario; defaultConfig.applicationId e namespace sem mudanca
+    files[3]{path,action,description}:
+      decoy-app/detekt.yml,create,BATCH-01 (emenda 1.1): excludes das nove regras ativas que a configuracao padrao do detekt 1.23.8 isenta em pastas de teste (TooManyFunctions e InstanceOfCheckForException e ThrowingExceptionsWithoutMessageOrCause e TooGenericExceptionCaught e FunctionNaming e ForEachOnRange e SpreadOperator e UnsafeCallOnNullableType e MagicNumber) com a lista padrao mais **/src/test*/**; comentario com o motivo
+      decoy-app/build.gradle.kts,modify,BATCH-01: flavorDimensions += signals; productFlavors create(nfcOnly) com applicationIdSuffix .nfconly (BATCH-02 acrescenta create(hce) com .hce); testOptions.unitTests.isIncludeAndroidResources = true; testImplementation de robolectric e androidx-test-core; detekt { source.setFrom(fileTree(src) com include */kotlin/**/*.kt); buildUponDefaultConfig = true; config.setFrom(files(detekt.yml)) } com comentario; tasks.named(check) dependsOn o lint<Flavor>Debug de cada android.productFlavors com comentario; defaultConfig.applicationId e namespace sem mudanca
       .github/workflows/ci.yml,modify,BATCH-01: job Regras do projeto ganha o passo APK de cada variante da isca publicado (le os create(...) do decoy-app/build.gradle.kts; falha se nao houver nenhum; para cada um exige no ci.yml name: decoy-<flavor>-debug e path: decoy-app/build/outputs/apk/<flavor>/debug/decoy-app-<flavor>-debug.apk); job Build e testes ganha Publica o APK da isca nfcOnly (upload-artifact cf430e030ddbb5b0abf93d22962f4752f3646cd9 v7.0.2; if code == true; if-no-files-found error) depois de Publica o APK de debug; BATCH-02 acrescenta o passo da hce
   app:
     files[12]{path,action,description}:
