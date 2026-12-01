@@ -46,7 +46,7 @@
 | Domínio | `core-domain` (Kotlin puro) | Modelos (app, sinal, score, nível), motor de score, interfaces dos coletores |
 | Adaptadores de plataforma | `core-detection`, `core-nfc` | Coletores de sinais sobre as APIs do Android e caso de uso de varredura; leitura EMV e parser TLV |
 | Dados | `core-data` | Banco local (Room), preferências (DataStore), repositórios, histórico |
-| Alvo de teste | `decoy-app` | App isca inofensivo com o perfil de um app de golpe; variante `nfcOnly` desde a SPEC-020 (S1 e S2, amarela), `hce` no BATCH-02 |
+| Alvo de teste | `decoy-app` | App isca inofensivo com o perfil de um app de golpe; variantes `nfcOnly` (S1 e S2, amarela) e `hce` (S1, S2 e S3, vermelha) desde a SPEC-020 |
 
 ### External Integrations
 

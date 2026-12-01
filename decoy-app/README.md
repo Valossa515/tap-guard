@@ -2,7 +2,7 @@
 
 App isca inofensivo com o perfil de um app de golpe. É o alvo dos testes de detecção: nunca se usa malware real. A isca existe só para disparar sinais de propósito, sem fazer nada de verdade (especificação, seção 11; ADR-009 e ADR-024).
 
-> **Estado (SPEC-020 BATCH-01):** variante `nfcOnly` pronta. A `hce` entra no BATCH-02 da SPEC-020; `full`, `lookalike` e a variante com o serviço de HCE desligado no manifesto, na SPEC-021 (#16).
+> **Estado (SPEC-020):** variantes `nfcOnly` e `hce` prontas. `full`, `lookalike` e a variante com o serviço de HCE desligado no manifesto ficam para a SPEC-021 (#16).
 
 ## Variantes
 
@@ -11,12 +11,28 @@ Uma dimensão de product flavors (`signals`), uma variante por combinação de s
 | Variante | applicationId | Nome | O que declara | Sinais esperados (instalada por `adb`) | Nível |
 | --- | --- | --- | --- | --- | --- |
 | `nfcOnly` | `io.github.valossa515.tapguard.decoy.nfconly` | Teste Tap Guard NFC | só `android.permission.NFC` | S1, S2 (score 45); mais S6 nos 7 dias depois de instalar (55) | Amarelo |
-| `hce` (BATCH-02) | `io.github.valossa515.tapguard.decoy.hce` | Teste Tap Guard HCE | `NFC` e um serviço de HCE que não responde a nada | S1, S2, S3 (65); mais S6 (75) | Vermelho |
+| `hce` | `io.github.valossa515.tapguard.decoy.hce` | Teste Tap Guard HCE | `NFC` e um serviço de HCE que não responde a nada | S1, S2, S3 (65); mais S6 (75) | Vermelho |
 
 - **S1:** `adb install` grava como instalador `null` ou `com.android.shell`, conforme a versão do Android; os dois dão S1 (ADR-017). Qual aparece é conferido na SPEC-022.
 - **S6** aparece sozinho por 7 dias depois de instalar ou reinstalar e não muda o nível. A SPEC-022 confere que os sinais **contêm** os esperados.
 - **Nunca:** S4, S5, S7, S8 e S9. A única permissão é `NFC`; o nome não lembra banco.
 - Marcada como confiável no Tap Guard, a isca fica verde (regra 2).
+
+## Serviço de HCE (só na `hce`)
+
+| Item | Valor |
+| --- | --- |
+| Classe | `DecoyApduService` (`src/hce/kotlin`), subclasse de `HostApduService`, sem campos. O APK da `nfcOnly` não leva essa classe |
+| Manifesto | `src/hce/AndroidManifest.xml`: `android:exported="true"`, `android:permission="android.permission.BIND_NFC_SERVICE"`, filtro `android.nfc.cardemulation.action.HOST_APDU_SERVICE` e meta-data `android.nfc.cardemulation.host_apdu_service` |
+| Meta-data | `src/hce/res/xml/decoy_apdu_service.xml`: descrição em pt-BR ("Serviço de teste do Tap Guard (não responde a nada)") e uma `aid-group` de categoria `other` com um só AID |
+| AID | `F05441504755415244484345`: `F0` seguido de `TAPGUARDHCE` em ASCII |
+| `processCommandApdu` | Devolve `null` para qualquer comando, sem ler os parâmetros; nunca chama `sendResponseApdu` |
+| `onDeactivated` | Corpo só com comentário: não há estado a desfazer |
+
+- **Por que exportado, com `BIND_NFC_SERVICE` e meta-data:** é o que o inventário procura para o S3 (ADR-018) e o que o sistema NFC exige para registrar o serviço. A isca é um HCE de verdade, como o de um golpe.
+- **Por que esse AID:** AID começando por `F` é da categoria "proprietário, não registrado" da ISO/IEC 7816-5 e não colide com AID de bandeira (`A0` + RID). Sem PPSE (`2PAY.SYS.DDF01`) nem PSE (`1PAY.SYS.DDF01`): uma maquininha começa pelo PPSE e o Android só entrega ao serviço comandos que selecionam um AID dele, então **um terminal de pagamento nunca conversa com a isca**. O `TAPGUARDHCE` aparece em qualquer registro de comunicação NFC.
+- **Por que `other`:** o serviço não aparece em "Pagamentos por aproximação" e não pode virar o app de pagamento padrão (sem S7).
+- **Por que `null`:** para o `HostApduService`, `null` quer dizer "sem resposta agora"; como `sendResponseApdu` nunca é chamado, o leitor fica sem resposta e desiste por tempo esgotado. Nenhum byte sai, nem um código de status.
 
 ## Tela, nome e ícone
 
@@ -44,19 +60,24 @@ Robolectric `@Config(sdk = [36])`, valores esperados escritos à mão. O `./grad
 
 - `src/test` (todas as variantes): `MergedManifestTest` (permissões = `{NFC}`, sem `INTERNET`, `uses-feature` não obrigatório, `Application` do framework, `DecoyActivity` lançadora e exportada, nenhum receptor ou provedor) e `DecoyActivityTest` (título e nome da variante na tela).
 - `src/testNfcOnly`: `NfcOnlyManifestTest` (applicationId, rótulo, nenhum serviço, a consulta de HCE do ADR-018 não acha nada, só a tela exportada).
+- `src/testHce`: `HceManifestTest` (applicationId, rótulo, a mesma consulta do ADR-018 acha exatamente o serviço com `BIND_NFC_SERVICE` e exportado, que é o controle positivo do teste da `nfcOnly`; exportados = tela e serviço; meta-data lido do `ServiceInfo` com uma `aid-group` `other` e só o AID proprietário; todo AID começa por `F`, tem de 5 a 16 bytes e não é PPSE nem PSE) e `DecoyApduServiceTest` (comandos escritos à mão, com `extras` nulo e não nulo: retorno `null`, entrada sem mudança, `ShadowLog` vazio depois de rodar o looper principal, nenhum arquivo, banco, preferência ou cache).
 - O que fica para a SPEC-022 (aparelho e emulador): `adb install`, o instalador gravado, o `ScanDevice` real achando a isca com o nível esperado e os casos de HCE desligado do comentário da #17.
 
 ## Artefatos do CI
 
-O job "Build e testes" publica um APK de debug por variante, ao lado do `app-debug`: `decoy-nfcOnly-debug` (`decoy-app/build/outputs/apk/nfcOnly/debug/decoy-app-nfcOnly-debug.apk`). O job "Regras do projeto" falha se uma variante declarada em `productFlavors` não tiver o seu passo de artefato, ou se esse passo não tiver o caminho do APK ou `if-no-files-found: error`. Cada execução do CI assina com uma chave de debug nova: para trocar a isca por um APK de outra execução, `adb uninstall` antes.
+O job "Build e testes" publica um APK de debug por variante, ao lado do `app-debug`: `decoy-nfcOnly-debug` (`decoy-app/build/outputs/apk/nfcOnly/debug/decoy-app-nfcOnly-debug.apk`) e `decoy-hce-debug` (`decoy-app/build/outputs/apk/hce/debug/decoy-app-hce-debug.apk`). O job "Regras do projeto" falha se uma variante declarada em `productFlavors` não tiver o seu passo de artefato, ou se esse passo não tiver o caminho do APK ou `if-no-files-found: error`. Cada execução do CI assina com uma chave de debug nova: para trocar a isca por um APK de outra execução, `adb uninstall` antes.
 
 ## Comandos
 
 ```bash
 ./gradlew :decoy-app:build                     # ktlint, detekt, lint das variantes e testes
 ./gradlew :decoy-app:testNfcOnlyDebugUnitTest  # testes da nfcOnly
+./gradlew :decoy-app:testHceDebugUnitTest      # testes da hce
 ./gradlew :decoy-app:assembleNfcOnlyDebug      # APK em decoy-app/build/outputs/apk/nfcOnly/debug/
+./gradlew :decoy-app:assembleHceDebug          # APK em decoy-app/build/outputs/apk/hce/debug/
 
 adb install decoy-app/build/outputs/apk/nfcOnly/debug/decoy-app-nfcOnly-debug.apk
+adb install decoy-app/build/outputs/apk/hce/debug/decoy-app-hce-debug.apk
 adb uninstall io.github.valossa515.tapguard.decoy.nfconly
+adb uninstall io.github.valossa515.tapguard.decoy.hce
 ```

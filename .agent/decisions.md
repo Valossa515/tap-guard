@@ -59,7 +59,7 @@
 
 ## ADR-009 — Testes com app isca próprio, nunca malware real
 - **Date:** 2026-11-13
-- **Status:** Aceita (parcialmente implementada: variante `nfcOnly` na SPEC-020 BATCH-01; detalhes no ADR-024)
+- **Status:** Aceita (parcialmente implementada: variantes `nfcOnly` e `hce` na SPEC-020; `full`, `lookalike` e a variante do HCE desligado na SPEC-021; detalhes no ADR-024)
 - **Decision:** `decoy-app` inofensivo, sem `INTERNET`, com variantes `nfcOnly`, `hce`, `full`, `lookalike`, instalado por `adb install`.
 - **Consequences:** a Etapa 2 entrega a isca antes da interface; testes ponta a ponta usam emulador no CI e aparelho físico.
 
@@ -490,7 +490,7 @@
 
 ## ADR-024 — App isca: variantes por flavor, sufixo no applicationId, qualidade nas pastas das variantes e um artefato por variante
 - **Date:** 2026-12-01
-- **Status:** Aceita (SPEC-020, dois batches: base e variante `nfcOnly` implementadas no BATCH-01; variante `hce` no BATCH-02)
+- **Status:** Aceita (SPEC-020, dois batches: base e variante `nfcOnly` implementadas no BATCH-01; variante `hce` e o serviço de HCE implementados no BATCH-02)
 - **Context:**
   - A SPEC-020 (#15) entrega o `decoy-app` da §11 com as variantes `nfcOnly` e `hce`: alvo reproduzível para a SPEC-022 (#17), que instala a isca por `adb` e confere o nível dado pelo `ScanDevice`.
   - A §11 fixa o texto da tela e as variantes, mas não o applicationId de cada uma, o nome, a resposta do serviço de HCE, os AIDs nem como o CI publica a isca (o ADR-012 tinha adiado o APK do `decoy-app` "até haver uso").
@@ -499,17 +499,23 @@
   - **Uma dimensão de product flavors (`signals`)**, uma variante por combinação de sinais, com os nomes da §11. `defaultConfig.applicationId` e o `namespace` continuam `io.github.valossa515.tapguard.decoy` (ADR-011); cada variante tem `applicationIdSuffix` (`.nfconly`, `.hce`), para ficarem instaladas juntas (decisão do usuário).
   - **Identificação:** nome "Teste Tap Guard NFC" / "Teste Tap Guard HCE" (decisão do usuário); tela `android.app.Activity` com "App de teste do Tap Guard" e o nome da variante embaixo; ícone adaptativo com um frasco de laboratório e o fundo da cor do nível esperado (âmbar, vermelho).
   - **Nenhuma dependência de produção:** sem AndroidX nem Compose, o manifesto mesclado só tem o que o módulo declara. A única permissão é `android.permission.NFC`; `uses-feature android.hardware.nfc` com `required="false"`.
+  - **Serviço de HCE da `hce`** (BATCH-02): `DecoyApduService` em `src/hce/kotlin` (o APK da `nfcOnly` não leva a classe), subclasse de `HostApduService` sem campos; no manifesto da `hce`, exportado, com `android:permission="android.permission.BIND_NFC_SERVICE"`, o filtro `HOST_APDU_SERVICE` e o meta-data `android.nfc.cardemulation.host_apdu_service`. Exportado e com meta-data válido embora o S3 não exija: é o que o sistema NFC pede para registrar o serviço (`RegisteredServicesCache`, ADR-018), então a SPEC-022 testa contra um HCE de verdade.
+  - **Um só AID, proprietário:** `F05441504755415244484345` (`F0` seguido de `TAPGUARDHCE` em ASCII), numa `aid-group` de categoria `other`. AID começando por `F` é da categoria "proprietário, não registrado" da ISO/IEC 7816-5 e não colide com AID de bandeira (`A0` + RID). Sem PPSE nem PSE: um terminal de pagamento começa pelo PPSE e nunca seleciona este AID. A categoria `other` tira o serviço de "Pagamentos por aproximação" (sem S7).
+  - **Nenhuma resposta:** `processCommandApdu` devolve `null` para qualquer comando, sem ler os parâmetros, e `sendResponseApdu` nunca é chamado (decisão do usuário); o leitor desiste por tempo esgotado. `onDeactivated` só tem um comentário. Sem `android.util.Log`, arquivo, preferência ou banco.
   - **Sinais esperados**, instalada por `adb` e sem marcar como confiável: `nfcOnly` S1 e S2 (45; 55 com S6), amarela; `hce` S1, S2 e S3 (65; 75 com S6), vermelha. S4, S5, S7, S8 e S9 nunca.
   - **Qualidade nas pastas das variantes:** `detekt { source.setFrom(fileTree("src") { include("*/kotlin/**/*.kt") }) }`; o `decoy-app/detekt.yml` repete, para as nove regras ativas que a configuração padrão do detekt 1.23.8 isenta só em pastas como `**/test/**` (`TooManyFunctions`, `InstanceOfCheckForException`, `ThrowingExceptionsWithoutMessageOrCause`, `TooGenericExceptionCaught`, `FunctionNaming`, `ForEachOnRange`, `SpreadOperator`, `UnsafeCallOnNullableType`, `MagicNumber`), a lista padrão mais `**/src/test*/**`; o `check` depende do `lint<Variante>Debug` de cada flavor, gerado de `android.productFlavors`. Conferido no clone e no BATCH-01: com a configuração, a violação derruba o build em cada pasta; uma regra fora da lista continua valendo em `src/testNfcOnly`, e o `MagicNumber` continua valendo em `src/nfcOnly`.
   - **Um artefato por variante** no job "Build e testes" (`decoy-<variante>-debug`, mesmo `upload-artifact` v7.0.2 por SHA, `if-no-files-found: error`), um passo por APK: com vários caminhos num passo, o `if-no-files-found` só falharia se faltassem todos. O passo "APK de cada variante da isca publicado", em "Regras do projeto", lê os `create("...")` de `productFlavors` e falha se uma variante não tiver o seu passo, se o passo dela não tiver o caminho do APK ou `if-no-files-found: error` (conferidos no bloco do próprio passo, não no arquivo inteiro), ou se não houver variante. Sem assinatura de release e sem publicação em loja.
-  - **Testes** Robolectric `@Config(sdk = [36])` com valores esperados escritos à mão: `src/test` roda em todas as variantes (permissões, `INTERNET`, `uses-feature`, `Application`, componentes, tela); `src/test<Variante>` cobre applicationId, rótulo, serviços e exportados de cada uma. O `./gradlew build` roda só os testes das variantes debug (padrão do AGP 9).
+  - **Testes** Robolectric `@Config(sdk = [36])` com valores esperados escritos à mão: `src/test` roda em todas as variantes (permissões, `INTERNET`, `uses-feature`, `Application`, componentes, tela); `src/test<Variante>` cobre applicationId, rótulo, serviços e exportados de cada uma. Na `hce`, a consulta do ADR-018 acha o serviço (o controle positivo da mesma consulta na `nfcOnly`), o meta-data é lido do `ServiceInfo` como o sistema NFC faz, e o `DecoyApduServiceTest` roda comandos escritos à mão e exige `null`, entrada sem mudança, `ShadowLog` vazio depois de rodar o looper principal (um `sendResponseApdu` sem sistema NFC só registra erro quando o looper roda) e nenhum arquivo, banco, preferência ou cache. O `./gradlew build` roda só os testes das variantes debug (padrão do AGP 9).
 - **Alternatives:**
   - mesmo applicationId nas variantes (recusada pelo usuário: instalar uma tiraria a outra);
   - nome igual ao texto da tela, "App de teste do Tap Guard (…)" (recusada pelo usuário: o launcher corta);
   - lista explícita de pastas no detekt, como o `core-domain` (recusada: uma variante nova da SPEC-021 passaria em silêncio);
   - classe do serviço de HCE em `src/main`, declarada só no manifesto da `hce` (recusada: os testes de `src/testHce` continuariam fora do detekt, e o APK da `nfcOnly` levaria código de HCE);
   - nomes de teste sem crases nas pastas das variantes (recusada: divergiria do resto do projeto) ou `@Suppress` (proibido);
-  - um passo de artefato com os dois caminhos (recusada: acima); só o `if-no-files-found` contra um passo apagado (recusada: um passo apagado não roda).
+  - um passo de artefato com os dois caminhos (recusada: acima); só o `if-no-files-found` contra um passo apagado (recusada: um passo apagado não roda);
+  - responder com uma palavra de status (`6A82`, `9000`) no lugar de `null` (recusada: o usuário decidiu por `null` sempre, e a §11 diz que o serviço não responde a nenhum comando);
+  - AID de bandeira, PPSE ou categoria `payment` (recusada: um terminal poderia conversar com a isca, e ela entraria em "Pagamentos por aproximação", com S7);
+  - serviço não exportado ou sem meta-data, o mínimo para o S3 (recusada: o sistema NFC não registraria o serviço, e a SPEC-022 testaria um caso que um golpe não usa).
 - **Consequences:**
   - A SPEC-021 acrescenta `full`, `lookalike` e a variante do serviço de HCE desligado no manifesto na mesma dimensão, com sufixo, nome, cor e passo de artefato próprios; a verificação do CI cobra o passo, e o detekt e o lint já cobrem as pastas novas.
   - A SPEC-022 confere em aparelho a instalação por `adb`, o instalador gravado e o nível de cada variante.
@@ -517,6 +523,7 @@
   - O `decoy-app/detekt.yml` copia as listas de isenção da configuração padrão do detekt 1.23.8. Subir o detekt exige reler o `default-detekt-config.yml` da versão nova (no jar do `detekt-core`) e atualizar o `decoy-app/detekt.yml`: uma regra nova com isenção de teste, ou uma lista padrão alterada, ficaria de fora sem nenhum aviso.
   - O ktlint-gradle guarda em cache o resultado de arquivos apagados: no ciclo local, depois de remover um arquivo com violação, um `clean` limpa o relatório antigo. O CI começa do zero.
   - **Conferência local do BATCH-01** (desfeita sem commit, com rodada de controle e resultados novos a cada rodada): `INTERNET` no manifesto, applicationId sem o sufixo, `uses-feature` obrigatório, tela não exportada e sem lançador, receptor exportado, rótulo trocado, segunda linha da tela com o título e `READ_SMS` a mais derrubaram, cada uma, pelo menos um teste; o passo de artefato apagado e `productFlavors` sem variante derrubaram o passo do CI.
+  - **Conferência local do BATCH-02** (mesmo método): `processCommandApdu` devolvendo `9000`, AID começando por `A0`, categoria `payment`, serviço sem `BIND_NFC_SERVICE`, `Log.d` com o APDU, `sendResponseApdu`, preferência gravada, entrada alterada, PPSE no meta-data, serviço não exportado, `hce` sem o sufixo e rótulo trocado derrubaram, cada uma, pelo menos um teste; o passo de artefato da `hce` apagado derrubou o passo do CI. As respostas do Robolectric 4.18 foram as do clone descartável (consulta e meta-data legíveis; erro do `sendResponseApdu` no log só depois do looper).
 
 ## Pending decisions (especificação, seção 13)
 - Nome de exibição em português. (Identificador do pacote: decidido no ADR-011.)
