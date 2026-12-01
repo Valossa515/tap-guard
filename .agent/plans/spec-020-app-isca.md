@@ -207,3 +207,10 @@ Detalhes em `.agent/plans/spec-020-app-isca-architecture.md` e no contrato `.age
 - Comentário deixado na #16 com a pendência da variante do HCE desligado: <https://github.com/Valossa515/tap-guard/issues/16#issuecomment-7314928390>.
 - `.agent/scripts/validate-spec.sh .agent/specs`: feature e aceite da SPEC-020 válidos (46 arquivos, sem erro). Colunas das tabelas TOON conferidas; **13 regras cobertas por 18 critérios**; `feature-ref: FT-020` e estimativa 580 coerentes entre os artefatos.
 - Nenhum código, teste, ADR ou documento do produto alterado. Build e testes não executados nesta etapa. Os três artefatos estão no working tree, sem commit (branch atual `chore/limpa-overrides-sdd-1.9.1`).
+
+## Execução do BATCH-01 — 2026-12-01
+
+- Branch `spec-020-app-isca` (do `main` em 334ba0e), sem push. Commits: artefatos do planejamento; tarefas 1 a 3 do builder (build, tela e manifesto, CI); emenda 1.1 do contrato e o `detekt.yml`; testes (tarefa 4); documentação (tarefa 5).
+- 13 testes novos passam; `./gradlew build` completo verde. Dez mutações pegas (detalhes em `spec-020-app-isca-tests.md`).
+- Documentação: README do módulo, ADR-024 (novo), emendas no ADR-011 e no ADR-012, status do ADR-009, §11, `SKILLS.md`, `project-reference.md`, `context.md`, `conventions.md`, `runbook.md`.
+

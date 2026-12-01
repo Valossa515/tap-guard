@@ -338,12 +338,14 @@ Os testes não usam malware real. O alvo é um app isca próprio, inofensivo, qu
 
 - Declara a permissão de NFC e um serviço HCE vazio, que não responde a nenhum comando.
 - Não tem permissão de internet e não lê nada. A única tela diz "App de teste do Tap Guard".
-- Variantes de build para cobrir combinações de sinais:
-  - `nfcOnly`: só a permissão de NFC.
-  - `hce`: NFC e serviço HCE.
-  - `full`: NFC, HCE, serviço de acessibilidade vazio, sobreposição e SMS declarados.
-  - `lookalike`: nome de exibição parecido com o de um banco fictício da lista de testes.
-- Instalado por `adb install`, o que simula a origem fora da loja.
+- Variantes de build para cobrir combinações de sinais (product flavors; cada uma com sufixo no applicationId, para ficarem instaladas juntas; ADR-024):
+  - `nfcOnly` ("Teste Tap Guard NFC", `io.github.valossa515.tapguard.decoy.nfconly`): só a permissão de NFC. Esperado: S1 e S2, amarela (SPEC-020).
+  - `hce` ("Teste Tap Guard HCE", `io.github.valossa515.tapguard.decoy.hce`): NFC e serviço HCE. Esperado: S1, S2 e S3, vermelha (SPEC-020).
+  - `full`: NFC, HCE, serviço de acessibilidade vazio, sobreposição e SMS declarados (SPEC-021).
+  - `lookalike`: nome de exibição parecido com o de um banco fictício da lista de testes (SPEC-021).
+  - Uma variante com o serviço de HCE desligado no manifesto, para a SPEC-022 conferir que serviço desligado conta para o S3 (SPEC-021; comentário da #16).
+- A tela mostra "App de teste do Tap Guard" e, embaixo, o nome da variante. O ícone (um frasco de laboratório) não lembra banco nem carteira.
+- Instalado por `adb install`, o que simula a origem fora da loja. Logo depois de instalar, o S6 (recência) também aparece, sem mudar o nível. O CI publica um APK de debug por variante; a isca não vai para loja nenhuma.
 
 **Níveis de teste**
 

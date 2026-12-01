@@ -23,7 +23,7 @@ tap-guard/
 ├── core-nfc/        # leitura EMV + parser TLV (planned)
 ├── core-data/       # Room, DataStore, repositórios, histórico (planned)
 ├── app/             # telas, navegação, vigia, notificações, Hilt (planned)
-├── decoy-app/       # app isca de teste (planned)
+├── decoy-app/       # app isca de teste: uma variante por flavor (src/<variante>, src/test<Variante>; ADR-024)
 └── docs/
     └── especificacao.md
 ```

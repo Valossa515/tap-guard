@@ -66,3 +66,29 @@ Uma alteração por vez, com o arquivo restaurado mesmo se a execução falhar; 
 7. rótulo da `nfcOnly` trocado ("Tap Guard NFC");
 8. segunda linha da tela mostrando o título em vez do nome da variante;
 9. permissão `android.permission.READ_SMS` a mais (S8).
+
+### Resultados do BATCH-01 — 2026-12-01
+
+- **Testes novos:** 13, todos passaram, nenhum ignorado (também no Windows): 6 no `MergedManifestTest`, 2 no `DecoyActivityTest` e 5 no `NfcOnlyManifestTest`, na variante `nfcOnlyDebug`. O `DecoyAppSmokeTest` saiu.
+- **Emenda 1.1 do contrato** (antes de commitar os testes): com o detekt lendo `src/testNfcOnly`, a regra `FunctionNaming` recusou os nomes entre crases. O `decoy-app/detekt.yml` estende às pastas `src/test*` as isenções de teste de nove regras da configuração padrão. Conferido que `FunctionOnlyReturningConstant` (fora da lista) ainda derruba em `src/testNfcOnly` e que `MagicNumber` ainda derruba em `src/nfcOnly`.
+- **Verificação do CI:** o passo "APK de cada variante da isca publicado", extraído do `ci.yml` e rodado com o Git Bash, sai 0 ("artefato publicado para as variantes: nfcOnly"); o APK existe no caminho publicado depois do build. O YAML do workflow não foi validado por parser (não há PyYAML nem parser de YAML no node nesta máquina); o CI valida no PR.
+- **Build:** `./gradlew :decoy-app:build` e `./gradlew build` (todos os módulos) verdes; `core-data/schemas` sem diferença.
+
+### Conferência por mutação do BATCH-01 — 2026-12-01
+
+Roteiro em Python no scratchpad: apaga `decoy-app/build/test-results` antes de cada execução, roda `:decoy-app:testNfcOnlyDebugUnitTest` e só conta resultados mais novos que o início da execução; troca exata (o trecho tem de aparecer uma vez), diff mostrado, arquivo restaurado byte a byte no `finally`. Controle sem mutação: 13 testes, nenhuma falha; passo do CI sai 0.
+
+| # | Mutação | Testes rodados | Pega por |
+| --- | --- | ---: | --- |
+| 1 | `INTERNET` no manifesto `main` | 13 | `MergedManifestTest` › `internet permission is not requested` e `requested permissions are exactly nfc` |
+| 2 | applicationId igual nas variantes (sem `applicationIdSuffix ".nfconly"`) | 13 | `NfcOnlyManifestTest` › `application id is decoy nfconly` |
+| 3 | Passo "Publica o APK da isca nfcOnly" tirado do `ci.yml` | — | Passo do CI sai 1: "Variante nfcOnly sem passo de artefato" |
+| 3b | `productFlavors` sem variante (bloco renomeado) | — | Passo do CI sai 1: "Nenhuma variante encontrada" |
+| 4 | `uses-feature` com `required="true"` | 13 | `MergedManifestTest` › `nfc feature is declared and not required` |
+| 5 | Tela com `exported="false"` e sem lançador | 13 | `MergedManifestTest` › `launcher activity is decoy activity and exported`; `NfcOnlyManifestTest` › `exported components are only the activity` |
+| 6 | Receptor exportado no manifesto | 13 | `MergedManifestTest` › `no receiver and no provider`; `NfcOnlyManifestTest` › `exported components are only the activity` |
+| 7 | Rótulo da `nfcOnly` "Tap Guard NFC" | 13 | `NfcOnlyManifestTest` › `label is teste tap guard nfc` |
+| 8 | Segunda linha da tela com o título | 13 | `DecoyActivityTest` › `screen shows the variant name equal to the app label` |
+| 9 | `READ_SMS` a mais | 13 | `MergedManifestTest` › `requested permissions are exactly nfc` |
+
+Nenhuma sobreviveu; todas foram pegas por asserção (os testes compilaram e rodaram em cada uma), não por erro de compilação. No BATCH-01 só existe a `nfcOnly`, então "applicationId igual nas duas variantes" foi exercida tirando o sufixo; no BATCH-02 o `HceManifestTest` cobre o lado da `hce`. Depois da última, `git status` limpo.

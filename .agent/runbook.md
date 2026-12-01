@@ -19,8 +19,12 @@
 ./gradlew :app:installDebug
 adb shell am start -n io.github.valossa515.tapguard/.MainActivity
 
-# instalar o app isca (uma das variantes: nfcOnly, hce, full, lookalike)
-TODO: no code yet  # a especificação só define que a instalação é por `adb install`
+# app isca (ADR-024): um APK por variante; instalar por adb simula a origem fora da loja (S1)
+./gradlew :decoy-app:assembleNfcOnlyDebug
+adb install decoy-app/build/outputs/apk/nfcOnly/debug/decoy-app-nfcOnly-debug.apk
+# APK baixado de outra execução do CI (outra chave de debug): desinstalar antes
+adb uninstall io.github.valossa515.tapguard.decoy.nfconly
+# a variante hce entra no BATCH-02 da SPEC-020; full, lookalike e a do HCE desligado na SPEC-021
 ```
 
 ## How to Test
@@ -37,6 +41,10 @@ TODO: no code yet  # a especificação só define que a instalação é por `adb
 # Robolectric no core-data: DAOs em memória, migração inicial, preferências e grafo do Hilt
 # (no Windows, as duas escritas do SettingsDataSourceTest aparecem como ignoradas; rodam no CI)
 ./gradlew :core-data:testDebugUnitTest
+
+# Robolectric no decoy-app (app isca): manifesto mesclado, tela e cada variante
+# (só as variantes debug; o build também roda o lint de cada variante)
+./gradlew :decoy-app:testNfcOnlyDebugUnitTest
 
 # Robolectric no core-detection: inventário de apps nas APIs 26, 28, 30, 33 e 36 e manifesto da biblioteca
 # (o primeiro build baixa as imagens do Robolectric de cada API)
