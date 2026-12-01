@@ -1,0 +1,4 @@
+<resources>
+    <!-- Vermelho: a cor do nível esperado da variante, para achá-la no launcher. -->
+    <color name="ic_launcher_background">#FFD32F2F</color>
+</resources>

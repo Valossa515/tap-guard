@@ -1,0 +1,4 @@
+<resources>
+    <!-- Nome da variante hce: permissão de NFC e um serviço de HCE que não responde (especificação, seção 11). -->
+    <string name="app_name">Teste Tap Guard HCE</string>
+</resources>

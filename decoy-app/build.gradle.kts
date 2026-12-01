@@ -29,6 +29,10 @@ android {
             dimension = "signals"
             applicationIdSuffix = ".nfconly"
         }
+        create("hce") {
+            dimension = "signals"
+            applicationIdSuffix = ".hce"
+        }
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
