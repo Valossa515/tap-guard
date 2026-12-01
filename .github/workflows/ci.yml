@@ -53,7 +53,8 @@ jobs:
         run: bash .agent/scripts/validate-spec.sh .agent/specs
 
       # Cada variante do app isca (productFlavors do decoy-app) precisa do seu passo de artefato no job
-      # "Build e testes". Pega o passo apagado e a variante nova sem artefato (ADR-024).
+      # "Build e testes", com o caminho do APK e if-no-files-found: error no mesmo passo. Pega o passo
+      # apagado, a variante nova sem artefato e o passo que publicaria um artefato vazio (ADR-024).
       - name: APK de cada variante da isca publicado
         run: |
           FLAVORS=$(awk '/productFlavors \{/ { inside = 1; next } inside && /^    \}/ { inside = 0 } inside' \
@@ -66,8 +67,23 @@ jobs:
           MISSING=0
           for FLAVOR in $FLAVORS; do
             APK="decoy-app/build/outputs/apk/$FLAVOR/debug/decoy-app-$FLAVOR-debug.apk"
-            if ! grep -qE "^ +name: decoy-$FLAVOR-debug$" "$WORKFLOW" || ! grep -qE "^ +path: $APK$" "$WORKFLOW"; then
-              echo "Variante $FLAVOR sem passo de artefato (name: decoy-$FLAVOR-debug, path: $APK)."
+            # O passo inteiro (do "- name:" até o próximo) que publica o artefato desta variante.
+            STEP=$(awk -v artifact="decoy-$FLAVOR-debug" '
+              /^      - name:/ { if (found) exit; step = "" }
+              { step = step $0 "\n" }
+              $0 ~ "^ +name: " artifact "$" { found = 1 }
+              END { if (found) printf "%s", step }' "$WORKFLOW")
+            if [ -z "$STEP" ]; then
+              echo "Variante $FLAVOR sem passo de artefato (name: decoy-$FLAVOR-debug)."
+              MISSING=1
+              continue
+            fi
+            if ! printf '%s\n' "$STEP" | grep -qE "^ +path: $APK$"; then
+              echo "Passo da variante $FLAVOR sem path: $APK."
+              MISSING=1
+            fi
+            if ! printf '%s\n' "$STEP" | grep -qE "^ +if-no-files-found: error$"; then
+              echo "Passo da variante $FLAVOR sem if-no-files-found: error (publicaria artefato vazio)."
               MISSING=1
             fi
           done
