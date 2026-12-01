@@ -21,6 +21,18 @@ android {
                 .get()
                 .toInt()
     }
+    // Uma variante por combinação de sinais (especificação, seção 11). O sufixo deixa as variantes
+    // instaladas juntas no mesmo aparelho (ADR-011, emenda da SPEC-020).
+    flavorDimensions += "signals"
+    productFlavors {
+        create("nfcOnly") {
+            dimension = "signals"
+            applicationIdSuffix = ".nfconly"
+        }
+    }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 kotlin {
@@ -33,8 +45,25 @@ kotlin {
 
 dependencies {
     testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }
 
 ktlint {
     version.set(libs.versions.ktlint)
+}
+
+detekt {
+    // A tarefa detekt (a do check) só lê src/main e src/test; as pastas das variantes (src/nfcOnly,
+    // src/testNfcOnly...) passariam sem análise (ADR-024).
+    source.setFrom(fileTree("src") { include("*/kotlin/**/*.kt") })
+}
+
+// O lint do check analisa só a variante padrão; as pastas das outras variantes ficariam de fora (ADR-024).
+tasks.named("check") {
+    dependsOn(
+        android.productFlavors.map { flavor ->
+            "lint${flavor.name.replaceFirstChar(Char::titlecase)}Debug"
+        },
+    )
 }
