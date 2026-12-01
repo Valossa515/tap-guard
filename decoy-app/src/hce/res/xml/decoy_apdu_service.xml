@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Um só AID, proprietário: F0 seguido de TAPGUARDHCE em ASCII. AID começando por F é da categoria
+    "proprietário, não registrado" da ISO/IEC 7816-5 e não colide com AID de bandeira (A0 + RID).
+    Sem PPSE (2PAY.SYS.DDF01) nem PSE (1PAY.SYS.DDF01): uma maquininha começa pelo PPSE e nunca
+    seleciona este AID. Categoria other, nunca payment: a isca não aparece em "Pagamentos por
+    aproximação" e não pode virar o app de pagamento padrão (sem S7). ADR-024.
+-->
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/decoy_service_description">
+    <aid-group android:category="other">
+        <aid-filter android:name="F05441504755415244484345" />
+    </aid-group>
+</host-apdu-service>

@@ -211,3 +211,11 @@ jobs:
           name: decoy-nfcOnly-debug
           path: decoy-app/build/outputs/apk/nfcOnly/debug/decoy-app-nfcOnly-debug.apk
           if-no-files-found: error
+
+      - name: Publica o APK da isca hce
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: decoy-hce-debug
+          path: decoy-app/build/outputs/apk/hce/debug/decoy-app-hce-debug.apk
+          if-no-files-found: error

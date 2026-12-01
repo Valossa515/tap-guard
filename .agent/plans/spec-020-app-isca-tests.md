@@ -1,6 +1,6 @@
 # Test Plan: SPEC-020 — App isca básico
 
-Segue o contrato FT-020 v1.0 (`test-strategy`). Uma seção por batch, registrada antes de escrever os testes do batch.
+Segue o contrato FT-020 v1.1 (`test-strategy`). Uma seção por batch, registrada antes de escrever os testes do batch.
 
 ## BATCH-01 — Base e `nfcOnly`
 
@@ -110,3 +110,99 @@ Nenhuma sobreviveu; todas foram pegas por asserção (os testes compilaram e rod
 
 - **Sugestões 1 e 3:** o contrato deixou de citar o AC-003 no `MergedManifestTest`; o ADR-024 diz que subir o detekt exige reler o `default-detekt-config.yml` e atualizar o `decoy-app/detekt.yml`.
 - **Sugestão 2** (controle positivo da consulta de HCE): fica para o review do BATCH-02, no `HceManifestTest`.
+
+## BATCH-02 — Variante `hce`
+
+### Escopo
+
+applicationId e rótulo da `hce`; a consulta de HCE do ADR-018 achando o serviço; exportados; meta-data do serviço (grupo, categoria e AID); o `DecoyApduService` sem resposta e sem efeito. O `MergedManifestTest` e o `DecoyActivityTest` de `src/test` passam a rodar também na `hce`, sem mudança. A verificação do CI ("APK de cada variante da isca publicado") é conferida rodando o passo extraído do `ci.yml`, agora com as duas variantes.
+
+### Infraestrutura
+
+- A mesma do BATCH-01: Robolectric 4.18 `@Config(sdk = [36])`, JUnit 4, `ApplicationProvider`; para o serviço, `Robolectric.setupService`, `ShadowLog` e o `ShadowLooper` do looper principal. Nenhuma ferramenta nova.
+- Pasta `src/testHce` (só roda na `hce`); com ela, o Gradle 9 deixa de ter pasta de teste vazia.
+- Valores esperados escritos à mão: `io.github.valossa515.tapguard.decoy.hce`, "Teste Tap Guard HCE", a ação `android.nfc.cardemulation.action.HOST_APDU_SERVICE`, `android.permission.BIND_NFC_SERVICE`, o nome do meta-data, a categoria `other`, o AID `F05441504755415244484345`, o PPSE `325041592E5359532E4444463031`, o PSE `315041592E5359532E4444463031` e os comandos APDU em hexadecimal. Nenhum teste lê `R.string` ou `R.xml` como valor esperado: o meta-data é lido do `ServiceInfo` do pacote, como o sistema NFC faz.
+
+### `HceManifestTest` (src/testHce)
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | applicationId | `io.github.valossa515.tapguard.decoy.hce` | AC-002 |
+| 2 | Rótulo | "Teste Tap Guard HCE" | AC-003 |
+| 3 | Consulta do ADR-018 (`HOST_APDU_SERVICE` + `MATCH_DISABLED_COMPONENTS`) | Exatamente o `DecoyApduService` do pacote, com `permission` `BIND_NFC_SERVICE` e exportado. É o controle positivo do cenário 4 do `NfcOnlyManifestTest` (sugestão 2 do review do BATCH-01): a mesma consulta, no mesmo Robolectric, acha o serviço quando ele existe | AC-008 |
+| 4 | Componentes exportados | `DecoyActivity` e `DecoyApduService` | AC-006 |
+| 5 | Meta-data `android.nfc.cardemulation.host_apdu_service` (lido com `GET_META_DATA` e `loadXmlMetaData`) | Uma só `aid-group`, categoria `other`, com só o AID `F05441504755415244484345` | AC-009 |
+| 6 | Todos os AIDs do meta-data (`aid-filter` e `aid-prefix-filter`) | Começam por `F`, número par de dígitos, de 5 a 16 bytes, nenhum é o PPSE nem o PSE | AC-009 |
+
+### `DecoyApduServiceTest` (src/testHce)
+
+Lista de comandos escrita à mão, cada um com `extras` nulo e com um `Bundle` não nulo: SELECT do PPSE, SELECT do AID da isca, SELECT de `A0000000031010` (bandeira), GET PROCESSING OPTIONS, READ RECORD, vetor vazio, vetor de 261 bytes.
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | `processCommandApdu` em cada comando | `null` em todos | AC-010 |
+| 2 | Entrada depois da chamada | Cada vetor igual à cópia feita antes | AC-010 |
+| 3 | Log | `ShadowLog` limpo antes; depois de todos os comandos, de `onDeactivated` com `DEACTIVATION_LINK_LOSS` e `DEACTIVATION_DESELECTED` e de rodar o looper principal, nenhum registro (um `sendResponseApdu` sem sistema NFC só registra erro depois do looper; arquitetura) | AC-011 |
+| 4 | Arquivos | Depois dos comandos e de `onDeactivated`: `fileList()`, `databaseList()`, a pasta `shared_prefs` e o `cacheDir` sem nada; nenhuma exceção | AC-011 |
+
+O AC-012 (classe sem campos, sem `Log`, sem `sendResponseApdu`, parâmetros não lidos) é conferido na revisão do diff; os cenários 3 e 4 pegam os efeitos.
+
+### Verificação do CI
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | Passo extraído do `ci.yml`, com os passos da `nfcOnly` e da `hce` | Sai 0: "artefato publicado para as variantes: nfcOnly hce" | AC-013 |
+| 2 | APK no caminho publicado depois do build | `decoy-app/build/outputs/apk/hce/debug/decoy-app-hce-debug.apk` existe | AC-013 |
+
+### Conferência por mutação (desfeita sem commit)
+
+Mesmo método do BATCH-01 (seção Mutation Check do tester): rodada de controle sem mutação; uma mutação por vez com troca exata e diff mostrado; arquivo restaurado byte a byte no `finally`; resultados apagados antes de cada execução e só contam os mais novos que o início dela; só conta como pega a falha de asserção, não de compilação. Roda `:decoy-app:testHceDebugUnitTest`. Pedidas pelo usuário:
+
+1. `processCommandApdu` devolvendo `9000`;
+2. AID começando por `A0`;
+3. categoria `payment`;
+4. serviço sem `BIND_NFC_SERVICE`;
+5. um `Log.d` com o APDU;
+6. passo "Publica o APK da isca hce" tirado do `ci.yml` (roda o passo do CI, não o Gradle).
+
+Acrescentadas, uma por cenário que as pedidas não exercem:
+
+7. `sendResponseApdu(9000)` chamado, devolvendo `null` (o log só aparece depois do looper);
+8. o serviço grava uma preferência (`SharedPreferences.commit`);
+9. o serviço altera o vetor de entrada;
+10. o PPSE acrescentado ao meta-data;
+11. serviço com `exported="false"`;
+12. `hce` sem o `applicationIdSuffix`;
+13. rótulo da `hce` trocado ("Tap Guard HCE").
+
+Cada uma deve ser pega por um cenário acima, sem emenda no contrato; o resultado fica registrado depois da execução.
+
+### Resultados do BATCH-02 — 2026-12-01
+
+- **Testes novos:** 10, todos passaram, nenhum ignorado (também no Windows): 6 no `HceManifestTest` e 4 no `DecoyApduServiceTest`, na variante `hceDebug`. O `MergedManifestTest` (6) e o `DecoyActivityTest` (2) passaram a rodar também na `hce`: 18 testes em `hceDebug` e 13 em `nfcOnlyDebug`.
+- **Respostas do Robolectric 4.18 iguais às do clone descartável:** a consulta do ADR-018 acha o serviço no próprio manifesto, com `BIND_NFC_SERVICE` e exportado; o meta-data sai do `ServiceInfo` com `GET_META_DATA` e `loadXmlMetaData`; o erro do `sendResponseApdu` só aparece no `ShadowLog` depois de rodar o looper principal (mutação 7).
+- **Verificação do CI:** o passo "APK de cada variante da isca publicado", extraído do `ci.yml` e rodado com o Git Bash, sai 0 ("artefato publicado para as variantes: nfcOnly hce"). O APK existe no caminho publicado depois do build; `aapt2 dump` dele: pacote `io.github.valossa515.tapguard.decoy.hce`, só `android.permission.NFC`, `uses-feature-not-required: android.hardware.nfc`, rótulo "Teste Tap Guard HCE", o serviço com `BIND_NFC_SERVICE`, exportado, e o meta-data com uma `aid-group` `other` e o AID `F05441504755415244484345`. O manifesto do APK da `nfcOnly` continua sem serviço.
+- **Build:** `./gradlew build` (todos os módulos) verde; `core-data/schemas` sem diferença. O ktlint pediu duas formatações nos testes novos (`chain-method-continuation`, `when-entry-bracing`), corrigidas antes do commit.
+- **Tamanho:** 327 linhas (84 de código e recursos, 243 de testes), contra ~321 estimadas.
+
+### Conferência por mutação do BATCH-02 — 2026-12-01
+
+Roteiro em Python no scratchpad, o mesmo método do BATCH-01: apaga `decoy-app/build/test-results/testHceDebugUnitTest` antes de cada execução, roda `:decoy-app:testHceDebugUnitTest` e só conta resultados mais novos que o início da execução; troca exata (o trecho tem de aparecer uma vez), diff mostrado, arquivo restaurado byte a byte no `finally`. A mutação do CI roda o passo extraído do `ci.yml`. Controle sem mutação: 18 testes, nenhuma falha; passo do CI sai 0.
+
+| # | Mutação | Testes rodados | Pega por |
+| --- | --- | ---: | --- |
+| 1 | `processCommandApdu` devolvendo `9000` | 18 | `DecoyApduServiceTest` › `returns null for each command with null and non null extras` |
+| 2 | AID começando por `A0` (`A054…`) | 18 | `HceManifestTest` › `meta data has one other group with exactly the proprietary aid` e `every aid starts with f has 5 to 16 bytes and is not ppse or pse` |
+| 3 | Categoria `payment` | 18 | `HceManifestTest` › `meta data has one other group with exactly the proprietary aid` |
+| 4 | Serviço sem `BIND_NFC_SERVICE` | 18 | `HceManifestTest` › `hce query of adr 018 finds exactly the service with bind nfc service` |
+| 5 | `Log.d` com o APDU | 18 | `DecoyApduServiceTest` › `nothing is logged after the commands and the main looper idle` |
+| 6 | Passo "Publica o APK da isca hce" tirado do `ci.yml` | — | Passo do CI sai 1: "Variante hce sem passo de artefato (name: decoy-hce-debug)" |
+| 7 | `sendResponseApdu(9000)` e `null` | 18 | `DecoyApduServiceTest` › `nothing is logged after the commands and the main looper idle` |
+| 8 | Preferência gravada (`SharedPreferences.commit`) | 18 | `DecoyApduServiceTest` › `no file database or shared preferences after the commands and deactivation` |
+| 9 | Vetor de entrada zerado | 18 | `DecoyApduServiceTest` › `leaves each command unchanged` |
+| 10 | PPSE acrescentado ao meta-data | 18 | `HceManifestTest` › `meta data has one other group with exactly the proprietary aid` e `every aid starts with f has 5 to 16 bytes and is not ppse or pse` |
+| 11 | Serviço com `exported="false"` | 18 | `HceManifestTest` › `hce query of adr 018 finds exactly the service with bind nfc service` e `exported components are the activity and the service` |
+| 12 | `hce` sem `applicationIdSuffix ".hce"` | 18 | `HceManifestTest` › `application id is decoy hce` |
+| 13 | Rótulo da `hce` "Tap Guard HCE" | 18 | `HceManifestTest` › `label is teste tap guard hce` |
+
+Nenhuma sobreviveu; todas foram pegas por asserção (os testes compilaram e rodaram em cada uma), não por erro de compilação. Controle depois da última: 18 testes, nenhuma falha; passo do CI sai 0; `git status` limpo. A mutação 4 também mostra o controle positivo pedido na sugestão 2 do review do BATCH-01: a consulta que no `NfcOnlyManifestTest` não acha nada acha o serviço na `hce` e distingue a falta da permissão.

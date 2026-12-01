@@ -214,3 +214,9 @@ Detalhes em `.agent/plans/spec-020-app-isca-architecture.md` e no contrato `.age
 - 13 testes novos passam; `./gradlew build` completo verde. Dez mutações pegas (detalhes em `spec-020-app-isca-tests.md`).
 - Documentação: README do módulo, ADR-024 (novo), emendas no ADR-011 e no ADR-012, status do ADR-009, §11, `SKILLS.md`, `project-reference.md`, `context.md`, `conventions.md`, `runbook.md`.
 
+## Execução do BATCH-02 — 2026-12-01
+
+- Branch `spec-020-app-isca-batch-02` (do `main` em 2650f30, depois do merge do BATCH-01), sem push. Commits: tarefas 1 a 4 do builder (variante `hce` com sufixo, nome e cor; `DecoyApduService` e a declaração no manifesto; meta-data com o AID; artefato `decoy-hce-debug` no CI); testes (tarefa 5); documentação (tarefa 6).
+- 10 testes novos passam (18 em `hceDebug`); `./gradlew build` completo verde. Treze mutações pegas (detalhes em `spec-020-app-isca-tests.md`).
+- As respostas do Robolectric foram as do projeto descartável; nenhuma emenda no contrato.
+- Documentação: README do módulo (serviço, AID, testes, artefato e comandos da `hce`), ADR-024 (serviço, AID, categoria, `null`, alternativas e conferência), status do ADR-009, §11, `SKILLS.md`, `project-reference.md`, `runbook.md`.

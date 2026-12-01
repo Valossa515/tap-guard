@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!--
+            Serviço de HCE que nunca responde (especificação, seção 11). Exportado e protegido por
+            BIND_NFC_SERVICE, com o filtro HOST_APDU_SERVICE: é o que o inventário procura para o
+            S3 (ADR-018) e o que o sistema NFC exige para registrá-lo como um HCE de verdade.
+        -->
+        <service
+            android:name=".DecoyApduService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/decoy_apdu_service" />
+        </service>
+    </application>
+
+</manifest>
