@@ -1,6 +1,6 @@
 # Test Plan: SPEC-020 — App isca básico
 
-Segue o contrato FT-020 v1.0 (`test-strategy`). Uma seção por batch, registrada antes de escrever os testes do batch.
+Segue o contrato FT-020 v1.1 (`test-strategy`). Uma seção por batch, registrada antes de escrever os testes do batch.
 
 ## BATCH-01 — Base e `nfcOnly`
 
