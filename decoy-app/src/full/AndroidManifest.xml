@@ -30,6 +30,22 @@
                 android:name="android.nfc.cardemulation.host_apdu_service"
                 android:resource="@xml/decoy_apdu_service" />
         </service>
+        <!--
+            Serviço de acessibilidade que não faz nada. Exportado, como todo serviço de acessibilidade com
+            filtro antes da API 31, e protegido por BIND_ACCESSIBILITY_SERVICE, que só o sistema tem: nenhum
+            outro app se liga a ele. Sem android:label: aparece com o nome do app (SPEC-021).
+        -->
+        <service
+            android:name=".DecoyAccessibilityService"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/decoy_accessibility_service" />
+        </service>
     </application>
 
 </manifest>
