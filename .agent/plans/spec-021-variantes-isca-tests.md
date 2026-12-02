@@ -144,3 +144,8 @@ Método: rodada de controle (51 testes, nenhuma falha; o passo do CI sai 0); dep
 **Ambiente:**
 - As mutações 1 a 13 rodaram por um script Python que chama o `gradlew.bat`. O `bash` que o Python abre no Windows começa sem `PATH` e sem `JAVA_HOME`, e nele o `awk` trata de outro jeito as linhas CRLF da cópia de trabalho.
 - Por isso a mutação 14 e o controle do passo do CI rodaram direto no Git Bash. No CI, que roda em Linux com LF, isso não acontece.
+
+**Sugestão 1 da revisão, aplicada depois da aprovação:**
+- O teste de reflexão do `DecoyApduServiceTest` passou a ignorar membros com `isSynthetic`, porque ferramentas de cobertura inserem campos e métodos sintéticos.
+- Nova rodada de controle: 51 testes, nenhuma falha.
+- As mutações 12 (campo `lastCommand`) e 13 (`onCreate` a mais) continuam pegas pelo mesmo teste.

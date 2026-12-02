@@ -92,12 +92,13 @@ class DecoyApduServiceTest {
     @Test
     fun `class has no fields and only the two service methods`() {
         val serviceClass = DecoyApduService::class.java
+        // Membros sintéticos ficam de fora: ferramentas de cobertura (JaCoCo, Kover) inserem campos e
+        // métodos sintéticos, como $jacocoData, que não são código do serviço.
+        val fields = serviceClass.declaredFields.filterNot { it.isSynthetic }.map { it.name }
+        val methods = serviceClass.declaredMethods.filterNot { it.isSynthetic }.map { it.name }
 
-        assertEquals(emptyList<String>(), serviceClass.declaredFields.map { it.name })
-        assertEquals(
-            listOf("onDeactivated", "processCommandApdu"),
-            serviceClass.declaredMethods.map { it.name }.sorted(),
-        )
+        assertEquals(emptyList<String>(), fields)
+        assertEquals(listOf("onDeactivated", "processCommandApdu"), methods.sorted())
     }
 
     private fun namesIn(folder: File): List<String> = folder.list()?.toList().orEmpty()
