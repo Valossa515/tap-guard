@@ -1,0 +1,4 @@
+<resources>
+    <!-- Nome da variante hceDisabled: o perfil da hce com o serviço de HCE desligado no manifesto (SPEC-021). -->
+    <string name="app_name">Teste Tap Guard HCE Off</string>
+</resources>

@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!--
+            O mesmo serviço de HCE da variante hce, desligado no manifesto (android:enabled="false"). A
+            SPEC-022 confere num aparelho que um serviço de HCE desligado ainda conta para o S3: a
+            consulta do inventário usa MATCH_DISABLED_COMPONENTS (ADR-018; caso 1 do comentário da #17).
+        -->
+        <service
+            android:name=".DecoyApduService"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/decoy_apdu_service" />
+        </service>
+    </application>
+
+</manifest>
