@@ -15,9 +15,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Lê o manifesto mesclado da variante em teste (roda em todas). Vale para qualquer isca: a única
- * permissão é a de NFC, nunca `INTERNET` (especificação, seção 11), e nada além da tela roda.
- * O que só uma variante tem fica no teste da pasta dela (`src/testNfcOnly`, `src/testHce`).
+ * Lê o manifesto mesclado da variante em teste (roda em todas). Vale para qualquer isca: pede a
+ * permissão de NFC, nunca `INTERNET` (especificação, seção 11), e nada além da tela roda. O conjunto
+ * exato de permissões e o que só uma variante tem ficam no teste da pasta dela (`src/testNfcOnly`,
+ * `src/testHce`, `src/testHceDisabled`): as variantes não pedem as mesmas permissões (SPEC-021).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -25,8 +26,8 @@ class MergedManifestTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `requested permissions are exactly nfc`() {
-        assertEquals(setOf("android.permission.NFC"), requestedPermissions())
+    fun `nfc permission is requested`() {
+        assertTrue("NFC não declarada", "android.permission.NFC" in requestedPermissions())
     }
 
     @Test

@@ -1,23 +1,21 @@
 package io.github.valossa515.tapguard.decoy
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.xmlpull.v1.XmlPullParser
 
 /**
  * Variante `hce`: permissão de NFC e um serviço de HCE que o inventário acha (especificação,
  * seção 11). Instalada por adb, dá S1, S2 e S3 (vermelha). O meta-data só tem um AID
- * proprietário, na categoria `other` (ADR-024).
+ * proprietário, na categoria `other` (ADR-024). O serviço fica ligado: é o controle da variante
+ * `hceDisabled`, que declara o mesmo serviço desligado (SPEC-021).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -38,6 +36,18 @@ class HceManifestTest {
     }
 
     @Test
+    fun `requested permissions are exactly nfc`() {
+        val requested =
+            context.packageManager
+                .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+                .requestedPermissions
+                ?.toSet()
+                .orEmpty()
+
+        assertEquals(setOf("android.permission.NFC"), requested)
+    }
+
+    @Test
     fun `hce query of adr 018 finds exactly the service with bind nfc service`() {
         // A mesma consulta do inventário (ADR-018) que, no NfcOnlyManifestTest, não acha nada: aqui
         // ela acha o serviço, o que prova que a consulta funciona no Robolectric (controle positivo).
@@ -52,6 +62,19 @@ class HceManifestTest {
         assertEquals(listOf(DecoyApduService::class.java.name), found.map { it.name })
         assertEquals("android.permission.BIND_NFC_SERVICE", found.single().permission)
         assertTrue("serviço de HCE não exportado", found.single().exported)
+    }
+
+    @Test
+    fun `hce query without disabled components finds the enabled service`() {
+        // Sem MATCH_DISABLED_COMPONENTS, a consulta só acha serviço ligado. Na hceDisabled ela não acha
+        // nada; aqui acha o serviço, o que prova que a diferença está no manifesto (SPEC-021).
+        val found =
+            context.packageManager
+                .queryIntentServices(Intent("android.nfc.cardemulation.action.HOST_APDU_SERVICE"), 0)
+                .map { it.serviceInfo }
+                .filter { it.packageName == context.packageName }
+
+        assertEquals(listOf(DecoyApduService::class.java.name), found.map { it.name })
     }
 
     @Test
@@ -77,7 +100,7 @@ class HceManifestTest {
     fun `meta data has one other group with exactly the proprietary aid`() {
         assertEquals(
             listOf(AidGroup(category = "other", aids = listOf("F05441504755415244484345"))),
-            aidGroups(),
+            aidGroups(context, DecoyApduService::class.java.name),
         )
     }
 
@@ -85,7 +108,7 @@ class HceManifestTest {
     fun `every aid starts with f has 5 to 16 bytes and is not ppse or pse`() {
         val ppse = "325041592E5359532E4444463031"
         val pse = "315041592E5359532E4444463031"
-        val aids = aidGroups().flatMap { it.aids }.map { it.uppercase() }
+        val aids = aidGroups(context, DecoyApduService::class.java.name).flatMap { it.aids }.map { it.uppercase() }
 
         val invalid =
             aids.filterNot { aid ->
@@ -95,47 +118,5 @@ class HceManifestTest {
 
         assertTrue("nenhum AID no meta-data", aids.isNotEmpty())
         assertEquals(emptyList<String>(), invalid)
-    }
-
-    private data class AidGroup(
-        val category: String?,
-        val aids: List<String>,
-    )
-
-    /** Lê o meta-data do serviço pelo `ServiceInfo`, como o sistema NFC faz. */
-    private fun aidGroups(): List<AidGroup> {
-        val service =
-            context.packageManager.getServiceInfo(
-                ComponentName(context, DecoyApduService::class.java),
-                PackageManager.GET_META_DATA,
-            )
-        val parser =
-            service.loadXmlMetaData(
-                context.packageManager,
-                "android.nfc.cardemulation.host_apdu_service",
-            )
-        assertNotNull("meta-data host_apdu_service ausente", parser)
-
-        val groups = mutableListOf<AidGroup>()
-        parser!!.use {
-            while (parser.next() != XmlPullParser.END_DOCUMENT) {
-                if (parser.eventType != XmlPullParser.START_TAG) continue
-                when (parser.name) {
-                    "aid-group" -> {
-                        groups += AidGroup(parser.getAttributeValue(ANDROID, "category"), emptyList())
-                    }
-
-                    "aid-filter", "aid-prefix-filter" -> {
-                        val last = groups.removeAt(groups.lastIndex)
-                        groups += last.copy(aids = last.aids + parser.getAttributeValue(ANDROID, "name"))
-                    }
-                }
-            }
-        }
-        return groups
-    }
-
-    private companion object {
-        const val ANDROID = "http://schemas.android.com/apk/res/android"
     }
 }
