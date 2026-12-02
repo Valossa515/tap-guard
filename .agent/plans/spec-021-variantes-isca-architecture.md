@@ -199,6 +199,25 @@ A revisão achou duas mudanças de documentação que o contrato não listava. A
 
 É só documentação: nada muda no comportamento nem na estimativa.
 
+## Emenda 1.3 — detalhe do BATCH-02 (`full`)
+
+O contrato deixava os arquivos da `full` para serem detalhados quando o batch começasse. Releitos o plano, este documento, a spec, o aceite e o ADR-024, nada muda no comportamento nem na estimativa (~455).
+
+- **Tarefas, um commit cada:**
+  1. flavor `full` (`.full`, "Teste Tap Guard Completo", fundo vermelho);
+  2. `uses-feature android.hardware.telephony` com `required="false"`;
+  3. `SYSTEM_ALERT_WINDOW`, `READ_SMS` e `RECEIVE_SMS`, só declaradas;
+  4. serviço de HCE pela pasta compartilhada (`full` entra no laço);
+  5. `DecoyAccessibilityService`, com o XML e a descrição;
+  6. artefato `decoy-full-debug` no CI.
+
+  O `uses-feature` vem antes das permissões de SMS porque, sem ele, o `lintFullDebug` falha (`PermissionImpliesUnsupportedChromeOsHardware`, visto no clone). Assim cada commit passa no lint. A falta do passo de artefato até a tarefa 6 só aparece no job "Regras do projeto", como nos batches anteriores; o CI roda na ponta do PR.
+- **Serviço de acessibilidade:** `android:description` próprio, sem `android:label` (o sistema mostra o nome do app). O clone tinha um `android:label`, que fica de fora por decisão do plano.
+- **Testes:**
+  - `FullManifestTest` (8 cenários), com os nomes de classe como literais, como na `hceDisabled`;
+  - `DecoyAccessibilityServiceTest` (6 cenários), com eventos construídos com `AccessibilityEvent(int)`;
+  - o caso da tela sem pedido de permissão nem atividade iniciada fica no `DecoyActivityTest` de `src/test` e roda nas quatro variantes.
+
 ## Risks
 
 - **`res.directories.add`:** a pasta compartilhada e a pasta da variante não podem definir o mesmo recurso, porque o AGP recusa recurso duplicado entre conjuntos de mesma prioridade. A descrição do serviço fica só na pasta compartilhada, e o `app_name` só em cada variante.

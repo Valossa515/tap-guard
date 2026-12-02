@@ -3,28 +3,33 @@
 # Estimativa pelos arquivos: cerca de 1108 linhas de codigo e testes (351 no BATCH-01, 455 no BATCH-02 e 302 no BATCH-03; tabela no documento de arquitetura); feature emenda 1.1 com estimate-lines 1110
 # Emenda 1.1 (2026-12-02; BATCH-01 durante os testes): o ajudante de teste se chama AidGroup.kt e nao HceServiceMetaData.kt; o ktlint (o arquivo de uma so classe leva o nome dela) e o detekt (MatchingDeclarationName) recusaram o nome; so nome; sem mudanca de comportamento nem de estimativa
 # Emenda 1.2 (2026-12-02; BATCH-01 na revisao): glossary.md entra na documentacao do BATCH-01 (a lista de variantes do app isca ganha hceDisabled) e o runbook ganha a entrada de solucao de problemas do cache do ICU do Robolectric no Windows (visto no planejamento da SPEC-021); so documentacao; sem mudanca de comportamento nem de estimativa
+# Emenda 1.3 (2026-12-02; inicio do BATCH-02): detalha os arquivos e os cenarios da full, como o contrato pedia quando o batch comecasse; ordem das tarefas com o uses-feature de telefonia antes das permissoes de SMS para o lint passar em cada commit; o teste da tela fica no DecoyActivityTest de src/test (todas as variantes); o servico de acessibilidade tem android:description proprio e nenhum android:label; sem mudanca de comportamento nem de estimativa
 # Cada linha diz o batch. Pacote io/github/valossa515/tapguard/decoy abreviado como .../decoy; pacote io/github/valossa515/tapguard/di do app abreviado como .../di
 
 contract:
   feature-ref: FT-021
-  version: 1.2
+  version: 1.3
 
 layers:
   build:
     files[3]{path,action,description}:
-      decoy-app/build.gradle.kts,modify,BATCH-01: create(hceDisabled) com applicationIdSuffix .hcedisabled; laco listOf(hce e hceDisabled) que faz android.sourceSets.named(flavor) { kotlin.directories.add(src/hceService/kotlin); res.directories.add(src/hceService/res) } e sourceSets.named(test<Flavor>) { kotlin.directories.add(src/testHceService/kotlin) } com comentario (servico de HCE igual nas variantes que o declaram; ADR-024; SPEC-021); BATCH-02 acrescenta create(full) com .full e full ao laco; BATCH-03 acrescenta create(lookalike) com .lookalike
-      .github/workflows/ci.yml,modify,BATCH-01: passo Publica o APK da isca hceDisabled (upload-artifact cf430e030ddbb5b0abf93d22962f4752f3646cd9 v7.0.2; if code == true; name decoy-hceDisabled-debug; path decoy-app/build/outputs/apk/hceDisabled/debug/decoy-app-hceDisabled-debug.apk; if-no-files-found error) depois do passo da hce; BATCH-02 passo decoy-full-debug; BATCH-03 passo decoy-lookalike-debug e passo Banco de teste so no APK de debug depois do build (unzip -p dos classes*.dex com grep -a -c: release sem Tap Guard Teste e sem tapguard.testbank e com Nubank; debug com os dois; mensagem por falha)
+      decoy-app/build.gradle.kts,modify,BATCH-01: create(hceDisabled) com applicationIdSuffix .hcedisabled; laco listOf(hce e hceDisabled) que faz android.sourceSets.named(flavor) { kotlin.directories.add(src/hceService/kotlin); res.directories.add(src/hceService/res) } e sourceSets.named(test<Flavor>) { kotlin.directories.add(src/testHceService/kotlin) } com comentario (servico de HCE igual nas variantes que o declaram; ADR-024; SPEC-021); BATCH-02 tarefa 1 acrescenta create(full) com .full; tarefa 4 acrescenta full ao laco (classe e meta-data do HCE e o ajudante AidGroup em testFull); BATCH-03 acrescenta create(lookalike) com .lookalike
+      .github/workflows/ci.yml,modify,BATCH-01: passo Publica o APK da isca hceDisabled (upload-artifact cf430e030ddbb5b0abf93d22962f4752f3646cd9 v7.0.2; if code == true; name decoy-hceDisabled-debug; path decoy-app/build/outputs/apk/hceDisabled/debug/decoy-app-hceDisabled-debug.apk; if-no-files-found error) depois do passo da hce; BATCH-02 tarefa 6 passo Publica o APK da isca full (decoy-full-debug; path decoy-app/build/outputs/apk/full/debug/decoy-app-full-debug.apk; mesmo SHA; if code == true; if-no-files-found error) depois do passo da hceDisabled; BATCH-03 passo decoy-lookalike-debug e passo Banco de teste so no APK de debug depois do build (unzip -p dos classes*.dex com grep -a -c: release sem Tap Guard Teste e sem tapguard.testbank e com Nubank; debug com os dois; mensagem por falha)
       app/build.gradle.kts e app/detekt.yml,modify,BATCH-03: detekt source.setFrom(fileTree(src) com include */kotlin/**/*.kt) com comentario; check dependsOn lintRelease com comentario; detekt.yml com a lista padrao mais **/src/test*/** nas nove regras do decoy-app/detekt.yml mantendo FunctionNaming ignoreAnnotated Composable e LongParameterList ignoreAnnotated Provides
   app:
-    files[9]{path,action,description}:
-      decoy-app/src/hce/kotlin/.../decoy/DecoyApduService.kt,modify,BATCH-01: movido (git mv) para decoy-app/src/hceService/kotlin/.../decoy/DecoyApduService.kt sem mudar o codigo; o KDoc deixa de dizer variante hce e diz variantes que declaram o servico (hce e hceDisabled; full no BATCH-02)
+    files[13]{path,action,description}:
+      decoy-app/src/hce/kotlin/.../decoy/DecoyApduService.kt,modify,BATCH-01: movido (git mv) para decoy-app/src/hceService/kotlin/.../decoy/DecoyApduService.kt sem mudar o codigo; o KDoc deixa de dizer variante hce e diz variantes que declaram o servico (hce e hceDisabled; full no BATCH-02, tarefa 4, que acrescenta a full ao KDoc)
       decoy-app/src/hce/res/xml/decoy_apdu_service.xml,modify,BATCH-01: movido (git mv) para decoy-app/src/hceService/res/xml/decoy_apdu_service.xml sem mudanca
       decoy-app/src/hce/res/values/strings.xml,modify,BATCH-01: fica so app_name; decoy_service_description sai daqui
       decoy-app/src/hceService/res/values/strings.xml,create,BATCH-01: decoy_service_description = Servico de teste do Tap Guard (nao responde a nada) com o comentario que ja tinha
       decoy-app/src/hceDisabled/AndroidManifest.xml,create,BATCH-01: service .DecoyApduService com android:enabled false e exported true e permission android.permission.BIND_NFC_SERVICE; intent-filter HOST_APDU_SERVICE; meta-data android.nfc.cardemulation.host_apdu_service = @xml/decoy_apdu_service; comentario: mesmo servico da hce desligado no manifesto para a SPEC-022 conferir que servico desligado conta para o S3 (caso 1 da #17)
       decoy-app/src/hceDisabled/res/values/strings.xml,create,BATCH-01: app_name = Teste Tap Guard HCE Off com comentario
       decoy-app/src/hceDisabled/res/values/colors.xml,create,BATCH-01: ic_launcher_background vermelho (FFD32F2F) com comentario
-      decoy-app/src/full e decoy-app/src/lookalike,create,BATCH-02 (full: AndroidManifest com SYSTEM_ALERT_WINDOW e READ_SMS e RECEIVE_SMS e uses-feature android.hardware.telephony required false e o service de HCE e DecoyAccessibilityService exported true com BIND_ACCESSIBILITY_SERVICE e filtro android.accessibilityservice.AccessibilityService e meta-data android.accessibilityservice = @xml/decoy_accessibility_service sem android:label; res/xml/decoy_accessibility_service.xml so com android:description @string/decoy_accessibility_description e android:canRetrieveWindowContent false; strings app_name Teste Tap Guard Completo e decoy_accessibility_description; colors vermelho; kotlin DecoyAccessibilityService) e BATCH-03 (lookalike: strings app_name Banco Tap Guard Teste; colors vermelho); detalhados no contrato quando o batch comecar
+      decoy-app/src/full e decoy-app/src/lookalike,create,(emenda 1.3: detalhado nas tarefas abaixo) BATCH-02 (full: AndroidManifest com SYSTEM_ALERT_WINDOW e READ_SMS e RECEIVE_SMS e uses-feature android.hardware.telephony required false e o service de HCE e DecoyAccessibilityService exported true com BIND_ACCESSIBILITY_SERVICE e filtro android.accessibilityservice.AccessibilityService e meta-data android.accessibilityservice = @xml/decoy_accessibility_service sem android:label; res/xml/decoy_accessibility_service.xml so com android:description @string/decoy_accessibility_description e android:canRetrieveWindowContent false; strings app_name Teste Tap Guard Completo e decoy_accessibility_description; colors vermelho; kotlin DecoyAccessibilityService) e BATCH-03 (lookalike: strings app_name Banco Tap Guard Teste; colors vermelho); detalhados no contrato quando o batch comecar
+      decoy-app/src/full/AndroidManifest.xml,create,(emenda 1.3) BATCH-02 tarefa 2: uses-feature android.hardware.telephony required false com comentario (PermissionImpliesUnsupportedChromeOsHardware); tarefa 3: uses-permission SYSTEM_ALERT_WINDOW e READ_SMS e RECEIVE_SMS com comentario (so declaradas; nunca pedidas; S5 e S8 contam a declarada; ADR-019); tarefa 4: service .DecoyApduService igual ao da hce (exported true; BIND_NFC_SERVICE; filtro HOST_APDU_SERVICE; meta-data @xml/decoy_apdu_service); tarefa 5: service .DecoyAccessibilityService exported true e permission android.permission.BIND_ACCESSIBILITY_SERVICE; filtro android.accessibilityservice.AccessibilityService; meta-data android.accessibilityservice = @xml/decoy_accessibility_service; sem android:label
+      decoy-app/src/full/res/values/strings.xml e colors.xml,create,(emenda 1.3) BATCH-02 tarefa 1: app_name Teste Tap Guard Completo e ic_launcher_background FFD32F2F com comentarios; tarefa 5: decoy_accessibility_description = Serviço de teste do Tap Guard. Não lê a tela e não faz nada. com comentario
+      decoy-app/src/full/res/xml/decoy_accessibility_service.xml,create,(emenda 1.3) BATCH-02 tarefa 5: accessibility-service so com android:description @string/decoy_accessibility_description e android:canRetrieveWindowContent false; comentario dizendo que sem accessibilityEventTypes nenhum evento e entregue
+      decoy-app/src/full/kotlin/.../decoy/DecoyAccessibilityService.kt,create,(emenda 1.3) BATCH-02 tarefa 5: subclasse de AccessibilityService com KDoc; so onAccessibilityEvent(event: AccessibilityEvent?) e onInterrupt() com corpo so de comentario; sem campo; sem Log; sem performGlobalAction; sem getRootInActiveWindow; sem onServiceConnected
       app/src/debug e app/src/release e app/src/main/kotlin/.../di/DetectionModule.kt,create,BATCH-03: internal object TestBanks em .../di com val apps: Set<KnownBankApp> (debug: KnownBankApp(displayName = Tap Guard Teste; packageName = io.github.valossa515.tapguard.testbank); release: emptySet()) com KDoc; DetectionModule passa BankLookalikeCollector(KnownBanks.apps + TestBanks.apps) e o S1 continua so com KnownBanks.apps
   tests:
     files[7]{path,action,description}:
@@ -34,7 +39,7 @@ layers:
       decoy-app/src/testHceService/kotlin/.../decoy/AidGroup.kt,create,(emenda 1.1; era HceServiceMetaData.kt) BATCH-01: internal data class AidGroup(category: String?; aids: List<String>) e internal fun aidGroups(context: Context; serviceClassName: String): List<AidGroup> que le o meta-data host_apdu_service pelo ServiceInfo com GET_META_DATA e loadXmlMetaData (codigo tirado do HceManifestTest; recebe o nome da classe para nao depender da classe na compilacao); KDoc
       decoy-app/src/testHce/kotlin/.../decoy/DecoyApduServiceTest.kt,modify,BATCH-01: cenario class has no fields and only the two service methods (declaredFields vazio; nomes de declaredMethods = processCommandApdu e onDeactivated)
       decoy-app/src/testHceDisabled/kotlin/.../decoy/HceDisabledManifestTest.kt,create,BATCH-01: classe e permissao e acao como literais escritos a mao (sem DecoyApduService::class); AC-002 AC-003 AC-007 AC-013 AC-021
-      decoy-app/src/testFull e decoy-app/src/testLookalike e app/src/testDebug e app/src/test,create,BATCH-02 (FullManifestTest; DecoyAccessibilityServiceTest; DecoyActivityTest com o caso sem pedido de permissao) e BATCH-03 (LookalikeManifestTest; app/src/testDebug/kotlin/.../di/TestBanksTest; app/src/test/kotlin/.../di/FictitiousBankNameTest); detalhados no contrato quando o batch comecar
+      decoy-app/src/testFull e decoy-app/src/testLookalike e app/src/testDebug e app/src/test,create,(emenda 1.3: detalhado na test-strategy) BATCH-02 (FullManifestTest; DecoyAccessibilityServiceTest; DecoyActivityTest com o caso sem pedido de permissao) e BATCH-03 (LookalikeManifestTest; app/src/testDebug/kotlin/.../di/TestBanksTest; app/src/test/kotlin/.../di/FictitiousBankNameTest); detalhados no contrato quando o batch comecar
   docs:
     files[10]{path,action,description}:
       decoy-app/README.md,modify,BATCH-01: variante hceDisabled (id e nome e cor e sinais e nivel com e sem S6 e o que acontece se a SPEC-022 nao achar o servico desligado); pasta compartilhada do HCE; permissoes exatas por variante; reflexao no DecoyApduServiceTest; artefato; Play Protect; BATCH-02 e BATCH-03 completam full e lookalike
@@ -90,10 +95,26 @@ test-strategy:
         declared-service-class-is-in-the-apk-and-is-a-host-apdu-service-AC-013
         exported-components-are-the-activity-and-the-service-AC-007
         meta-data-has-one-other-group-with-exactly-the-proprietary-aid-AC-013
-    - target: FullManifestTest e DecoyAccessibilityServiceTest e DecoyActivityTest (BATCH-02)
-      scenarios[3]:
-        full-manifest-AC-002-AC-003-AC-005-AC-007-AC-008-AC-010
-        accessibility-service-does-nothing-AC-011-AC-012
+    - target: FullManifestTest (src/testFull; BATCH-02; emenda 1.3; nomes de classe como literais escritos a mao)
+      scenarios[8]:
+        application-id-is-decoy-full-AC-002
+        label-is-teste-tap-guard-completo-AC-002
+        requested-permissions-are-exactly-nfc-overlay-and-sms-AC-003
+        nfc-and-telephony-features-are-declared-and-not-required-AC-005
+        exported-components-are-the-activity-and-the-two-services-AC-007
+        hce-query-finds-exactly-the-enabled-service-with-bind-nfc-service-AC-008
+        hce-meta-data-has-one-other-group-with-exactly-the-proprietary-aid-AC-008
+        accessibility-query-finds-exactly-the-service-with-bind-accessibility-service-AC-010
+    - target: DecoyAccessibilityServiceTest (src/testFull; BATCH-02; emenda 1.3; eventos construidos com AccessibilityEvent(int) escritos a mao)
+      scenarios[6]:
+        each-event-returns-normally-and-stays-unchanged-and-interrupt-returns-AC-011
+        nothing-is-logged-after-the-events-and-the-main-looper-idle-AC-011
+        no-global-action-is-performed-AC-011
+        no-file-database-shared-preferences-or-cache-after-the-events-AC-011
+        class-has-no-fields-and-only-the-two-service-methods-ignoring-synthetic-AC-012
+        meta-data-has-exactly-description-and-can-retrieve-window-content-false-AC-010
+    - target: DecoyActivityTest (src/test; todas as variantes; BATCH-02; emenda 1.3)
+      scenarios[1]:
         screen-requests-no-permission-and-starts-no-activity-AC-006
     - target: LookalikeManifestTest e TestBanksTest e FictitiousBankNameTest (BATCH-03)
       scenarios[3]:
