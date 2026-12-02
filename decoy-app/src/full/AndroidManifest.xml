@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        As permissões de SMS fazem a Play supor que o app exige telefonia, e o lint falha
+        (PermissionImpliesUnsupportedChromeOsHardware). Não obrigatória: a isca instala também em
+        emulador ou tablet sem chip, como já faz com o NFC (SPEC-021).
+    -->
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
+
+</manifest>
