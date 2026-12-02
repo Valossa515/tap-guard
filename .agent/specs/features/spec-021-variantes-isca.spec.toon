@@ -1,0 +1,78 @@
+# TOON v3.0 – Feature Specification
+# .agent/specs/features/spec-021-variantes-isca.spec.toon
+# SPEC-021 (issue #16) – interface command: outputs.*.status e o codigo de saida do build e dos testes (0 sucesso; 1 falha)
+# Emenda 1.1 (2026-12-02; revisao do architect sem mudanca de comportamento): decisoes do usuario para o architect em assumptions; reflexao tambem no DecoyApduService (BR-005); Play Protect na SPEC-022 (BR-013); directories.add no lugar de srcDir; estimativa 1110 pelos arquivos do contrato
+
+feature:
+  id: FT-021
+  name: SPEC-021 Variantes completas do app isca (full e lookalike e hceDisabled)
+  version: 1.1
+  status: draft
+  interface: command
+  estimate-lines: 1110
+
+requirement:
+  summary: O decoy-app ganha tres variantes na dimensao signals. full declara NFC e o servico de HCE da hce e um servico de acessibilidade que nao faz nada e SYSTEM_ALERT_WINDOW e READ_SMS e RECEIVE_SMS so declaradas (S1 S2 S3 S5 S8; S4 so com a acessibilidade ligada a mao; vermelha). lookalike tem o nome Banco Tap Guard Teste e so a permissao NFC (S1 S2 S9 no debug do Tap Guard; vermelha; amarela no release). hceDisabled tem o perfil da hce com o servico desligado no manifesto (S1 S2 S3; vermelha). O app passa a conhecer o banco ficticio Tap Guard Teste so no build de debug; o CI prova que o APK de release nao o contem. Sem INTERNET; nada guardado; nada em log; um artefato por variante.
+  actor: Desenvolvedor do Tap Guard e os testes ponta a ponta da SPEC-022
+  trigger: ./gradlew build (local e no job Build e testes do CI) e adb install do APK de uma variante
+
+inputs[4]{name,type,required,constraints}:
+  comando-build,comando Gradle,true,./gradlew build no JDK 21; monta debug e release das cinco variantes do decoy-app e do app; testes de unidade e lint nas cinco variantes debug do decoy-app; testes de debug e lint de debug e release no app
+  evento-ci,evento do GitHub Actions,true,pull_request para main ou push em main com codigo alterado
+  evento-acessibilidade,AccessibilityEvent,false,qualquer evento entregue ao servico de acessibilidade da full; nunca lido
+  comando-apdu,ByteArray,false,qualquer comando entregue ao servico de HCE da full (o mesmo da hce); nunca lido
+
+outputs:
+  success:
+    description: Build e testes passam nas cinco variantes do decoy-app e no app; o CI publica um APK de debug por variante e confere que o APK de release do app nao contem o banco ficticio
+    status: 0
+    body[5]{name,type,value}:
+      apk-full,arquivo,decoy-app-full-debug.apk no artefato decoy-full-debug; applicationId io.github.valossa515.tapguard.decoy.full
+      apk-lookalike,arquivo,decoy-app-lookalike-debug.apk no artefato decoy-lookalike-debug; applicationId io.github.valossa515.tapguard.decoy.lookalike
+      apk-hceDisabled,arquivo,decoy-app-hceDisabled-debug.apk no artefato decoy-hceDisabled-debug; applicationId io.github.valossa515.tapguard.decoy.hcedisabled
+      banco-ficticio,KnownBankApp,Tap Guard Teste com pacote io.github.valossa515.tapguard.testbank somado a KnownBanks.apps no S9 so no debug do app
+      sinais-esperados,documentacao,full S1 S2 S3 S5 S8 85 (95 com S6; 100 com S4 ligado) vermelha; lookalike S1 S2 S9 65 (75) vermelha no debug e S1 S2 45 (55) amarela no release; hceDisabled S1 S2 S3 65 (75) vermelha
+  errors[8]{code,status,when}:
+    FORBIDDEN_PERMISSION,1,permissoes pedidas de uma variante diferentes do conjunto escrito a mao dela ou INTERNET em qualquer variante
+    UNEXPECTED_EXPORTED_COMPONENT,1,exportados de uma variante diferentes do conjunto escrito a mao dela
+    ACCESSIBILITY_SERVICE_ACTS,1,servico de acessibilidade com campo ou metodo alem de onAccessibilityEvent e onInterrupt ou log ou acao global ou arquivo ou preferencia ou banco ou evento alterado ou meta-data com atributo alem de description e canRetrieveWindowContent false
+    RUNTIME_PERMISSION_REQUEST,1,a tela pede permissao em tempo de execucao ou inicia uma atividade
+    HCE_SERVICE_NOT_DISABLED,1,na hceDisabled a consulta do ADR-018 sem MATCH_DISABLED_COMPONENTS acha o servico ou com o flag nao o acha desligado
+    TEST_BANK_IN_RELEASE,1,o dex do APK de release do app contem o nome ou o pacote do banco ficticio ou o dex do debug nao os contem ou o release nao contem a cadeia de controle
+    MISSING_DECOY_APK,1,passo de artefato do CI nao acha o APK de debug de uma variante (if-no-files-found error)
+    MISSING_ARTIFACT_STEP,1,passo APK de cada variante da isca publicado acha variante sem passo de artefato ou passo sem o path do APK ou sem if-no-files-found error
+
+business-rules[14]{id,rule}:
+  BR-001,Tres flavors novos na dimensao signals: full e lookalike e hceDisabled; applicationIdSuffix .full e .lookalike e .hcedisabled; namespace io.github.valossa515.tapguard.decoy; as cinco variantes podem ficar instaladas juntas
+  BR-002,Nomes por flavor em recurso pt-BR: Teste Tap Guard Completo e Banco Tap Guard Teste e Teste Tap Guard HCE Off; tela com App de teste do Tap Guard e o nome da variante; icone de frasco com fundo vermelho (nivel esperado no debug)
+  BR-003,Permissoes pedidas exatas por variante: NFC em nfcOnly e hce e lookalike e hceDisabled; NFC e SYSTEM_ALERT_WINDOW e READ_SMS e RECEIVE_SMS na full; nunca INTERNET; uses-feature android.hardware.nfc com required false em todas e android.hardware.telephony com required false na full
+  BR-004,Permissoes de sobreposicao e SMS so declaradas: a tela nao pede permissao em tempo de execucao nem abre outra atividade; nenhum receptor nem provedor em nenhuma variante
+  BR-005,O servico de HCE (classe e meta-data com o AID F05441504755415244484345 na categoria other) e o mesmo em hce e full e hceDisabled e nao vai para nfcOnly nem lookalike; cada manifesto declara o seu servico; a classe DecoyApduService nao tem campos e so declara processCommandApdu e onDeactivated
+  BR-006,full declara um servico de acessibilidade com BIND_ACCESSIBILITY_SERVICE e filtro android.accessibilityservice.AccessibilityService e meta-data android.accessibilityservice; o XML so tem description e canRetrieveWindowContent false (sem accessibilityEventTypes nem flags nem outros atributos)
+  BR-007,O servico de acessibilidade nao faz nada: so onAccessibilityEvent e onInterrupt com corpo vazio; nenhum campo; nenhum log; nenhuma acao global; nao le nem altera o evento; nao grava arquivo nem preferencia nem banco
+  BR-008,hceDisabled tem o perfil da hce com o servico android:enabled false: a consulta do ADR-018 com MATCH_DISABLED_COMPONENTS o acha desligado e com BIND_NFC_SERVICE e exportado; sem o flag nao o acha
+  BR-009,O app conhece o banco ficticio KnownBankApp Tap Guard Teste (pacote io.github.valossa515.tapguard.testbank) so no build de debug e o soma a KnownBanks.apps so no coletor do S9; o S1 continua so com KnownBanks.apps; o nome nao casa com nenhum banco real
+  BR-010,O APK de release do app nao contem o banco ficticio: passo do CI depois do build procura o nome e o pacote nos dex do release (ausentes) e do debug (presentes) com uma cadeia de controle no release
+  BR-011,detekt e lint e ktlint analisam as pastas novas: decoy-app (src/full e src/testFull e a pasta compartilhada do HCE e src/testHceDisabled e src/testLookalike) e app (src/debug e src/release e src/testDebug com a isencao de teste do ADR-024 e lint de release no check)
+  BR-012,CI publica decoy-full-debug e decoy-lookalike-debug e decoy-hceDisabled-debug em passos separados com upload-artifact v7.0.2 por SHA e if-no-files-found error; a verificacao do ADR-024 cobra os passos; nada vai para loja
+  BR-013,Testes Robolectric JUnit 4 com Config sdk 36 e valores esperados escritos a mao; o rotulo da lookalike e o pacote dela ficam escritos a mao no decoy-app e no app com comentario cruzado; aparelho e nivel real pelo ScanDevice e o que o Play Protect faz com cada variante instalada por adb ficam para a SPEC-022
+  BR-014,Documentacao: README do modulo e emendas no ADR-024 e ADR-020 e ADR-023 e secao 11 e SKILLS.md e project-reference e context e conventions e runbook; ktlint e detekt e testes passam
+
+assumptions[12]:
+  Decisoes do usuario em 2026-12-02: lookalike com NFC; lista com Tap Guard Teste e isca Banco Tap Guard Teste; nomes Teste Tap Guard Completo e Teste Tap Guard HCE Off; READ_SMS e RECEIVE_SMS
+  Pacote do banco ficticio io.github.valossa515.tapguard.testbank e proposta do plano: nao existe e difere do pacote da isca
+  Decisoes do usuario para o architect em 2026-12-02: pasta compartilhada do HCE; servico de acessibilidade exported true com BIND_ACCESSIBILITY_SERVICE; TestBanks por build type (src/debug e src/release) sem multibinding; prova do release so pelo passo do CI com os dois controles positivos e sem teste em src/testRelease; prova por reflexao tambem no DecoyApduService
+  Pasta compartilhada do HCE com sourceSets kotlin.directories.add e res.directories.add (srcDir e obsoleto no AGP 9.3.3) em hce e full e hceDisabled e src/testHceService nos conjuntos de teste dessas variantes; testado no clone (lint e ktlint e detekt; classe so nos APKs dessas variantes)
+  uses-feature android.hardware.telephony required false na full porque o lint (PermissionImpliesUnsupportedChromeOsHardware) falha sem ele com READ_SMS e RECEIVE_SMS (conferido no clone)
+  Robolectric 4.18 conferido no clone: consulta do ADR-018 acha o servico desligado com MATCH_DISABLED_COMPONENTS e nao sem o flag (APIs 26 a 36); ShadowAccessibilityService registra acoes globais; meta-data de acessibilidade legivel pelo ServiceInfo; lastRequestedPermission e nextStartedActivity nulos
+  Banco ficticio por objeto TestBanks em src/debug e src/release somado so no S9 do DetectionModule; testado no clone
+  Prova do release pelo dex dos APKs (conferida no clone: debug 1 e release 0; Nubank presente nos dois)
+  Play Protect pode avisar ou bloquear ou desativar ou remover a isca (sobretudo a full); a protecao reforcada contra fraudes no Brasil barra instalacoes de navegador e mensageiro e gerenciador de arquivos com SMS ou acessibilidade; adb nao conferido; o runbook diz como proceder no aparelho de teste e a SPEC-022 registra o que acontece
+  S6 nos 7 dias depois da instalacao nao muda o nivel das tres variantes; S4 so com a acessibilidade ligada a mao (ADR-019); a SPEC-022 confere que os sinais contem os esperados
+  Estimativa 1110 (emenda 1.1; era 1030) = 308 de codigo e recursos mais 640 de testes mais 160 de margem (~25%) pelos arquivos do contrato; sem artefatos do SDD e sem Markdown; calibrada pelo BATCH-02 da SPEC-020; acima de 500 e por isso tres batches
+  outputs.*.status e o codigo de saida do build e dos testes (feature.interface command)
+
+batches[3]{id,scope,estimate}:
+  BATCH-01,hceDisabled: pasta compartilhada do servico de HCE; flavor e sufixo e nome e cor; manifesto com o servico desligado; permissoes exatas movidas para cada variante; ajudante de teste do meta-data; testes da hceDisabled; reflexao no DecoyApduServiceTest e controle ligado na hce; artefato decoy-hceDisabled-debug; documentacao da hceDisabled e do Play Protect; Refs #16,351 lines
+  BATCH-02,full: flavor e sufixo e nome e cor; permissoes e uses-feature de telefonia; servico de HCE e servico de acessibilidade com XML; testes do manifesto e do servico de acessibilidade e da tela sem pedido de permissao; artefato decoy-full-debug; documentacao da full; Refs #16,455 lines
+  BATCH-03,lookalike e app: flavor e nome e cor; banco ficticio so no debug do app e S9 no DetectionModule; detekt e lint do app nas pastas novas; testes no decoy-app e no app; artefato decoy-lookalike-debug; passo do dex no CI; documentacao da lookalike e emendas no ADR-020 e ADR-023; Closes #16,302 lines
