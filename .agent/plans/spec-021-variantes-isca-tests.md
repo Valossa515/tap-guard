@@ -106,3 +106,41 @@ Acrescentadas, uma por cenário que as pedidas não exercem:
 12. um campo no `DecoyApduService`;
 13. um método a mais no `DecoyApduService` (`onCreate` que só chama `super`);
 14. passo "Publica o APK da isca hceDisabled" tirado do `ci.yml` (roda o passo do CI, não o Gradle).
+
+### Resultados (2026-12-02)
+
+- **`./gradlew :decoy-app:build`:** verde. 51 testes de unidade, sem falha:
+  - `nfcOnlyDebug`: 14 (1 novo);
+  - `hceDebug`: 21 (3 novos);
+  - `hceDisabledDebug`: 16 (8 novos, mais os 8 de `src/test`).
+
+  Também passaram o lint das três variantes, o detekt (que lê `src/hceService`, `src/testHceService` e `src/testHceDisabled`) e o ktlint por conjunto.
+- **Emenda 1.1 do contrato:** o ktlint e o detekt (`MatchingDeclarationName`) recusaram o nome `HceServiceMetaData.kt` para um arquivo cujo único tipo é `AidGroup`. O ajudante passou a se chamar `AidGroup.kt`. Só o nome mudou.
+- **Verificação do CI 1:** o passo extraído sai 0 com "artefato publicado para as variantes: nfcOnly hce hceDisabled".
+- **Verificação do CI 2:** `grep -a -c DecoyApduService` nos dex dá 1 na `hceDisabled` e na `hce`, e 0 na `nfcOnly`.
+
+### Conferência por mutação (feita; nada commitado)
+
+Método: rodada de controle (51 testes, nenhuma falha; o passo do CI sai 0); depois uma mutação por vez, com troca exata e diff, arquivo restaurado byte a byte e resultados apagados antes de cada execução. No fim, `git status` sem mudança em `decoy-app/src` nem no `ci.yml`.
+
+| # | Mutação | Resultado |
+| --- | --- | --- |
+| 1 | Sem `android:enabled="false"` na `hceDisabled` | **Pega:** `hce query without disabled components finds nothing in the package` e `hce query with disabled components finds exactly the disabled service…` |
+| 2a | Pasta compartilhada inteira fora da `hceDisabled` | **Pega pelo build**, não por asserção (era o esperado): `processHceDisabledDebugResources` falha com "AAPT: error: resource xml/decoy_apdu_service … not found"; as outras duas variantes rodam os 35 testes e passam |
+| 2b | Só a pasta Kotlin fora da `hceDisabled` | **Pega:** `declared service class is in the apk and is a host apdu service` |
+| 3 | O "exatamente `{NFC}`" de volta em `src/test` | **Sobrevive, por construção:** as três variantes do BATCH-01 pedem só `NFC`. Rodar de novo no BATCH-02, quando a `full` deve derrubá-la |
+| 4 | `READ_SMS` a mais na `hceDisabled` | **Pega:** `HceDisabledManifestTest › requested permissions are exactly nfc` |
+| 5 | `READ_SMS` a mais no manifesto `main` | **Pega nas três variantes:** `requested permissions are exactly nfc` da `nfcOnly`, da `hce` e da `hceDisabled` |
+| 6 | `hceDisabled` sem `applicationIdSuffix` | **Pega:** `application id is decoy hcedisabled` |
+| 7 | Rótulo "Teste Tap Guard HCE" na `hceDisabled` | **Pega:** `label is teste tap guard hce off` |
+| 8 | Serviço da `hceDisabled` sem `BIND_NFC_SERVICE` | **Pega:** `hce query with disabled components finds exactly the disabled service…` |
+| 9 | Serviço da `hceDisabled` com `exported="false"` | **Pega:** `exported components are the activity and the service` e a consulta com o flag |
+| 10 | Serviço da `hceDisabled` sem meta-data | **Pega:** `meta data has one other group with exactly the proprietary aid` |
+| 11 | `android:enabled="false"` no serviço da `hce` | **Pega:** `HceManifestTest › hce query without disabled components finds the enabled service` |
+| 12 | Campo `lastCommand` no `DecoyApduService` | **Pega:** `class has no fields and only the two service methods` |
+| 13 | `onCreate` a mais no `DecoyApduService` | **Pega:** `class has no fields and only the two service methods` |
+| 14 | Passo "Publica o APK da isca hceDisabled" fora do `ci.yml` | **Pega pelo passo do CI:** sai 1 com "Variante hceDisabled sem passo de artefato (name: decoy-hceDisabled-debug)." |
+
+**Ambiente:**
+- As mutações 1 a 13 rodaram por um script Python que chama o `gradlew.bat`. O `bash` que o Python abre no Windows começa sem `PATH` e sem `JAVA_HOME`, e nele o `awk` trata de outro jeito as linhas CRLF da cópia de trabalho.
+- Por isso a mutação 14 e o controle do passo do CI rodaram direto no Git Bash. No CI, que roda em Linux com LF, isso não acontece.

@@ -20,14 +20,30 @@
 adb shell am start -n io.github.valossa515.tapguard/.MainActivity
 
 # app isca (ADR-024): um APK por variante; instalar por adb simula a origem fora da loja (S1)
-./gradlew :decoy-app:assembleNfcOnlyDebug :decoy-app:assembleHceDebug
+# (só em aparelho de teste; se o Play Protect avisar ou barrar, ver "App isca e Play Protect" abaixo)
+./gradlew :decoy-app:assembleNfcOnlyDebug :decoy-app:assembleHceDebug :decoy-app:assembleHceDisabledDebug
 adb install decoy-app/build/outputs/apk/nfcOnly/debug/decoy-app-nfcOnly-debug.apk
 adb install decoy-app/build/outputs/apk/hce/debug/decoy-app-hce-debug.apk
+adb install decoy-app/build/outputs/apk/hceDisabled/debug/decoy-app-hceDisabled-debug.apk
+# conferir que o serviço de HCE da hceDisabled ficou desligado (enabled=false)
+adb shell dumpsys package io.github.valossa515.tapguard.decoy.hcedisabled | grep -i -A3 DecoyApduService
 # APK baixado de outra execução do CI (outra chave de debug): desinstalar antes
 adb uninstall io.github.valossa515.tapguard.decoy.nfconly
 adb uninstall io.github.valossa515.tapguard.decoy.hce
-# full, lookalike e a variante do HCE desligado entram na SPEC-021
+adb uninstall io.github.valossa515.tapguard.decoy.hcedisabled
+# full e lookalike entram nos BATCH-02 e BATCH-03 da SPEC-021
 ```
+
+### App isca e Play Protect (aparelho de teste)
+
+O Play Protect pode avisar, bloquear a instalação, desativar ou remover uma variante da isca. A `full` (acessibilidade, SMS, sobreposição e HCE) é a mais provável de ser barrada; as outras podem receber o aviso comum de app desconhecido. No Brasil, a proteção reforçada contra fraudes barra a instalação, vinda de navegador, mensageiro ou gerenciador de arquivos, de app que pede SMS, acesso a notificações ou acessibilidade; as fontes não dizem se vale para `adb install`.
+
+1. **Nunca num aparelho pessoal** nem de quem não é da equipe. Use um aparelho de teste, sem contas e dados pessoais importantes.
+2. **Aviso na instalação:** escolha "Instalar mesmo assim" (ou "Mais detalhes" e depois instalar). **Não envie o app para análise**: a isca não é malware, e não há por que mandá-la ao Google.
+3. **Instalação bloqueada, ou app desativado ou removido depois:** em Play Store › foto do perfil › Play Protect › engrenagem, desligue "Verificar apps com o Play Protect"; se o `adb install` continuar barrado, desligue também "Verificar apps por USB" nas opções do desenvolvedor. Reinstale com `adb install`.
+4. **No fim do teste,** religue as duas opções.
+5. Os nomes dos menus variam com a versão do Android, o fabricante e o idioma.
+6. Anote o que aconteceu com cada variante (aviso, bloqueio, desativação ou remoção, e o que foi preciso fazer): a SPEC-022 registra isso.
 
 ## How to Test
 ```bash
@@ -46,7 +62,7 @@ adb uninstall io.github.valossa515.tapguard.decoy.hce
 
 # Robolectric no decoy-app (app isca): manifesto mesclado, tela e cada variante
 # (só as variantes debug; o build também roda o lint de cada variante)
-./gradlew :decoy-app:testNfcOnlyDebugUnitTest :decoy-app:testHceDebugUnitTest
+./gradlew :decoy-app:testNfcOnlyDebugUnitTest :decoy-app:testHceDebugUnitTest :decoy-app:testHceDisabledDebugUnitTest
 
 # Robolectric no core-detection: inventário de apps nas APIs 26, 28, 30, 33 e 36 e manifesto da biblioteca
 # (o primeiro build baixa as imagens do Robolectric de cada API)
@@ -99,4 +115,6 @@ Problemas previstos na especificação (seção 13):
 - **`SDK location not found`** -> falta o `local.properties` com `sdk.dir` (ou a variável `ANDROID_HOME`).
 - **`Rule violated: lines covered percentage is …, but expected minimum is 80`** -> a cobertura do `core-domain` caiu abaixo de 80%. Rode `./gradlew :core-domain:koverHtmlReport` e veja as linhas descobertas em `core-domain/build/reports/kover/html/index.html`.
 - **"Valida o wrapper do Gradle" falha no CI** -> o `gradle-wrapper.jar` não bate com um checksum oficial. Regere o wrapper com `./gradlew wrapper --gradle-version <versão>` a partir de uma distribuição oficial; nunca faça commit de um JAR de outra origem.
+- **`Unable to load Robolectric native runtime library` (com `NoSuchFileException …robolectric-nativeruntime-assets\icu-…\icu`) no Windows** -> o cache do ICU do Robolectric em `%TEMP%\robolectric-nativeruntime-assets` ficou pela metade (visto depois de rodar várias APIs seguidas). Apague a pasta `icu-…` indicada na mensagem e rode de novo.
+- **Play Protect avisa, bloqueia, desativa ou remove uma variante do `decoy-app`** -> ver "App isca e Play Protect" em How to Run. Só em aparelho de teste.
 - **ktlint reclama de `chain-method-continuation` nos `build.gradle.kts`** -> quebrar a linha antes de cada `.` em expressões como `libs.versions.minSdk.get().toInt()`, ou rodar `./gradlew ktlintFormat`.

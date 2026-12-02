@@ -51,7 +51,7 @@ As três variantes entram na dimensão `signals`, cada uma com `applicationIdSuf
 | --- | --- | --- |
 | Uma pasta por variante e uma pasta de teste por variante, com valores escritos à mão | `src/nfcOnly`, `src/hce`, `src/testNfcOnly`, `src/testHce` (SPEC-020) | `src/hceDisabled`, `src/testHceDisabled`; BATCH-02 e BATCH-03 com `full` e `lookalike` |
 | Pasta somada às fontes de um conjunto que o padrão não lê | `core-domain/build.gradle.kts` (`detekt.source.from("src/testFixtures/kotlin")`); `decoy-app` (`detekt.source.setFrom(fileTree(...))`) | `android.sourceSets.named(flavor) { kotlin.directories.add("src/hceService/kotlin") }` |
-| Código de teste compartilhado entre conjuntos | `core-domain/src/testFixtures` (`anInstalledApp`, `aRiskResult`) usado por três módulos | `src/testHceService/kotlin/.../HceServiceMetaData.kt`, usado por `testHce` e `testHceDisabled` (e `testFull` no BATCH-02) |
+| Código de teste compartilhado entre conjuntos | `core-domain/src/testFixtures` (`anInstalledApp`, `aRiskResult`) usado por três módulos | `src/testHceService/kotlin/.../AidGroup.kt`, usado por `testHce` e `testHceDisabled` (e `testFull` no BATCH-02) |
 | Consulta do ADR-018 sobre o próprio manifesto, com controle positivo na variante vizinha | `NfcOnlyManifestTest` e `HceManifestTest` | `HceDisabledManifestTest` (com e sem `MATCH_DISABLED_COMPONENTS`) e o controle novo no `HceManifestTest` |
 | Um passo de artefato por variante, cobrado pelo passo "APK de cada variante da isca publicado" | `decoy-nfcOnly-debug`, `decoy-hce-debug` | `decoy-hceDisabled-debug`, `decoy-full-debug`, `decoy-lookalike-debug` |
 | Arquivo por build type do AGP | Nenhum no projeto | **Padrão novo no BATCH-03** (`app/src/debug`, `app/src/release`), decidido pelo usuário; o ADR-024 já trata o equivalente para flavors (detekt e lint nas pastas) |
@@ -162,7 +162,7 @@ Contagem por arquivo, calibrada pelo BATCH-02 da SPEC-020 (84 linhas de código 
 | **Código e recursos** | **66** | **115** | **127** |
 | `MergedManifestTest` (mudança) | 8 | — | — |
 | `NfcOnlyManifestTest` / `HceManifestTest` (casos novos) | 15 / 30 | — | — |
-| `HceServiceMetaData.kt` (tirado do `HceManifestTest`) | 55 | — | — |
+| `AidGroup.kt` (tirado do `HceManifestTest`) | 55 | — | — |
 | `DecoyApduServiceTest` (reflexão) | 15 | — | — |
 | `HceDisabledManifestTest` | 105 | — | — |
 | `FullManifestTest`, `DecoyAccessibilityServiceTest`, `DecoyActivityTest` | — | 120 + 130 + 22 | — |

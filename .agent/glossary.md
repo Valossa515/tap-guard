@@ -31,7 +31,7 @@
 | Decisão | `TRUSTED` | `user_decision.decision` |
 | Tipo de alerta | `RISKY_APP`, `DEFAULT_PAYMENT_CHANGED` | `alert_event.type` |
 | Nível | verde (0–29), amarelo (30–59), vermelho (60+) | `app_snapshot.level`, `alert_event.level` |
-| Variante do app isca | `nfcOnly`, `hce`, `full`, `lookalike` | `decoy-app` |
+| Variante do app isca | `nfcOnly`, `hce`, `hceDisabled`, `full`, `lookalike` | `decoy-app` |
 
 ## Signals
 | ID | Significado | Peso | `Signal` (bit) |

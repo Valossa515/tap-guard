@@ -371,3 +371,15 @@ Detalhes em `.agent/plans/spec-021-variantes-isca-architecture.md` e no contrato
 - **Documentação por batch:** cada batch atualiza o que deixaria desatualizado. Depois do BATCH-01, o `SKILLS.md` já estaria errado sobre o "exatamente `{NFC}`" e sobre `src/hce/kotlin`.
 - **Mutação que sobrevive no BATCH-01, por construção:** "voltar o 'exatamente `{NFC}`' para `src/test`" não derruba nada, porque todas as variantes do BATCH-01 pedem só `NFC`. Fica registrada e é rodada de novo no BATCH-02, com a `full`.
 - **Estimativa pelos arquivos do contrato:** BATCH-01 ~351, BATCH-02 ~455, BATCH-03 ~302; total 1108, ou seja `estimate-lines: 1110` (emenda 1.1 da feature). Os três ficam abaixo de 500.
+
+## Execução do BATCH-01 — 2026-12-02
+
+- **Commits:** planejamento; tarefa 1 (pasta compartilhada `src/hceService`); tarefa 2 (`hceDisabled`); tarefa 3 (artefato `decoy-hceDisabled-debug` no CI); emenda 1.1 do contrato (o ajudante de teste se chama `AidGroup.kt`); tarefa 4 (testes); documentação.
+- **Build:** verde. 51 testes nas três variantes debug, mais lint, detekt e ktlint.
+- **Conferência por mutação:** 14 mutações, mais a 2a como duas checagens. Detalhes em `.agent/plans/spec-021-variantes-isca-tests.md`.
+  - Pegas por asserção: 12.
+  - Pega pelo build: 1 (2a, pasta inteira fora; a ligação dos recursos falha).
+  - Pega pelo passo do CI: 1 (14).
+  - Sobrevive por construção: 1 (3, "exatamente `{NFC}`" em `src/test`), a rodar de novo no BATCH-02.
+- **Documentação:** README do `decoy-app`, emenda no ADR-024, §11 da especificação, `SKILLS.md`, runbook (`hceDisabled` e Play Protect), `project-reference.md`, `context.md` e `glossary.md`.
+- **Sem push.** O BATCH-02 (`full`) começa depois da aprovação do usuário.

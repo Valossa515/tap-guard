@@ -9,7 +9,7 @@
 | Field | Value |
 |-------|-------|
 | **Name** | `tap-guard` (repositório). Nome de exibição em português: em aberto (especificação, seção 13) |
-| **Application id** | `app`: `io.github.valossa515.tapguard`; `decoy-app`: base `io.github.valossa515.tapguard.decoy` (ADR-011), com sufixo por variante: `…decoy.nfconly`, `…decoy.hce` (ADR-024) |
+| **Application id** | `app`: `io.github.valossa515.tapguard`; `decoy-app`: base `io.github.valossa515.tapguard.decoy` (ADR-011), com sufixo por variante: `…decoy.nfconly`, `…decoy.hce`, `…decoy.hcedisabled` (ADR-024) |
 | **Description** | App Android que avisa o usuário comum quando há no aparelho um app com o perfil dos usados em golpes de retransmissão de cartão por NFC, e ensina por que nenhum banco pede para encostar o cartão no celular |
 | **Type** | App Android (sem backend). Projeto Gradle desde a SPEC-001; desde a SPEC-003 o app abre, com tema, componente de nível e nove telas vazias; desde a SPEC-004 tem Hilt, banco Room e DataStore (infraestrutura, sem regra); desde a SPEC-010, os modelos e contratos do domínio no `core-domain` (sem implementação); desde a SPEC-018 (concluída), a varredura completa (inventário, nove coletores, motor, gravação com retenção) ligada no Hilt do `app`, ainda sem tela |
 | **Stack** | Kotlin, Jetpack Compose, Material 3, Navigation Compose, corrotinas e Flow, Hilt, Room, DataStore, WorkManager **(planned)** |
@@ -46,7 +46,7 @@
 | Domínio | `core-domain` (Kotlin puro) | Modelos (app, sinal, score, nível), motor de score, interfaces dos coletores |
 | Adaptadores de plataforma | `core-detection`, `core-nfc` | Coletores de sinais sobre as APIs do Android e caso de uso de varredura; leitura EMV e parser TLV |
 | Dados | `core-data` | Banco local (Room), preferências (DataStore), repositórios, histórico |
-| Alvo de teste | `decoy-app` | App isca inofensivo com o perfil de um app de golpe; variantes `nfcOnly` (S1 e S2, amarela) e `hce` (S1, S2 e S3, vermelha) desde a SPEC-020 |
+| Alvo de teste | `decoy-app` | App isca inofensivo com o perfil de um app de golpe; variantes `nfcOnly` (S1 e S2, amarela) e `hce` (S1, S2 e S3, vermelha) desde a SPEC-020; `hceDisabled` (o serviço de HCE desligado no manifesto; S1, S2 e S3, vermelha) desde a SPEC-021 |
 
 ### External Integrations
 
