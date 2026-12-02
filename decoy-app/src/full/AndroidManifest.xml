@@ -1,6 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
+        Só declaradas, como num app de golpe: a isca nunca as pede nem as usa, e não tem receptor de
+        SMS. O S5 (sobreposição) e o S8 (SMS) contam a permissão declarada, não a concedida (ADR-019).
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+
+    <!--
         As permissões de SMS fazem a Play supor que o app exige telefonia, e o lint falha
         (PermissionImpliesUnsupportedChromeOsHardware). Não obrigatória: a isca instala também em
         emulador ou tablet sem chip, como já faz com o NFC (SPEC-021).
