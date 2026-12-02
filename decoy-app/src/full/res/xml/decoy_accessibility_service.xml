@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Só a descrição e canRetrieveWindowContent="false". Sem accessibilityEventTypes (fica 0): o sistema
+    não entrega nenhum evento ao serviço. Sem flags, sem gestos, sem filtro de teclas e sem tela de
+    configurações (SPEC-021).
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/decoy_accessibility_description" />

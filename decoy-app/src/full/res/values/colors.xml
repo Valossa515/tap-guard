@@ -1,0 +1,4 @@
+<resources>
+    <!-- Vermelho: a cor do nível esperado da variante (S1, S2, S3, S5 e S8), para achá-la no launcher. -->
+    <color name="ic_launcher_background">#FFD32F2F</color>
+</resources>

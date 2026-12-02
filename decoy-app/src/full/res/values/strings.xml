@@ -1,0 +1,9 @@
+<resources>
+    <!-- Nome da variante full: o perfil completo de um app de golpe, só declarado (especificação, seção 11; SPEC-021). -->
+    <string name="app_name">Teste Tap Guard Completo</string>
+    <!--
+        Descrição do serviço de acessibilidade, que o sistema mostra em Configurações › Acessibilidade:
+        diz que é teste e que não faz nada. O serviço não tem rótulo próprio; aparece com o nome do app.
+    -->
+    <string name="decoy_accessibility_description">Serviço de teste do Tap Guard. Não lê a tela e não faz nada.</string>
+</resources>

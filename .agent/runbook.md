@@ -21,17 +21,43 @@ adb shell am start -n io.github.valossa515.tapguard/.MainActivity
 
 # app isca (ADR-024): um APK por variante; instalar por adb simula a origem fora da loja (S1)
 # (só em aparelho de teste; se o Play Protect avisar ou barrar, ver "App isca e Play Protect" abaixo)
-./gradlew :decoy-app:assembleNfcOnlyDebug :decoy-app:assembleHceDebug :decoy-app:assembleHceDisabledDebug
+./gradlew :decoy-app:assembleNfcOnlyDebug :decoy-app:assembleHceDebug :decoy-app:assembleHceDisabledDebug :decoy-app:assembleFullDebug
 adb install decoy-app/build/outputs/apk/nfcOnly/debug/decoy-app-nfcOnly-debug.apk
 adb install decoy-app/build/outputs/apk/hce/debug/decoy-app-hce-debug.apk
 adb install decoy-app/build/outputs/apk/hceDisabled/debug/decoy-app-hceDisabled-debug.apk
+adb install decoy-app/build/outputs/apk/full/debug/decoy-app-full-debug.apk
 # conferir que o serviço de HCE da hceDisabled ficou desligado (enabled=false)
 adb shell dumpsys package io.github.valossa515.tapguard.decoy.hcedisabled | grep -i -A3 DecoyApduService
 # APK baixado de outra execução do CI (outra chave de debug): desinstalar antes
 adb uninstall io.github.valossa515.tapguard.decoy.nfconly
 adb uninstall io.github.valossa515.tapguard.decoy.hce
 adb uninstall io.github.valossa515.tapguard.decoy.hcedisabled
-# full e lookalike entram nos BATCH-02 e BATCH-03 da SPEC-021
+adb uninstall io.github.valossa515.tapguard.decoy.full
+# a lookalike entra no BATCH-03 da SPEC-021
+```
+
+### Acessibilidade da `full` (S4)
+
+O S4 só aparece com o serviço de acessibilidade da `full` **ligado** (ADR-019); instalar não liga. Ligado, ele continua sem fazer nada: não pede eventos nem o conteúdo das janelas.
+
+- **Pela tela (preferível):**
+  - para ligar: Configurações › Acessibilidade › "Teste Tap Guard Completo" (às vezes dentro de "Apps instalados" ou "Serviços baixados") › ligar e aceitar o aviso de controle total;
+  - para desligar: o mesmo caminho;
+  - os nomes dos menus variam com o fabricante e a versão.
+- **Pelo `adb`:**
+  - `settings put secure enabled_accessibility_services` **substitui a lista inteira** e desligaria os outros serviços do aparelho; por isso, acrescente o da isca à lista e guarde a anterior;
+  - o S4 lê só essa chave, então o comando gera S4 mesmo que o sistema não chegue a ligar o serviço;
+  - a SPEC-022 confere os dois caminhos em aparelho.
+  - **rode o trecho abaixo numa sessão só de shell:** a variável `ANTES` guarda a lista anterior, e o passo de desligar depende dela. Em outro terminal, ou depois de fechar este, `ANTES` está vazia, e o desligar apagaria a lista inteira em vez de devolvê-la. Se a sessão se perdeu, desligue pela tela.
+
+```bash
+ISCA=io.github.valossa515.tapguard.decoy.full/io.github.valossa515.tapguard.decoy.DecoyAccessibilityService
+ANTES=$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')
+if [ -z "$ANTES" ] || [ "$ANTES" = "null" ]; then NOVA="$ISCA"; else NOVA="$ANTES:$ISCA"; fi
+adb shell settings put secure enabled_accessibility_services "$NOVA"   # liga (acrescenta a isca)
+adb shell settings put secure accessibility_enabled 1
+# desliga: devolve a lista de antes (ou apaga a chave, se ela estava vazia)
+if [ -z "$ANTES" ] || [ "$ANTES" = "null" ]; then adb shell settings delete secure enabled_accessibility_services; else adb shell settings put secure enabled_accessibility_services "$ANTES"; fi
 ```
 
 ### App isca e Play Protect (aparelho de teste)
@@ -62,7 +88,7 @@ O Play Protect pode avisar, bloquear a instalação, desativar ou remover uma va
 
 # Robolectric no decoy-app (app isca): manifesto mesclado, tela e cada variante
 # (só as variantes debug; o build também roda o lint de cada variante)
-./gradlew :decoy-app:testNfcOnlyDebugUnitTest :decoy-app:testHceDebugUnitTest :decoy-app:testHceDisabledDebugUnitTest
+./gradlew :decoy-app:testNfcOnlyDebugUnitTest :decoy-app:testHceDebugUnitTest :decoy-app:testHceDisabledDebugUnitTest :decoy-app:testFullDebugUnitTest
 
 # Robolectric no core-detection: inventário de apps nas APIs 26, 28, 30, 33 e 36 e manifesto da biblioteca
 # (o primeiro build baixa as imagens do Robolectric de cada API)
@@ -116,5 +142,6 @@ Problemas previstos na especificação (seção 13):
 - **`Rule violated: lines covered percentage is …, but expected minimum is 80`** -> a cobertura do `core-domain` caiu abaixo de 80%. Rode `./gradlew :core-domain:koverHtmlReport` e veja as linhas descobertas em `core-domain/build/reports/kover/html/index.html`.
 - **"Valida o wrapper do Gradle" falha no CI** -> o `gradle-wrapper.jar` não bate com um checksum oficial. Regere o wrapper com `./gradlew wrapper --gradle-version <versão>` a partir de uma distribuição oficial; nunca faça commit de um JAR de outra origem.
 - **`Unable to load Robolectric native runtime library` (com `NoSuchFileException …robolectric-nativeruntime-assets\icu-…\icu`) no Windows** -> o cache do ICU do Robolectric em `%TEMP%\robolectric-nativeruntime-assets` ficou pela metade (visto depois de rodar várias APIs seguidas). Apague a pasta `icu-…` indicada na mensagem e rode de novo.
+- **`lintFullDebug` falha com `PermissionImpliesUnsupportedChromeOsHardware`** -> falta, no manifesto da `full`, o `uses-feature android.hardware.telephony` com `required="false"`. As permissões de SMS fazem a Play supor que o app exige telefonia.
 - **Play Protect avisa, bloqueia, desativa ou remove uma variante do `decoy-app`** -> ver "App isca e Play Protect" em How to Run. Só em aparelho de teste.
 - **ktlint reclama de `chain-method-continuation` nos `build.gradle.kts`** -> quebrar a linha antes de cada `.` em expressões como `libs.versions.minSdk.get().toInt()`, ou rodar `./gradlew ktlintFormat`.

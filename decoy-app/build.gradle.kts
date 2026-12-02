@@ -37,11 +37,15 @@ android {
             dimension = "signals"
             applicationIdSuffix = ".hcedisabled"
         }
+        create("full") {
+            dimension = "signals"
+            applicationIdSuffix = ".full"
+        }
     }
     // O serviço de HCE (classe e meta-data) é o mesmo em todas as variantes que o declaram; cada uma
     // só declara o <service> no próprio manifesto. A pasta compartilhada entra nas fontes delas, e o
     // ajudante de teste do meta-data nas fontes de teste (ADR-024, SPEC-021).
-    listOf("hce", "hceDisabled").forEach { flavor ->
+    listOf("hce", "hceDisabled", "full").forEach { flavor ->
         sourceSets.named(flavor) {
             kotlin.directories.add("src/hceService/kotlin")
             res.directories.add("src/hceService/res")
