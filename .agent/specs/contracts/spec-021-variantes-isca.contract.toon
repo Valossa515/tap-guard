@@ -2,11 +2,12 @@
 # SPEC-021 (#16); revisao do architect em 2026-12-02: sem mudanca de comportamento; decisoes do usuario fixadas (pasta compartilhada do HCE; acessibilidade exported true com BIND_ACCESSIBILITY_SERVICE; TestBanks por build type; prova do release so pelo passo do CI com dois controles positivos; reflexao tambem no DecoyApduService; Play Protect no runbook)
 # Estimativa pelos arquivos: cerca de 1108 linhas de codigo e testes (351 no BATCH-01, 455 no BATCH-02 e 302 no BATCH-03; tabela no documento de arquitetura); feature emenda 1.1 com estimate-lines 1110
 # Emenda 1.1 (2026-12-02; BATCH-01 durante os testes): o ajudante de teste se chama AidGroup.kt e nao HceServiceMetaData.kt; o ktlint (o arquivo de uma so classe leva o nome dela) e o detekt (MatchingDeclarationName) recusaram o nome; so nome; sem mudanca de comportamento nem de estimativa
+# Emenda 1.2 (2026-12-02; BATCH-01 na revisao): glossary.md entra na documentacao do BATCH-01 (a lista de variantes do app isca ganha hceDisabled) e o runbook ganha a entrada de solucao de problemas do cache do ICU do Robolectric no Windows (visto no planejamento da SPEC-021); so documentacao; sem mudanca de comportamento nem de estimativa
 # Cada linha diz o batch. Pacote io/github/valossa515/tapguard/decoy abreviado como .../decoy; pacote io/github/valossa515/tapguard/di do app abreviado como .../di
 
 contract:
   feature-ref: FT-021
-  version: 1.1
+  version: 1.2
 
 layers:
   build:
@@ -35,13 +36,14 @@ layers:
       decoy-app/src/testHceDisabled/kotlin/.../decoy/HceDisabledManifestTest.kt,create,BATCH-01: classe e permissao e acao como literais escritos a mao (sem DecoyApduService::class); AC-002 AC-003 AC-007 AC-013 AC-021
       decoy-app/src/testFull e decoy-app/src/testLookalike e app/src/testDebug e app/src/test,create,BATCH-02 (FullManifestTest; DecoyAccessibilityServiceTest; DecoyActivityTest com o caso sem pedido de permissao) e BATCH-03 (LookalikeManifestTest; app/src/testDebug/kotlin/.../di/TestBanksTest; app/src/test/kotlin/.../di/FictitiousBankNameTest); detalhados no contrato quando o batch comecar
   docs:
-    files[9]{path,action,description}:
+    files[10]{path,action,description}:
       decoy-app/README.md,modify,BATCH-01: variante hceDisabled (id e nome e cor e sinais e nivel com e sem S6 e o que acontece se a SPEC-022 nao achar o servico desligado); pasta compartilhada do HCE; permissoes exatas por variante; reflexao no DecoyApduServiceTest; artefato; Play Protect; BATCH-02 e BATCH-03 completam full e lookalike
       .agent/decisions.md,modify,BATCH-01: emenda SPEC-021 no ADR-024 (pasta compartilhada com directories.add; hceDisabled; permissoes exatas por variante; reflexao no DecoyApduService; controle ligado na hce; status); BATCH-02 full; BATCH-03 lookalike e emendas no ADR-020 (banco ficticio so no debug; prova pelo dex) e no ADR-023 (S9 do DetectionModule)
       docs/especificacao.md,modify,BATCH-01: secao 11 com nome e id e sinais esperados da hceDisabled; BATCH-02 full; BATCH-03 lookalike
       .agent/SKILLS.md,modify,BATCH-01: sufixos do decoy-app; paragrafo do decoy-app em Permissions (permissoes exatas por variante; pasta compartilhada; testHceDisabled; reflexao); Product flavors e CI; BATCH-02 e BATCH-03 completam (no BATCH-03 detekt e lint do app e o passo do dex)
-      .agent/runbook.md,modify,BATCH-01: instalar e conferir a hceDisabled; Play Protect no aparelho de teste (nunca aparelho pessoal; instalar mesmo assim sem enviar para analise; se desativar ou remover desligar Verificar apps com o Play Protect e se preciso Verificar apps por USB e reinstalar; religar no fim; menus variam); BATCH-02 ligar e desligar a acessibilidade da full; BATCH-03 debug contra release
+      .agent/runbook.md,modify,BATCH-01: instalar e conferir a hceDisabled; Play Protect no aparelho de teste (nunca aparelho pessoal; instalar mesmo assim sem enviar para analise; se desativar ou remover desligar Verificar apps com o Play Protect e se preciso Verificar apps por USB e reinstalar; religar no fim; menus variam); (emenda 1.2) solucao de problemas do cache do ICU do Robolectric no Windows; BATCH-02 ligar e desligar a acessibilidade da full; BATCH-03 debug contra release
       .agent/project-reference.md e .agent/context.md,modify,BATCH-01: sufixos e variantes do decoy-app onde estao listados
+      .agent/glossary.md,modify,(emenda 1.2) BATCH-01: hceDisabled na lista de variantes do app isca
       .agent/plans/spec-021-variantes-isca-tests.md,create,BATCH-01: plano de testes e resultados e conferencia por mutacao; BATCH-02 e BATCH-03 acrescentam
       .agent/plans/spec-021-variantes-isca.md,modify,BATCH-01: decisoes do usuario para o architect; Play Protect nos riscos e na lista da SPEC-022; estimativa 1110; documentacao por batch; registro da revisao e da execucao
       .agent/specs/features e acceptance da SPEC-021,modify,BATCH-01: emenda 1.1 (estimativa 1110; decisoes do usuario em assumptions; AC-021 reflexao do DecoyApduService; controle ligado da hce em AC-013; Play Protect na SPEC-022)

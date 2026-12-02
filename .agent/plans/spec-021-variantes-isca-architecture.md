@@ -190,6 +190,15 @@ O BATCH-01 sobe de ~290 para ~351, por três motivos:
 
 O ktlint ("o arquivo de uma só classe leva o nome dela") e o detekt (`MatchingDeclarationName`) recusaram `HceServiceMetaData.kt`, cujo único tipo é `AidGroup`. O arquivo passa a se chamar `AidGroup.kt`, com o mesmo conteúdo (`AidGroup` e `aidGroups`). É só o nome: nada muda no comportamento nem na estimativa.
 
+## Emenda 1.2 — documentação fora do contrato (revisão do BATCH-01)
+
+A revisão achou duas mudanças de documentação que o contrato não listava. Ambas foram incorporadas ao contrato, em vez de desfeitas:
+
+- `.agent/glossary.md`: a lista de variantes do app isca ganhou `hceDisabled`; sem isso, ela ficaria desatualizada;
+- no runbook, a entrada de solução de problemas do cache do ICU do Robolectric no Windows, vista no planejamento desta spec.
+
+É só documentação: nada muda no comportamento nem na estimativa.
+
 ## Risks
 
 - **`res.directories.add`:** a pasta compartilhada e a pasta da variante não podem definir o mesmo recurso, porque o AGP recusa recurso duplicado entre conjuntos de mesma prioridade. A descrição do serviço fica só na pasta compartilhada, e o `app_name` só em cada variante.
