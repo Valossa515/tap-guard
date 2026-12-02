@@ -149,3 +149,112 @@ Método: rodada de controle (51 testes, nenhuma falha; o passo do CI sai 0); dep
 - O teste de reflexão do `DecoyApduServiceTest` passou a ignorar membros com `isSynthetic`, porque ferramentas de cobertura inserem campos e métodos sintéticos.
 - Nova rodada de controle: 51 testes, nenhuma falha.
 - As mutações 12 (campo `lastCommand`) e 13 (`onCreate` a mais) continuam pegas pelo mesmo teste.
+
+## BATCH-02 — Variante `full`
+
+Segue o contrato FT-021 v1.3 (emenda 1.3, `test-strategy`). Registrado antes de escrever os testes do batch.
+
+### Escopo
+
+- **`full`:**
+  - applicationId e rótulo;
+  - permissões exatas;
+  - `uses-feature` de NFC e de telefonia não obrigatórios;
+  - exportados;
+  - o serviço de HCE pela pasta compartilhada (consulta do ADR-018 e meta-data);
+  - o serviço de acessibilidade declarado.
+- **`DecoyAccessibilityService`:**
+  - eventos escritos à mão, sem efeito;
+  - log vazio;
+  - nenhuma ação global;
+  - nenhum arquivo;
+  - por reflexão, sem campos e só os dois métodos (membros sintéticos ignorados);
+  - meta-data com exatamente dois atributos.
+- **Tela, em todas as variantes:** nenhum pedido de permissão e nenhuma atividade iniciada.
+- **Verificação do CI:** o passo "APK de cada variante da isca publicado" cobra a `full`.
+- **Fora (contrato, `excluded`):**
+  - o `DecoyApduServiceTest` na `full` (mesma classe da `hce`);
+  - as variantes release;
+  - o ícone;
+  - ligar a acessibilidade e o Play Protect em aparelho (SPEC-022).
+
+### Infraestrutura
+
+- **Base:** Robolectric 4.18 com `@Config(sdk = [36])`, JUnit 4 e `ApplicationProvider`, como na SPEC-020. Nenhuma ferramenta nova.
+- **Pastas:**
+  - `src/testFull` só roda na `full`;
+  - o ajudante `aidGroups` (`src/testHceService`) entra no conjunto de teste da `full` pelo laço do `build.gradle.kts` (tarefa 4).
+- **Serviço:** criado com `Robolectric.setupService`. As ações globais são lidas de `shadowOf(service).globalActionsPerformed`, que no clone respondia.
+- **Eventos:** construídos com `AccessibilityEvent(int)` (API 30; o `obtain` é obsoleto desde a 33).
+- **Valores escritos à mão:**
+  - `io.github.valossa515.tapguard.decoy.full` e "Teste Tap Guard Completo";
+  - as quatro permissões;
+  - `android.hardware.nfc` e `android.hardware.telephony`;
+  - as ações `HOST_APDU_SERVICE` e `android.accessibilityservice.AccessibilityService`;
+  - `BIND_NFC_SERVICE` e `BIND_ACCESSIBILITY_SERVICE`;
+  - o AID `F05441504755415244484345`;
+  - os nomes dos dois serviços, como literais no `FullManifestTest`;
+  - os atributos `description` e `canRetrieveWindowContent`;
+  - os métodos `onAccessibilityEvent` e `onInterrupt`.
+
+### `FullManifestTest` (src/testFull)
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | applicationId | `io.github.valossa515.tapguard.decoy.full` | AC-002 |
+| 2 | Rótulo | "Teste Tap Guard Completo" | AC-002 |
+| 3 | Permissões pedidas | Exatamente `{NFC, SYSTEM_ALERT_WINDOW, READ_SMS, RECEIVE_SMS}` | AC-003 |
+| 4 | `uses-feature` | `android.hardware.nfc` e `android.hardware.telephony` declarados, sem `FLAG_REQUIRED` | AC-005 |
+| 5 | Exportados (com `MATCH_DISABLED_COMPONENTS`) | `DecoyActivity`, `DecoyApduService` e `DecoyAccessibilityService` | AC-007 |
+| 6 | Consulta do ADR-018 (com o flag) | Exatamente o `DecoyApduService`, ligado, exportado, com `BIND_NFC_SERVICE` | AC-008 |
+| 7 | Meta-data do HCE (ajudante) | Uma `aid-group` `other` com só o AID proprietário | AC-008 |
+| 8 | Consulta de serviços de acessibilidade | Exatamente o `DecoyAccessibilityService`, com `BIND_ACCESSIBILITY_SERVICE` | AC-010 |
+
+### `DecoyAccessibilityServiceTest` (src/testFull)
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | Eventos escritos à mão (`TYPE_WINDOW_STATE_CHANGED`, `TYPE_VIEW_TEXT_CHANGED` com texto, `TYPE_VIEW_CLICKED`, `TYPE_NOTIFICATION_STATE_CHANGED`, com pacote e classe) e `null`; depois `onInterrupt` | Cada chamada volta normalmente; tipo, pacote, classe e texto de cada evento iguais aos de antes | AC-011 |
+| 2 | Log | `ShadowLog` vazio depois dos eventos, de `onInterrupt` e de rodar o looper principal | AC-011 |
+| 3 | Ações globais | `globalActionsPerformed` vazio | AC-011 |
+| 4 | Gravação | `fileList`, `databaseList`, `shared_prefs` e `cache` vazios | AC-011 |
+| 5 | Reflexão, ignorando sintéticos | Sem campos; métodos `[onAccessibilityEvent, onInterrupt]` | AC-012 |
+| 6 | Meta-data pelo `ServiceInfo` | Tag `accessibility-service`; atributos exatamente `{canRetrieveWindowContent, description}`; `canRetrieveWindowContent` falso | AC-010 |
+
+### `DecoyActivityTest` (src/test; cenário novo, todas as variantes)
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 3 | Tela aberta e looper principal rodado | `lastRequestedPermission` nulo; `nextStartedActivity` nulo na tela e na aplicação | AC-006 |
+
+### Conferência por mutação (planejada; desfeita sem commit)
+
+**Método:** o mesmo do BATCH-01, agora com as quatro variantes:
+- `:decoy-app:testNfcOnlyDebugUnitTest`, `:decoy-app:testHceDebugUnitTest`, `:decoy-app:testHceDisabledDebugUnitTest` e `:decoy-app:testFullDebugUnitTest`, com `--continue`;
+- a mutação do `uses-feature` roda o `:decoy-app:lintFullDebug`;
+- a do CI roda o passo extraído do `ci.yml`.
+
+Pedidas pelo usuário:
+1. **Refeita do BATCH-01 (mutação 3):** o "exatamente `{NFC}`" de volta em `src/test`. **Agora deve cair pela `full`.**
+2. `accessibilityEventTypes="typeAllMask"` no XML;
+3. `canRetrieveWindowContent="true"`;
+4. um `Log.d` no `onAccessibilityEvent`;
+5. `requestPermissions` na tela;
+6. sem o `uses-feature` de telefonia: deve cair pelo lint (`PermissionImpliesUnsupportedChromeOsHardware`).
+
+Acrescentadas, uma por cenário que as pedidas não exercem:
+
+7. `performGlobalAction(GLOBAL_ACTION_BACK)` no `onAccessibilityEvent`;
+8. um campo no `DecoyAccessibilityService`;
+9. `onServiceConnected` a mais no `DecoyAccessibilityService`;
+10. o evento alterado no `onAccessibilityEvent` (`event?.text?.clear()`);
+11. preferência gravada no `onInterrupt`;
+12. `startActivity` da tela de sobreposição na tela;
+13. sem `RECEIVE_SMS`;
+14. `full` sem o `applicationIdSuffix`;
+15. rótulo da `full` trocado;
+16. serviço de acessibilidade sem `BIND_ACCESSIBILITY_SERVICE`;
+17. serviço de acessibilidade com `exported="false"`;
+18. `uses-feature` de telefonia com `required="true"`;
+19. `full` fora do laço da pasta compartilhada (só o Kotlin; o meta-data continua);
+20. passo "Publica o APK da isca full" tirado do `ci.yml`.
