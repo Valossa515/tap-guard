@@ -75,7 +75,7 @@ Clone local do `main` (843e9b2) no scratchpad da sessão. As provas do planejame
 | Flavors `full`, `lookalike`, `hceDisabled` e sufixos `.full`, `.lookalike`, `.hcedisabled` | Mantidos | Nomes da §11 e da #16; sufixo em minúsculas, como `.nfconly` |
 | Pasta `src/hceService` | Mantida | Diz o que tem (o serviço de HCE) e não é nome de variante, então o AGP não cria conjunto de fontes com esse nome |
 | Pasta `src/testHceService` | Nova | Mesma lógica; casa com `**/src/test*/**` do `decoy-app/detekt.yml` |
-| `HceServiceMetaData.kt` (`internal data class AidGroup`, `internal fun aidGroups(context)`) | Novo | Tira do `HceManifestTest` o leitor de meta-data, sem mudança de comportamento; `internal` porque cada conjunto de teste é uma compilação |
+| `AidGroup.kt` (emenda 1.1; era `HceServiceMetaData.kt`), com `internal data class AidGroup` e `internal fun aidGroups(context, serviceClassName)` | Novo | Tira do `HceManifestTest` o leitor de meta-data, sem mudança de comportamento; `internal` porque cada conjunto de teste é uma compilação |
 | `HceDisabledManifestTest` | Novo | Segue `NfcOnlyManifestTest` e `HceManifestTest` |
 | `DecoyAccessibilityService`, `decoy_accessibility_service.xml`, `decoy_accessibility_description` (BATCH-02) | Fixados | Prefixo `Decoy` do módulo; o XML segue `decoy_apdu_service` |
 | `FullManifestTest`, `DecoyAccessibilityServiceTest`, `LookalikeManifestTest` (BATCH-02 e BATCH-03) | Fixados | Mesmo padrão |
@@ -185,6 +185,10 @@ O BATCH-01 sobe de ~290 para ~351, por três motivos:
 - **Repetir o leitor de meta-data em cada pasta de teste** (cerca de 45 linhas por variante): rejeitado, porque o padrão `testFixtures` do `core-domain` já existe para código de teste comum.
 - **Manter "exatamente `{NFC}`" em `src/test` com uma exceção para a `full`:** rejeitado. O teste comum passaria a conhecer as variantes; o conjunto de cada uma fica no teste dela.
 - **Documentação só no BATCH-03:** rejeitada. Deixaria o `SKILLS.md` errado entre os merges dos batches.
+
+## Emenda 1.1 — nome do ajudante de teste (BATCH-01)
+
+O ktlint ("o arquivo de uma só classe leva o nome dela") e o detekt (`MatchingDeclarationName`) recusaram `HceServiceMetaData.kt`, cujo único tipo é `AidGroup`. O arquivo passa a se chamar `AidGroup.kt`, com o mesmo conteúdo (`AidGroup` e `aidGroups`). É só o nome: nada muda no comportamento nem na estimativa.
 
 ## Risks
 
