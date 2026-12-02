@@ -18,7 +18,8 @@ import java.io.File
 
 /**
  * O serviço de HCE da isca não responde a nenhum comando, não altera a entrada, não registra log e
- * não grava nada (especificação, seção 11; ADR-024). Os comandos são escritos à mão.
+ * não grava nada (especificação, seção 11; ADR-024). Os comandos são escritos à mão. A classe não
+ * tem campos nem métodos além dos dois do serviço (SPEC-021).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -86,6 +87,17 @@ class DecoyApduServiceTest {
         assertEquals(emptyList<String>(), context.databaseList().toList())
         assertEquals(emptyList<String>(), namesIn(File(context.dataDir, "shared_prefs")))
         assertEquals(emptyList<String>(), namesIn(context.cacheDir))
+    }
+
+    @Test
+    fun `class has no fields and only the two service methods`() {
+        val serviceClass = DecoyApduService::class.java
+
+        assertEquals(emptyList<String>(), serviceClass.declaredFields.map { it.name })
+        assertEquals(
+            listOf("onDeactivated", "processCommandApdu"),
+            serviceClass.declaredMethods.map { it.name }.sorted(),
+        )
     }
 
     private fun namesIn(folder: File): List<String> = folder.list()?.toList().orEmpty()

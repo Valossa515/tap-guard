@@ -33,6 +33,18 @@ class NfcOnlyManifestTest {
     }
 
     @Test
+    fun `requested permissions are exactly nfc`() {
+        val requested =
+            context.packageManager
+                .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+                .requestedPermissions
+                ?.toSet()
+                .orEmpty()
+
+        assertEquals(setOf("android.permission.NFC"), requested)
+    }
+
+    @Test
     fun `declares no service`() {
         val flags = PackageManager.GET_SERVICES or PackageManager.MATCH_DISABLED_COMPONENTS
         val services = context.packageManager.getPackageInfo(context.packageName, flags).services

@@ -1,0 +1,108 @@
+# Test Plan: SPEC-021 — Variantes completas do app isca
+
+Segue o contrato FT-021 v1.0 (`test-strategy`). Uma seção por batch, registrada antes de escrever os testes do batch.
+
+## BATCH-01 — Pasta compartilhada do HCE e `hceDisabled`
+
+### Escopo
+
+- **`hceDisabled`:** applicationId, rótulo, permissões exatas, a consulta do ADR-018 com e sem `MATCH_DISABLED_COMPONENTS`, a classe do serviço presente no APK, exportados e meta-data.
+- **Permissões exatas por variante:** o "exatamente `{NFC}`" sai de `src/test` e vai para o teste de cada variante.
+- **Controle do serviço ligado na `hce`.**
+- **Reflexão no `DecoyApduService`:** sem campos e só os dois métodos do serviço.
+- **Verificação do CI:** o passo "APK de cada variante da isca publicado" é extraído do `ci.yml` e rodado com o Git Bash.
+- **Fora (contrato, `excluded`):** o `DecoyApduServiceTest` na `hceDisabled` (mesma classe), as variantes release, o ícone, e o aparelho com o Play Protect (SPEC-022).
+
+### Infraestrutura
+
+- Robolectric 4.18 `@Config(sdk = [36])`, JUnit 4, `ApplicationProvider`, como na SPEC-020. Nenhuma ferramenta nova.
+- **Pastas:**
+  - `src/testHceDisabled` só roda na `hceDisabled`;
+  - `src/testHceService` (o ajudante `aidGroups`) entra nos conjuntos de teste da `hce` e da `hceDisabled` pelo `build.gradle.kts` da tarefa 1.
+- **Valores escritos à mão:**
+  - `io.github.valossa515.tapguard.decoy.hcedisabled` e "Teste Tap Guard HCE Off";
+  - `android.permission.NFC` e `android.permission.BIND_NFC_SERVICE`;
+  - a ação `android.nfc.cardemulation.action.HOST_APDU_SERVICE`;
+  - a categoria `other` e o AID `F05441504755415244484345`;
+  - o nome do serviço `io.github.valossa515.tapguard.decoy.DecoyApduService`, como literal no `HceDisabledManifestTest`, para que a mutação "tirar a pasta compartilhada" seja pega por asserção e não pela compilação;
+  - os nomes dos métodos `processCommandApdu` e `onDeactivated`.
+- Nomes de teste em frase entre crases.
+
+### `MergedManifestTest` (src/test; todas as variantes)
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | `NFC` pedida (era "exatamente `{NFC}`") | `android.permission.NFC` entre as permissões pedidas; o conjunto exato fica no teste de cada variante | AC-003 |
+| 2 a 6 | Sem mudança | `INTERNET` ausente; `uses-feature` de NFC não obrigatório; `Application` do framework; tela lançadora e exportada; nenhum receptor ou provedor | AC-004 a AC-007 |
+
+### `NfcOnlyManifestTest` (src/testNfcOnly; cenário novo)
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 6 | Permissões pedidas | Exatamente `{android.permission.NFC}` | AC-003 |
+
+### `HceManifestTest` (src/testHce; cenários novos; o leitor do meta-data vai para o ajudante)
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 7 | Permissões pedidas | Exatamente `{android.permission.NFC}` | AC-003 |
+| 8 | Consulta do ADR-018 **sem** `MATCH_DISABLED_COMPONENTS` | Exatamente o `DecoyApduService` (ligado); é o controle da `hceDisabled` | AC-013 |
+
+### `DecoyApduServiceTest` (src/testHce; cenário novo)
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 5 | Reflexão | `declaredFields` vazio; nomes de `declaredMethods`, ordenados, iguais a `[onDeactivated, processCommandApdu]` | AC-021 |
+
+### `HceDisabledManifestTest` (src/testHceDisabled)
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | applicationId | `io.github.valossa515.tapguard.decoy.hcedisabled` | AC-002 |
+| 2 | Rótulo | "Teste Tap Guard HCE Off" | AC-002 |
+| 3 | Permissões pedidas | Exatamente `{android.permission.NFC}` | AC-003 |
+| 4 | Consulta do ADR-018 **com** `MATCH_DISABLED_COMPONENTS` | Exatamente o serviço, com `enabled == false`, `BIND_NFC_SERVICE` e exportado | AC-013 |
+| 5 | A mesma consulta **sem** o flag | Nada do pacote (o que o passo do pagamento padrão enxerga) | AC-013 |
+| 6 | Classe declarada | `Class.forName` acha a classe, e ela é subclasse de `HostApduService` | AC-013 |
+| 7 | Componentes exportados (com `MATCH_DISABLED_COMPONENTS`) | `DecoyActivity` e o serviço | AC-007 |
+| 8 | Meta-data (pelo ajudante) | Uma `aid-group` de categoria `other` com só o AID `F05441504755415244484345` | AC-013 |
+
+### Verificação do CI e do build
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | Passo extraído do `ci.yml` | Sai 0: "artefato publicado para as variantes: nfcOnly hce hceDisabled" | AC-018 |
+| 2 | APK no caminho publicado | `decoy-app/build/outputs/apk/hceDisabled/debug/decoy-app-hceDisabled-debug.apk` existe; o dex dele tem `DecoyApduService`, e o da `nfcOnly` não | AC-018 |
+| 3 | `./gradlew build` | Testes de `nfcOnlyDebug`, `hceDebug` e `hceDisabledDebug`; lint das três; detekt e ktlint em `src/hceService`, `src/testHceService` e `src/testHceDisabled` | AC-001, AC-017 |
+
+### Conferência por mutação (planejada; desfeita sem commit)
+
+Método da seção Mutation Check do tester:
+- uma rodada de controle sem mutação antes;
+- uma mutação por vez, com troca exata (o trecho aparece uma vez) e diff mostrado;
+- o arquivo restaurado byte a byte no `finally`;
+- os resultados de teste apagados antes de cada execução, e só contam os mais novos que o início dela;
+- só conta como pega a falha de asserção; a falha de compilação fica registrada à parte.
+
+Roda `:decoy-app:testNfcOnlyDebugUnitTest`, `:decoy-app:testHceDebugUnitTest` e `:decoy-app:testHceDisabledDebugUnitTest` com `--continue`. A mutação do CI roda o passo extraído do `ci.yml`.
+
+Pedidas pelo usuário:
+1. tirar o `android:enabled="false"` da `hceDisabled`;
+2. tirar a pasta compartilhada da `hceDisabled`:
+   - (a) a pasta inteira (`listOf("hce")` no laço): o manifesto aponta para recursos que deixam de existir, e o build deve parar na ligação dos recursos (pega pelo build, não por asserção);
+   - (b) só a pasta Kotlin;
+3. voltar o "exatamente `{NFC}`" para `src/test`. **Deve sobreviver no BATCH-01:** todas as variantes pedem só `NFC`; só a `full` (BATCH-02) a derruba, e ela é rodada de novo no BATCH-02.
+
+Acrescentadas, uma por cenário que as pedidas não exercem:
+
+4. `READ_SMS` a mais no manifesto da `hceDisabled`;
+5. `READ_SMS` a mais no manifesto `main` (deve ser pega em todas as variantes, agora pelo teste de cada uma);
+6. `hceDisabled` sem o `applicationIdSuffix`;
+7. rótulo da `hceDisabled` trocado ("Teste Tap Guard HCE");
+8. serviço da `hceDisabled` sem `BIND_NFC_SERVICE`;
+9. serviço da `hceDisabled` com `exported="false"`;
+10. serviço da `hceDisabled` sem o meta-data;
+11. `android:enabled="false"` posto no serviço da `hce`;
+12. um campo no `DecoyApduService`;
+13. um método a mais no `DecoyApduService` (`onCreate` que só chama `super`);
+14. passo "Publica o APK da isca hceDisabled" tirado do `ci.yml` (roda o passo do CI, não o Gradle).
