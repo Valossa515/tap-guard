@@ -4,8 +4,9 @@ import android.nfc.cardemulation.HostApduService
 import android.os.Bundle
 
 /**
- * Serviço de HCE da variante `hce`: existe só para o inventário achá-lo (S3) e não responde a
- * nenhum comando (especificação, seção 11; ADR-024).
+ * Serviço de HCE das variantes que o declaram (`hce` e `hceDisabled`, que o desliga no manifesto):
+ * existe só para o inventário achá-lo (S3) e não responde a nenhum comando (especificação, seção 11;
+ * ADR-024). Fica na pasta compartilhada `src/hceService`, somada às fontes dessas variantes.
  *
  * [processCommandApdu] devolve `null`, que para o [HostApduService] quer dizer "sem resposta
  * agora"; como [sendResponseApdu] nunca é chamado, o leitor fica sem resposta e desiste por tempo

@@ -1,0 +1,7 @@
+<resources>
+    <!--
+        Descrição do serviço de HCE no meta-data: diz que é teste e que não responde. Fica na pasta
+        compartilhada porque o serviço é o mesmo em todas as variantes que o declaram (SPEC-021).
+    -->
+    <string name="decoy_service_description">Serviço de teste do Tap Guard (não responde a nada)</string>
+</resources>
