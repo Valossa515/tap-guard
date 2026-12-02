@@ -48,6 +48,7 @@ O S4 só aparece com o serviço de acessibilidade da `full` **ligado** (ADR-019)
   - `settings put secure enabled_accessibility_services` **substitui a lista inteira** e desligaria os outros serviços do aparelho; por isso, acrescente o da isca à lista e guarde a anterior;
   - o S4 lê só essa chave, então o comando gera S4 mesmo que o sistema não chegue a ligar o serviço;
   - a SPEC-022 confere os dois caminhos em aparelho.
+  - **rode o trecho abaixo numa sessão só de shell:** a variável `ANTES` guarda a lista anterior, e o passo de desligar depende dela. Em outro terminal, ou depois de fechar este, `ANTES` está vazia, e o desligar apagaria a lista inteira em vez de devolvê-la. Se a sessão se perdeu, desligue pela tela.
 
 ```bash
 ISCA=io.github.valossa515.tapguard.decoy.full/io.github.valossa515.tapguard.decoy.DecoyAccessibilityService
