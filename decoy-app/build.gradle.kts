@@ -37,6 +37,10 @@ android {
             dimension = "signals"
             applicationIdSuffix = ".hcedisabled"
         }
+        create("full") {
+            dimension = "signals"
+            applicationIdSuffix = ".full"
+        }
     }
     // O serviço de HCE (classe e meta-data) é o mesmo em todas as variantes que o declaram; cada uma
     // só declara o <service> no próprio manifesto. A pasta compartilhada entra nas fontes delas, e o

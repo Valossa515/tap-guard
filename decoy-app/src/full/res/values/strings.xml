@@ -1,0 +1,4 @@
+<resources>
+    <!-- Nome da variante full: o perfil completo de um app de golpe, só declarado (especificação, seção 11; SPEC-021). -->
+    <string name="app_name">Teste Tap Guard Completo</string>
+</resources>
