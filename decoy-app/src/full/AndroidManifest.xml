@@ -17,4 +17,19 @@
         android:name="android.hardware.telephony"
         android:required="false" />
 
+    <application>
+        <!-- O mesmo serviço de HCE da variante hce: a classe e o meta-data vêm de src/hceService (ADR-024). -->
+        <service
+            android:name=".DecoyApduService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/decoy_apdu_service" />
+        </service>
+    </application>
+
 </manifest>
