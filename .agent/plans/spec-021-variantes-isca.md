@@ -393,10 +393,9 @@ Detalhes em `.agent/plans/spec-021-variantes-isca-architecture.md` e no contrato
   - os testes;
   - a documentação.
 - **Build:** verde. São 77 testes nas quatro variantes debug, mais lint, detekt e ktlint.
-- **Conferência por mutação:**
-  - 12 de 20 feitas, todas pegas.
-  - A mutação 3 do BATCH-01 agora cai pela `full`.
-  - Tirar o `uses-feature` de telefonia cai pelo lint.
-  - As mutações 12 a 19 não rodaram: o Claude Code interrompeu a execução por falta de memória. Ficam para uma nova rodada.
+- **Conferência por mutação:** as 20 mutações rodaram, em duas rodadas; a primeira foi interrompida por falta de memória, e a segunda usou uma tarefa por vez, sem daemon.
+  - Pegas por teste: 18. A mutação 3 do BATCH-01 agora cai pela `full`, e tirar o `uses-feature` de telefonia cai pelo lint e também pelo teste.
+  - Pega só pelo lint (`MissingClass`): 1, a 19 (`full` fora do laço da pasta compartilhada).
+  - Pega pelo passo do CI: 1, a 20.
 - **Documentação:** README do `decoy-app`, emenda no ADR-024 e status do ADR-009, §11 da especificação, `SKILLS.md` (permissões da isca), runbook (instalar a `full`, ligar e desligar a acessibilidade, lint de telefonia), `project-reference.md` e `context.md`.
 - **Sem push.**

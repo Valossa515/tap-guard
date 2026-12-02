@@ -276,14 +276,22 @@ Acrescentadas, uma por cenário que as pedidas não exercem:
   - `lastRequestedPermission` e `nextStartedActivity` são nulos.
 - **Passo do CI extraído:** sai 0 com "artefato publicado para as variantes: nfcOnly hce hceDisabled full". O passo "Nenhum manifesto declara INTERNET" também sai 0.
 
-### Conferência por mutação (parcial; nada commitado)
+### Conferência por mutação (completa em duas rodadas; nada commitado)
 
 A rodada de controle passou: 77 testes sem falha, e o `lintFullDebug` saiu 0.
 
 **A execução foi interrompida pelo Claude Code** durante a mutação 12, porque o sistema ficou com pouca memória.
 - O processo morto não chegou ao `finally`, e a mutação 12 ficou aplicada no `DecoyActivity.kt`.
 - Ela foi conferida pelo diff e desfeita com `git checkout`; `decoy-app/src` e `.github` voltaram a ficar iguais ao `HEAD`.
-- As mutações 12 a 19 **não rodaram** e ficam para uma nova rodada, quando houver memória livre.
+- As mutações 12 a 19 ficaram para uma segunda rodada.
+
+**Segunda rodada (mutações 12 a 19):**
+- Com pouca memória: cada mutação só com a tarefa da variante afetada, uma tarefa Gradle por vez, `--no-daemon`, `-Dorg.gradle.jvmargs=-Xmx1024m` e `-Pkotlin.compiler.execution.strategy=in-process`, tudo só na linha de comando (o `gradle.properties` não mudou).
+- Controles antes:
+  - as quatro tarefas de teste, uma depois da outra: 15 + 22 + 17 + 23 testes, nenhuma falha;
+  - para as mutações da `full`, `testFullDebugUnitTest` (23, nenhuma falha) e `lintFullDebug` (sai 0, nenhum achado).
+- Resultados apagados e contados de novo a cada tarefa; arquivo restaurado no `finally`; fontes iguais ao `HEAD` no fim.
+- A memória não faltou.
 
 | # | Mutação | Resultado |
 | --- | --- | --- |
@@ -298,5 +306,12 @@ A rodada de controle passou: 77 testes sem falha, e o `lintFullDebug` saiu 0.
 | 9 | `onServiceConnected` a mais | **Pega:** o mesmo cenário de reflexão |
 | 10 | `event?.text?.clear()` | **Pega:** `each event returns normally and stays unchanged and interrupt returns` |
 | 11 | Preferência gravada no `onInterrupt` | **Pega:** `no file database shared preferences or cache after the events` |
-| 12 a 19 | `startActivity` na tela, sem `RECEIVE_SMS`, sem sufixo, rótulo trocado, sem `BIND_ACCESSIBILITY_SERVICE`, `exported="false"`, telefonia obrigatória, `full` fora do laço | **Não rodaram** (interrupção por memória) |
+| 12 | `startActivity` da tela de sobreposição na tela | **Pega nas quatro variantes** (quatro tarefas, uma depois da outra): `screen requests no permission and starts no activity` |
+| 13 | Sem `RECEIVE_SMS` | **Pega:** `requested permissions are exactly nfc overlay and sms` |
+| 14 | `full` sem `applicationIdSuffix` | **Pega:** `application id is decoy full` |
+| 15 | Rótulo "Teste Tap Guard Full" | **Pega:** `label is teste tap guard completo` |
+| 16 | Acessibilidade sem `BIND_ACCESSIBILITY_SERVICE` | **Pega:** `accessibility query finds exactly the service with bind accessibility service` |
+| 17 | Acessibilidade com `exported="false"` | **Pega:** `exported components are the activity and the two services` |
+| 18 | Telefonia com `required="true"` | **Pega pelo teste:** `nfc and telephony features are declared and not required`. O lint **não** pega (`lintFullDebug` sai 0) |
+| 19 | `full` fora do laço da pasta compartilhada (só o Kotlin) | **Pega só pelo lint:** o `lintFullDebug` sai 1 com `MissingClass` ("Class referenced in the manifest, io.github.valossa515.tapguard.decoy.DecoyApduService, was not found"). O lint está no `check`, então o `./gradlew build` e o CI falham. Os 23 testes da `full` **passam**, e o `assembleFullDebug` monta o APK sem a classe. Diferente da `hceDisabled`, o `FullManifestTest` não tem o cenário que carrega a classe pelo nome; ver a revisão |
 | 20 | Passo "Publica o APK da isca full" fora do `ci.yml` | **Pega pelo passo do CI** (rodado à parte, no Git Bash): sai 1 com "Variante full sem passo de artefato (name: decoy-full-debug)." |
