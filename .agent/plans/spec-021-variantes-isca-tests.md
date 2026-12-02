@@ -258,3 +258,45 @@ Acrescentadas, uma por cenário que as pedidas não exercem:
 18. `uses-feature` de telefonia com `required="true"`;
 19. `full` fora do laço da pasta compartilhada (só o Kotlin; o meta-data continua);
 20. passo "Publica o APK da isca full" tirado do `ci.yml`.
+
+### Resultados (2026-12-02)
+
+- **`./gradlew :decoy-app:build`:** verde, com 77 testes de unidade e nenhuma falha:
+  - `nfcOnlyDebug`: 15;
+  - `hceDebug`: 22;
+  - `hceDisabledDebug`: 17;
+  - `fullDebug`: 23 (8 do `FullManifestTest`, 6 do `DecoyAccessibilityServiceTest` e 9 de `src/test`).
+
+  Cada variante ganhou o caso novo do `DecoyActivityTest`. O lint das quatro variantes passa; o `lintFullDebug` não acusa nada.
+- **APK da `full`:** o `aapt2 dump badging` mostra as quatro permissões, e `android.hardware.nfc` e `android.hardware.telephony` como `uses-feature-not-required`.
+- **Classe do serviço de HCE nos dex** (lidos com o `zipfile` do Python, porque o `unzip` sumiu do `PATH` do Git Bash nesta sessão): `DecoyApduService` aparece na `full`, na `hce` e na `hceDisabled`, e não na `nfcOnly`.
+- **Respostas do Robolectric 4.18:** as mesmas do clone descartável:
+  - o meta-data lido do `ServiceInfo` tem só `description` e `canRetrieveWindowContent`;
+  - `globalActionsPerformed` responde;
+  - `lastRequestedPermission` e `nextStartedActivity` são nulos.
+- **Passo do CI extraído:** sai 0 com "artefato publicado para as variantes: nfcOnly hce hceDisabled full". O passo "Nenhum manifesto declara INTERNET" também sai 0.
+
+### Conferência por mutação (parcial; nada commitado)
+
+A rodada de controle passou: 77 testes sem falha, e o `lintFullDebug` saiu 0.
+
+**A execução foi interrompida pelo Claude Code** durante a mutação 12, porque o sistema ficou com pouca memória.
+- O processo morto não chegou ao `finally`, e a mutação 12 ficou aplicada no `DecoyActivity.kt`.
+- Ela foi conferida pelo diff e desfeita com `git checkout`; `decoy-app/src` e `.github` voltaram a ficar iguais ao `HEAD`.
+- As mutações 12 a 19 **não rodaram** e ficam para uma nova rodada, quando houver memória livre.
+
+| # | Mutação | Resultado |
+| --- | --- | --- |
+| 1 | (mutação 3 do BATCH-01) "exatamente `{NFC}`" de volta em `src/test` | **Pega pela `full`, como previsto:** `testFull › MergedManifestTest › nfc permission is requested` |
+| 2 | `accessibilityEventTypes="typeAllMask"` no XML | **Pega:** `meta data has exactly description and can retrieve window content false` |
+| 3 | `canRetrieveWindowContent="true"` | **Pega:** o mesmo cenário do meta-data |
+| 4 | `Log.d` no `onAccessibilityEvent` | **Pega:** `nothing is logged after the events and the main looper idle` |
+| 5 | `requestPermissions` na tela | **Pega nas quatro variantes:** `screen requests no permission and starts no activity` |
+| 6 | Sem o `uses-feature` de telefonia | **Pega pelo lint, como previsto:** o `lintFullDebug` sai 1 com `PermissionImpliesUnsupportedChromeOsHardware` nas linhas de `READ_SMS` e `RECEIVE_SMS`. Também cai no teste: `nfc and telephony features are declared and not required` |
+| 7 | `performGlobalAction(GLOBAL_ACTION_BACK)` | **Pega:** `no global action is performed` |
+| 8 | Campo `lastEvent` no serviço | **Pega:** `class has no fields and only the two service methods` |
+| 9 | `onServiceConnected` a mais | **Pega:** o mesmo cenário de reflexão |
+| 10 | `event?.text?.clear()` | **Pega:** `each event returns normally and stays unchanged and interrupt returns` |
+| 11 | Preferência gravada no `onInterrupt` | **Pega:** `no file database shared preferences or cache after the events` |
+| 12 a 19 | `startActivity` na tela, sem `RECEIVE_SMS`, sem sufixo, rótulo trocado, sem `BIND_ACCESSIBILITY_SERVICE`, `exported="false"`, telefonia obrigatória, `full` fora do laço | **Não rodaram** (interrupção por memória) |
+| 20 | Passo "Publica o APK da isca full" fora do `ci.yml` | **Pega pelo passo do CI** (rodado à parte, no Git Bash): sai 1 com "Variante full sem passo de artefato (name: decoy-full-debug)." |

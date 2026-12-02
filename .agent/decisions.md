@@ -59,7 +59,7 @@
 
 ## ADR-009 — Testes com app isca próprio, nunca malware real
 - **Date:** 2026-11-13
-- **Status:** Aceita (parcialmente implementada: variantes `nfcOnly` e `hce` na SPEC-020; `full`, `lookalike` e a variante do HCE desligado na SPEC-021; detalhes no ADR-024)
+- **Status:** Aceita (parcialmente implementada: variantes `nfcOnly` e `hce` na SPEC-020; `hceDisabled` e `full` nos BATCH-01 e BATCH-02 da SPEC-021; `lookalike` no BATCH-03; detalhes no ADR-024)
 - **Decision:** `decoy-app` inofensivo, sem `INTERNET`, com variantes `nfcOnly`, `hce`, `full`, `lookalike`, instalado por `adb install`.
 - **Consequences:** a Etapa 2 entrega a isca antes da interface; testes ponta a ponta usam emulador no CI e aparelho físico.
 
@@ -490,7 +490,7 @@
 
 ## ADR-024 — App isca: variantes por flavor, sufixo no applicationId, qualidade nas pastas das variantes e um artefato por variante
 - **Date:** 2026-12-01
-- **Status:** Aceita (SPEC-020, dois batches: base e variante `nfcOnly` implementadas no BATCH-01; variante `hce` e o serviço de HCE implementados no BATCH-02). Emenda SPEC-021: `hceDisabled` e pasta compartilhada do HCE no BATCH-01; `full` e `lookalike` nos BATCH-02 e BATCH-03
+- **Status:** Aceita (SPEC-020, dois batches: base e variante `nfcOnly` implementadas no BATCH-01; variante `hce` e o serviço de HCE implementados no BATCH-02). Emenda SPEC-021: `hceDisabled` e pasta compartilhada do HCE no BATCH-01; `full` no BATCH-02; `lookalike` no BATCH-03
 - **Context:**
   - A SPEC-020 (#15) entrega o `decoy-app` da §11 com as variantes `nfcOnly` e `hce`: alvo reproduzível para a SPEC-022 (#17), que instala a isca por `adb` e confere o nível dado pelo `ScanDevice`.
   - A §11 fixa o texto da tela e as variantes, mas não o applicationId de cada uma, o nome, a resposta do serviço de HCE, os AIDs nem como o CI publica a isca (o ADR-012 tinha adiado o APK do `decoy-app` "até haver uso").
@@ -530,6 +530,24 @@
     - **Permissões exatas por variante:** `src/test` só exige que `NFC` seja pedida; o conjunto exato fica no teste de cada variante, porque a `full` pede mais.
     - **Controles:** na `hce`, a consulta sem `MATCH_DISABLED_COMPONENTS` acha o serviço ligado; na `hceDisabled`, a classe declarada é um literal e o teste confere que ela está no APK e é um `HostApduService` (sem a pasta compartilhada, o teste ainda compila e falha). Por reflexão, o `DecoyApduService` não tem campos nem métodos além de `processCommandApdu` e `onDeactivated` (decisão do usuário na SPEC-021).
     - **Play Protect:** pode avisar, bloquear, desativar ou remover uma variante; o runbook diz como proceder no aparelho de teste, e a SPEC-022 registra o que aconteceu.
+  - **Emenda SPEC-021 BATCH-02 (2026-12-02):**
+    - **Variante `full`** (`.full`, "Teste Tap Guard Completo", fundo vermelho):
+      - **Permissões:** `NFC` mais `SYSTEM_ALERT_WINDOW`, `READ_SMS` e `RECEIVE_SMS`, só declaradas. A isca nunca as pede nem abre a tela de sobreposição das configurações, e não tem receptor de SMS.
+      - **Telefonia:** `uses-feature android.hardware.telephony` com `required="false"`. Sem ele, o `lintFullDebug` falha com `PermissionImpliesUnsupportedChromeOsHardware`, e a isca não instalaria em aparelho sem chip.
+      - **HCE:** o serviço da `hce`, pela pasta compartilhada (a `full` entra no laço).
+      - **Acessibilidade:** o `DecoyAccessibilityService`.
+      - **Artefato:** `decoy-full-debug`.
+    - **Sinais esperados**, instalada por `adb`: S1, S2, S3, S5 e S8 (85; 95 com S6), vermelha. Com a acessibilidade ligada à mão, também S4: 100 (teto). S5 e S8 contam a permissão declarada, e S4 só o serviço ligado (ADR-019). Nunca S7 nem S9.
+    - **`DecoyAccessibilityService`:**
+      - **Manifesto:** exportado e protegido por `BIND_ACCESSIBILITY_SERVICE` (decisão do usuário; só o sistema tem a permissão), com o filtro `android.accessibilityservice.AccessibilityService` e o meta-data `android.accessibilityservice`. Sem `android:label`: aparece com o nome do app.
+      - **XML:** só `android:description` e `android:canRetrieveWindowContent="false"`. Sem `accessibilityEventTypes` (nenhum evento é entregue), sem flags, gestos, filtro de teclas nem tela de configurações.
+      - **Classe:** sem campos, só `onAccessibilityEvent` e `onInterrupt` com corpo de comentário; sem `Log`, `performGlobalAction`, `getRootInActiveWindow` nem `onServiceConnected`.
+      - **Alternativa recusada:** `exported="false"`. Passa no lint, mas o Robolectric não simula o `AccessibilityManagerService`, e não há prova de que o sistema ligue um serviço de acessibilidade não exportado.
+    - **Testes:**
+      - `FullManifestTest`: permissões exatas, os dois `uses-feature` não obrigatórios, exportados, as consultas de HCE e de acessibilidade, e o meta-data do HCE, com os nomes de classe como literais.
+      - `DecoyAccessibilityServiceTest`, no estilo do `DecoyApduServiceTest`: eventos escritos à mão sem efeito, `ShadowLog` vazio, nenhuma ação global, nada gravado; por reflexão (ignorando sintéticos), sem campos e só os dois métodos; meta-data com exatamente os dois atributos.
+      - Caso novo no `DecoyActivityTest` de `src/test`: a tela não pede permissão nem inicia atividade, em todas as variantes.
+    - **A mutação "exatamente `{NFC}`" em `src/test`,** que sobrevivia no BATCH-01, agora cai pela `full`.
   - **Conferência local do BATCH-02** (mesmo método): `processCommandApdu` devolvendo `9000`, AID começando por `A0`, categoria `payment`, serviço sem `BIND_NFC_SERVICE`, `Log.d` com o APDU, `sendResponseApdu`, preferência gravada, entrada alterada, PPSE no meta-data, serviço não exportado, `hce` sem o sufixo e rótulo trocado derrubaram, cada uma, pelo menos um teste; o passo de artefato da `hce` apagado derrubou o passo do CI. As respostas do Robolectric 4.18 foram as do clone descartável (consulta e meta-data legíveis; erro do `sendResponseApdu` no log só depois do looper).
 
 ## Pending decisions (especificação, seção 13)

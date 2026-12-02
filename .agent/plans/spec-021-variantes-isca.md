@@ -383,3 +383,20 @@ Detalhes em `.agent/plans/spec-021-variantes-isca-architecture.md` e no contrato
   - Sobrevive por construção: 1 (3, "exatamente `{NFC}`" em `src/test`), a rodar de novo no BATCH-02.
 - **Documentação:** README do `decoy-app`, emenda no ADR-024, §11 da especificação, `SKILLS.md`, runbook (`hceDisabled` e Play Protect), `project-reference.md`, `context.md` e `glossary.md`.
 - **Sem push.** O BATCH-02 (`full`) começa depois da aprovação do usuário.
+
+## Execução do BATCH-02 — 2026-12-02
+
+- **Branch:** `spec-021-variantes-isca-batch-02`, a partir da `main` no merge do #84. Ela já existia, só local, no mesmo commit da `main`.
+- **Commits:**
+  - emenda 1.3 do contrato (o detalhe do batch);
+  - seis tarefas de código: flavor; telefonia não obrigatória; permissões só declaradas; HCE pela pasta compartilhada; serviço de acessibilidade; artefato no CI;
+  - os testes;
+  - a documentação.
+- **Build:** verde. São 77 testes nas quatro variantes debug, mais lint, detekt e ktlint.
+- **Conferência por mutação:**
+  - 12 de 20 feitas, todas pegas.
+  - A mutação 3 do BATCH-01 agora cai pela `full`.
+  - Tirar o `uses-feature` de telefonia cai pelo lint.
+  - As mutações 12 a 19 não rodaram: o Claude Code interrompeu a execução por falta de memória. Ficam para uma nova rodada.
+- **Documentação:** README do `decoy-app`, emenda no ADR-024 e status do ADR-009, §11 da especificação, `SKILLS.md` (permissões da isca), runbook (instalar a `full`, ligar e desligar a acessibilidade, lint de telefonia), `project-reference.md` e `context.md`.
+- **Sem push.**
