@@ -11,6 +11,18 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
+    <!--
+        Teste do cartão e consulta do pagamento padrão (§8). O sistema NFC cobra esta permissão em
+        CardEmulation.isDefaultServiceForCategory: sem ela, a varredura lança SecurityException num
+        aparelho com HCE em que algum app de usuário tenha serviço de HCE ligado (ADR-021).
+    -->
+    <uses-permission android:name="android.permission.NFC" />
+
+    <!-- NFC não obrigatório: aparelho sem NFC usa a varredura, a vigia e a emergência (RNF-05). -->
+    <uses-feature
+        android:name="android.hardware.nfc"
+        android:required="false" />
+
     <application
         android:name=".TapGuardApplication"
         android:allowBackup="false"

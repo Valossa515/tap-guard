@@ -371,7 +371,7 @@
 
 ## ADR-021 — Sinal S7: fonte do pagamento padrão, papel de carteira, serviços consultados e formato para a SPEC-052
 - **Date:** 2026-11-24
-- **Status:** Aceita (implementada na SPEC-016)
+- **Status:** Aceita (implementada na SPEC-016; correção da permissão `NFC` no `app` em 2026-12-04, achada no planejamento da SPEC-022)
 - **Context:**
   - A SPEC-016 (#12) entrega o sinal S7 ("é o app de pagamento padrão e não está na lista de carteiras conhecidas"). A §8 citava `CardEmulation.isDefaultServiceForCategory` com `CATEGORY_PAYMENT` e deixava em aberto a API no Android 15+, que trocou o pagamento padrão pelo papel de carteira (pendência da §13).
   - O S4 (ADR-019) leu uma chave do `Settings.Secure`. O pagamento padrão também fica numa chave, `nfc_payment_default_component`.
@@ -395,7 +395,8 @@
   - **Erros** (decisão do usuário):
     - sem NFC (`NfcAdapter.getDefaultAdapter` nulo) ou sem HCE (`CardEmulation.getInstance` lança `UnsupportedOperationException`): todos os apps sem serviço padrão, sem erro;
     - serviço NFC morto: até a API 35 o framework tenta de novo e devolve `false`; na 36, o `callServiceReturn` do módulo NFC lança `RuntimeException` com causa `RemoteException`, e o inventário deixa todos os apps vazios nessa varredura, sem erro. A captura olha a causa, para não engolir a `SecurityException`;
-    - `SecurityException` (app sem `android.permission.NFC`) propaga, sem `try`, como no S4: é erro de quem integra o SDK. O Tap Guard declara `NFC`; o `core-detection` continua sem declarar permissão (ADR-016);
+    - `SecurityException` (app sem `android.permission.NFC`) propaga, sem `try`, como no S4: é erro de quem integra o SDK. O `core-detection` continua sem declarar permissão (ADR-016);
+    - **Correção (2026-12-04, achada no planejamento da SPEC-022):** este ADR dizia que o Tap Guard declarava `NFC`, mas o manifesto do `app` só tinha `QUERY_ALL_PACKAGES`. Num aparelho com HCE em que algum app de usuário tenha serviço de HCE ligado e exportado (um banco, a isca `hce` ou a `full`), `isDefaultServiceForCategory` lançaria `SecurityException`, e a varredura inteira falharia. O Robolectric não cobra a permissão (o `ShadowCardEmulation` responde sem conferir), e o emulador sem NFC nem chega à etapa, então nenhum teste pegava. O `app` passou a pedir `android.permission.NFC` e a declarar `android.hardware.nfc` como não obrigatório (§8), e o `MergedManifestTest` exige os dois. A conferência em aparelho fica na SPEC-022 (C-15);
     - NFC desligado: funciona. O `NfcService` cria o `CardEmulationManager` no construtor quando o aparelho tem HCE ([android-14.0.0_r1](https://android.googlesource.com/platform/packages/apps/Nfc/+/refs/tags/android-14.0.0_r1/src/com/android/nfc/NfcService.java)).
   - **Coletor `DefaultPaymentAppCollector(knownWallets: Set<String>)`**, público, `core.detection.signal`, sem `android.*`: S7 quando `defaultPaymentServices` não está vazio e o pacote não está no conjunto (comparação exata). Conjunto obrigatório, sem padrão, copiado; vazio dá S7 a todo app padrão; lista padrão `KnownWallets.packageNames`. O nome segue o S1 (`InstallSourceCollector`): "desconhecido" depende da lista que quem usa o SDK passa.
   - **Para quem vai o S7:** o app dono do serviço padrão. Serviço padrão de um app do sistema ou do próprio app não gera S7 em nenhum app: esses pacotes não entram no inventário (regra 1 e RF-101), e os serviços deles não são consultados.

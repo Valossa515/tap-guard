@@ -269,7 +269,7 @@ interface CardReader { suspend fun read(tag: NfcTagHandle): CardReadResult }
 | Permissão | Motivo |
 | --- | --- |
 | `QUERY_ALL_PACKAGES` | Listar os apps instalados. Restrita na Play Store: exige declaração de uso como app de segurança |
-| `NFC` | Teste do cartão e consulta do pagamento padrão |
+| `NFC` | Teste do cartão e consulta do pagamento padrão. O sistema NFC a cobra em `isDefaultServiceForCategory`: sem ela, a varredura falha num aparelho com HCE em que algum app tenha serviço de HCE ligado (ADR-021). Pedida desde a correção de 2026-12-04, achada no planejamento da SPEC-022 |
 | `POST_NOTIFICATIONS` | Alertas da vigia (Android 13+) |
 
 O app não declara `INTERNET`. O recurso de NFC é marcado como não obrigatório (`uses-feature` com `required=false`).
