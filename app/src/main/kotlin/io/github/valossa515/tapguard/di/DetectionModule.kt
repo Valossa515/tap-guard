@@ -32,6 +32,10 @@ import java.time.Clock
  *
  * Os três conjuntos do S1 são montados dentro do provider, com argumentos nomeados, e nunca entram
  * no grafo como `Set<String>`: três ligações do mesmo tipo seriam fáceis de trocar (SPEC-019).
+ *
+ * O S9 recebe `KnownBanks.apps` mais [TestBanks.apps], que só no build de debug tem o banco fictício da
+ * isca `lookalike` (SPEC-021). O S1 continua só com `KnownBanks.apps`: o pacote fictício não existe no
+ * aparelho, e a exceção de clonagem é só para bancos reais.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -51,7 +55,7 @@ object DetectionModule {
             RecentInstallOrUpdateCollector(clock),
             DefaultPaymentAppCollector(KnownWallets.packageNames),
             SmsPermissionCollector(),
-            BankLookalikeCollector(KnownBanks.apps),
+            BankLookalikeCollector(KnownBanks.apps + TestBanks.apps),
         )
 
     // Sem o @JvmSuppressWildcards, o Dagger vê List<? extends SignalCollector> e não acha a ligação.
