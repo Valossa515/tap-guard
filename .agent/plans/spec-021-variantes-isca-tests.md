@@ -418,3 +418,66 @@ Acrescentadas, uma por cenário que as pedidas não exercem:
 - a. uma violação do detekt (`MagicNumber`) em `app/src/debug`, outra em `app/src/release` e outra (`FunctionOnlyReturningConstant`, fora da isenção) em `app/src/testDebug`: cada uma deve derrubar o `:app:detekt`;
 - b. a violação em `app/src/debug` **sem** o `fileTree`: deve passar (prova que o `fileTree` é o que a pega);
 - c. o `app/detekt.yml` sem `**/src/test*/**`: os nomes entre crases do `TestBanksTest` devem derrubar o `:app:detekt` (`FunctionNaming`).
+
+### Resultados (2026-12-04)
+
+- **`./gradlew build`:** verde em 126 s, com o daemon. `core-data/schemas` ficou sem diferença.
+  - `app`, `testDebugUnitTest`: 43 testes, 5 novos (4 do `TestBanksTest` e 1 do `FictitiousBankNameTest`);
+  - `decoy-app`, 92 testes nas cinco variantes debug: `nfcOnly` 15, `hce` 22, `hceDisabled` 17, `full` 23 e `lookalike` 15 (6 do `LookalikeManifestTest` e 9 de `src/test`);
+  - lint das cinco variantes do `decoy-app` e do `lintDebug` e `lintRelease` do `app`, sem achado;
+  - detekt (agora lendo `app/src/debug`, `app/src/release` e `app/src/testDebug`) e ktlint, sem achado.
+- **Passo "Banco de teste só no APK de debug"**, sobre os APKs do build: sai 0. Contagem com `grep -a -c`:
+
+  | Cadeia | `app-debug.apk` | `app-release-unsigned.apk` |
+  | --- | ---: | ---: |
+  | `Tap Guard Teste` | 1 | 0 |
+  | `tapguard.testbank` | 1 | 0 |
+  | `Nubank` | 1 | 1 |
+
+  São os números do clone descartável.
+- **Passo "APK de cada variante da isca publicado":** sai 0, com "artefato publicado para as variantes: nfcOnly hce hceDisabled full lookalike". O passo "Nenhum manifesto declara INTERNET" também sai 0.
+- **Nada diferente do clone descartável:**
+  - o `fileTree` faz o detekt ler as pastas novas do `app`;
+  - a `src/testDebug` precisa da isenção `**/src/test*/**`;
+  - o `lintRelease` passa;
+  - o Hilt de teste funciona em `src/testDebug` sem dependência nova (o `kspTest` já cobre o conjunto `testDebug`).
+
+### Conferência por mutação (feita; nada commitado)
+
+**Método:**
+- um script Python no scratchpad, fora do repositório;
+- uma tarefa Gradle por vez, com o daemon; a memória não faltou;
+- resultados apagados antes de cada tarefa e só os mais novos que o início dela contados;
+- arquivo restaurado no `finally`; `git status` limpo depois de cada mutação.
+
+**Passos do CI:** extraídos do `ci.yml` a cada execução (a mutação 13 muda o próprio `ci.yml`) e rodados no Git Bash. No passo do dex, um substituto de `unzip -p` em Python (`zipfile`) vai no `PATH` só dessa execução.
+
+**Rodada de controle:** `TestBanksTest`, `FictitiousBankNameTest` e `DetectionModuleTest` com 9 testes e nenhuma falha; `testLookalikeDebugUnitTest` com 15 e nenhuma falha; os dois passos do CI saem 0.
+
+| # | Mutação | Resultado |
+| --- | --- | --- |
+| 1 | Banco fictício em `src/main` (o `TestBanks` do debug em `app/src/main`; os de `src/debug` e `src/release` apagados) | **Pega pelo passo do CI:** sai 1 com "O APK de release contem 'Tap Guard Teste'" e "… 'tapguard.testbank'". Os 9 testes do `app` passam, como esperado: só o passo olha o release |
+| 2 | Banco fictício também em `src/release` | **Pega pelo passo do CI:** as mesmas duas mensagens. Os testes passam, pelo mesmo motivo |
+| 3 | `TestBanks.apps` fora do `DetectionModule` | **Pega:** `TestBanksTest › graph s9 flags the lookalike decoy` |
+| 4 | `TestBanks.apps` também no S1 | **Pega:** `TestBanksTest › graph s1 does not exempt the fictitious bank package installed by a clone app` (o cenário da emenda 1.4) |
+| 5 | Rótulo "Banco Tap Guard Test" na `lookalike` | **Pega:** `LookalikeManifestTest › label is banco tap guard teste` |
+| 6 | `lintRelease` fora do `check` | **Nenhum teste nem passo do CI pega**, como previsto: nada lê o `check`. Com uma violação plantada em `app/src/release` (`LocaleManager`, API 33, contra o `minSdk` 26): **com a linha**, o `lintDebug` sai 0, o `lintRelease` sai 1 com `NewApi` e o `:app:check` sai 1; **sem a linha**, o `:app:check` sai 0. Isso prova que a linha é o que pega um erro de lint só do release. Igual ao `lint<Variante>Debug` e ao `fileTree` do `decoy-app` (ADR-024), a linha fica protegida pela revisão |
+| 7 | `TestBanks` do debug vazio | **Pega:** `test banks are exactly the hand-written fictitious bank` e `graph s9 flags the lookalike decoy`. **O passo do CI também cai:** "O APK de debug nao contem …" para as duas cadeias (o controle positivo) |
+| 8 | Pacote do banco fictício trocado pelo da isca | **Pega:** `test banks are exactly…`, `graph s9 flags the lookalike decoy` e `graph s9 does not flag the fictitious bank package` |
+| 9 | `lookalike` sem `applicationIdSuffix` | **Pega:** `application id is decoy lookalike` |
+| 10 | Manifesto da `lookalike` com `READ_SMS` | **Pega:** `requested permissions are exactly nfc` |
+| 11 | `lookalike` com o serviço de HCE (no laço e com o `<service>` num manifesto próprio) | **Pega:** `declares no service`, `hce query of adr 018 finds nothing in the package` e `exported components are only the activity` |
+| 12 | `KnownBankApp("TapGuard Teste", "com.example.tapguard")` em `KnownBanks.apps` | **Pega:** `FictitiousBankNameTest › fictitious names match no real bank`. Só o teste do `app` rodou; o teste da lista no `core-detection` também cairia |
+| 13 | Passo "Publica o APK da isca lookalike" fora do `ci.yml` | **Pega pelo passo do CI:** sai 1 com "Variante lookalike sem passo de artefato (name: decoy-lookalike-debug)." |
+
+**Placar:** 9 pegas por asserção (3, 4, 5, 7, 8, 9, 10, 11, 12); 3 pegas só pelo passo do CI (1, 2, 13), e a 7 também por ele; 1 que nenhuma verificação automática pega (6), registrada acima.
+
+**Conferências de qualidade (AC-017),** cada uma só com o `:app:detekt`:
+
+| # | Conferência | Resultado |
+| --- | --- | --- |
+| a1 | `MagicNumber` em `app/src/debug` | **Derruba:** sai 1, `TestBanks.kt:15:42 … [MagicNumber]` |
+| a2 | `MagicNumber` em `app/src/release` | **Derruba:** sai 1, `TestBanks.kt:10:42 … [MagicNumber]` |
+| a3 | `FunctionOnlyReturningConstant` (fora da isenção) em `app/src/testDebug` | **Derruba:** sai 1. A isenção só cobre as nove regras |
+| b | A violação de a1 com o detekt sem o `fileTree` | **Passa** (sai 0), como no clone: o `fileTree` é o que pega a violação |
+| c | `app/detekt.yml` sem `**/src/test*/**` no `FunctionNaming` | **Derruba:** sai 1, com 4 `FunctionNaming` nos nomes entre crases do `TestBanksTest`. A isenção é o que deixa os nomes de teste passarem |
