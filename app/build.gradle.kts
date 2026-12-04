@@ -24,6 +24,9 @@ android {
             libs.versions.targetSdk
                 .get()
                 .toInt()
+        // Os testes instrumentados (src/androidTest, SPEC-022) usam o grafo real do Hilt: o runner troca a
+        // aplicação pelo HiltTestApplication, que o @HiltAndroidTest exige.
+        testInstrumentationRunner = "io.github.valossa515.tapguard.HiltTestRunner"
     }
     buildFeatures {
         compose = true
@@ -61,6 +64,12 @@ dependencies {
     testImplementation(testFixtures(project(":core-domain")))
     testImplementation(libs.hilt.android.testing)
     kspTest(libs.hilt.compiler)
+    androidTestImplementation(libs.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.hilt.android.testing)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
+    kspAndroidTest(libs.hilt.compiler)
 }
 
 ktlint {
