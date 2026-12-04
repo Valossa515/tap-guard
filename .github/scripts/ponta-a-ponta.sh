@@ -3,9 +3,10 @@
 # debug de cada variante do app isca. "rodar" instala as iscas com adb install e roda os testes
 # instrumentados do app no aparelho ou emulador conectado, com o argumento decoys (variantes esperadas).
 #
-# adb install grava o instalador como null ou com.android.shell, o que da o S1, como no runbook; por isso
-# as iscas nunca sao instaladas pelo Gradle. Usado pelo job "Ponta a ponta" do CI e pelo roteiro do
-# aparelho. No Windows, ADB aponta para o adb.exe do Android SDK; com mais de um aparelho conectado,
+# adb install grava o instalador como null ou com.android.shell, o que da o S1: e o caminho do runbook,
+# por isso o script instala com ele (o Gradle grava o mesmo instalador; um instalador confiavel, como
+# adb install -i com.android.vending, tira o S1). Usado pelo job "Ponta a ponta" do CI e pelo roteiro
+# do aparelho. No Windows, ADB aponta para o adb.exe do Android SDK; com mais de um aparelho conectado,
 # ANDROID_SERIAL escolhe qual (vale para o adb e para o Gradle).
 #
 #   bash .github/scripts/ponta-a-ponta.sh montar

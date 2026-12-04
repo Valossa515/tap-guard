@@ -76,7 +76,7 @@ Nenhuma. A varredura grava no Room do Tap Guard de debug, com o schema 1 de semp
 
 - **Testes sem Hilt, montando o `DefaultScanDevice` à mão:** recusado. Não provaria o grafo real (o `TestBanks` de debug no S9, os três conjuntos do S1 e o Room do app), que é o ponto da spec.
 - **`@EntryPoint` no `TapGuardApplication` real, sem runner próprio:** recusado. Exigiria uma interface de entrada no código de produção ou no `androidTest` e misturaria o processo real com o teste. O `HiltTestApplication` é o padrão da skill.
-- **Instalar as iscas pelo Gradle (`:decoy-app:install<Variante>Debug`):** recusado. O plano manda `adb install`, o caminho do runbook e o que simula a origem fora da loja. A conferência por mutação mostra o efeito da troca.
+- **Instalar as iscas pelo Gradle (`:decoy-app:install<Variante>Debug`):** recusado. O plano manda `adb install`, o caminho do runbook, e o script fica com um caminho só para o CI e o aparelho. A mutação 3 do BATCH-01 mostrou que o Gradle grava o mesmo instalador (`null` na API 37), então a troca não tira o S1. Quem tira é um instalador confiável (`adb install -i com.android.vending`, mutação 3b).
 - **Script dentro do `script:` da action:** recusado. A action roda cada linha num shell separado, então laços e variáveis não passam de uma linha para outra.
 - **Job do emulador com `needs: build`:** recusado. Dobraria o tempo total e deixaria de reportar resultado quando o build falha.
 
