@@ -193,6 +193,43 @@ jobs:
           fi
           echo "OK: schema do Room igual ao commitado"
 
+      # O banco ficticio "Tap Guard Teste" (TestBanks) so existe no build de debug do app, para o S9 marcar a isca
+      # lookalike (ADR-020, SPEC-021). Procura o nome e o pacote nos dex dos dois APKs: o release nao pode te-los;
+      # o debug precisa te-los (prova que a busca acha a cadeia num dex); e o release precisa ter uma cadeia
+      # sabidamente presente (prova que o dex foi lido). Depende do release sem R8: com ofuscacao, os controles
+      # avisam em vez de passar em silencio.
+      - name: Banco de teste só no APK de debug
+        if: steps.changes.outputs.code == 'true'
+        run: |
+          DEBUG=app/build/outputs/apk/debug/app-debug.apk
+          RELEASE=app/build/outputs/apk/release/app-release-unsigned.apk
+          for APK in "$DEBUG" "$RELEASE"; do
+            if [ ! -f "$APK" ]; then
+              echo "APK nao encontrado: $APK."
+              exit 1
+            fi
+          done
+          count() { unzip -p "$1" 'classes*.dex' | grep -a -c "$2" || true; }
+          FAIL=0
+          for NEEDLE in 'Tap Guard Teste' 'tapguard.testbank'; do
+            if [ "$(count "$RELEASE" "$NEEDLE")" -ne 0 ]; then
+              echo "O APK de release contem '$NEEDLE': o banco ficticio so pode existir no debug (app/src/debug)."
+              FAIL=1
+            fi
+            if [ "$(count "$DEBUG" "$NEEDLE")" -eq 0 ]; then
+              echo "O APK de debug nao contem '$NEEDLE': a busca nao acha o banco ficticio onde ele deveria estar."
+              FAIL=1
+            fi
+          done
+          if [ "$(count "$RELEASE" 'Nubank')" -eq 0 ]; then
+            echo "O APK de release nao contem 'Nubank' (KnownBanks): o dex nao foi lido ou foi ofuscado."
+            FAIL=1
+          fi
+          if [ "$FAIL" -ne 0 ]; then
+            exit 1
+          fi
+          echo "OK: banco ficticio no APK de debug e fora do APK de release"
+
       # So roda se o build passar. Falha se o APK nao existir, em vez de publicar artefato vazio.
       - name: Publica o APK de debug
         if: steps.changes.outputs.code == 'true'
@@ -234,4 +271,12 @@ jobs:
         with:
           name: decoy-full-debug
           path: decoy-app/build/outputs/apk/full/debug/decoy-app-full-debug.apk
+          if-no-files-found: error
+
+      - name: Publica o APK da isca lookalike
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: decoy-lookalike-debug
+          path: decoy-app/build/outputs/apk/lookalike/debug/decoy-app-lookalike-debug.apk
           if-no-files-found: error
