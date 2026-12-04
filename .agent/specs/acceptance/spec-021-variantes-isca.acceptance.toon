@@ -1,10 +1,11 @@
 # TOON v3.0 – Acceptance Criteria
 # SPEC-021 (#16): Robolectric JUnit 4 no decoy-app e no app com valores esperados escritos a mao; passo do CI no dex do release; aparelho na SPEC-022
 # v1.1 (2026-12-02; revisao do architect): AC-013 com o controle ligado na hce e a classe declarada no APK; AC-021 reflexao do DecoyApduService; AC-020 com o Play Protect
+# v1.2 (2026-12-04; contrato emenda 1.5, review do BATCH-03): AC-019 diz que testes de codigo sem API do Android usam JUnit 4 sem Robolectric; AC-017 com o passo do CI que confere o lint de cada variante no check
 
 acceptance:
   feature-ref: FT-021
-  version: 1.1
+  version: 1.2
 
 criteria[21]{id,scenario,given,when,then,priority,business-rule-ref}:
   AC-001,Cinco variantes,decoy-app com a dimensao signals,./gradlew build,Variantes nfcOnly e hce e full e lookalike e hceDisabled em debug e release; testes de unidade e lint nas cinco variantes debug,must-have,BR-001
@@ -23,8 +24,8 @@ criteria[21]{id,scenario,given,when,then,priority,business-rule-ref}:
   AC-014,S9 no debug,Grafo do Hilt do app em debug,Coletor do S9 com anInstalledApp de pacote io.github.valossa515.tapguard.decoy.lookalike e rotulo Banco Tap Guard Teste e depois com o pacote ficticio,BANK_LOOKALIKE para a isca; nada para o pacote ficticio; lista de debug igual a Tap Guard Teste com io.github.valossa515.tapguard.testbank escrita a mao; S1 sem o pacote ficticio,must-have,BR-009
   AC-015,Nome nao imita banco real,BankLookalikeCollector com KnownBanks.apps,Coletar o rotulo Banco Tap Guard Teste,Nenhum sinal (teste valido em debug e release),must-have,BR-009
   AC-016,Release sem o banco ficticio,APKs de debug e release do app depois do ./gradlew build no CI,Passo do CI procura nos classes*.dex,Release sem Tap Guard Teste e sem tapguard.testbank e com Nubank; debug com os dois; TEST_BANK_IN_RELEASE caso contrario; mover o banco para src/main ou src/release derruba o passo,must-have,BR-010
-  AC-017,Qualidade nas pastas novas,Violacao do detekt em src/full e na pasta compartilhada do HCE e em src/testFull e em app/src/debug e app/src/release e app/src/testDebug,./gradlew build,Cada violacao derruba o build; nomes de teste entre crases passam em app/src/testDebug; lint de release do app roda no check,must-have,BR-011
+  AC-017,Qualidade nas pastas novas,Violacao do detekt em src/full e na pasta compartilhada do HCE e em src/testFull e em app/src/debug e app/src/release e app/src/testDebug,./gradlew build,Cada violacao derruba o build; nomes de teste entre crases passam em app/src/testDebug; lint de release do app e lint de debug de cada variante do decoy-app rodam no check (o passo Lint de cada variante no check do CI falha se faltar um),must-have,BR-011
   AC-018,Artefatos no CI,Build verde no job Build e testes,Passos de artefato e verificacao das variantes,decoy-full-debug e decoy-lookalike-debug e decoy-hceDisabled-debug em passos separados com upload-artifact v7.0.2 por SHA e if-no-files-found error; MISSING_ARTIFACT_STEP se faltar um passo,must-have,BR-012
-  AC-019,Forma dos testes,Testes novos,Revisar e trocar um valor de producao (rotulo ou permissao ou atributo do XML ou enabled),Robolectric JUnit 4 com Config sdk 36; valores escritos a mao; a troca derruba o teste; rotulo e pacote da lookalike escritos a mao nos dois modulos com comentario cruzado,must-have,BR-013
+  AC-019,Forma dos testes,Testes novos,Revisar e trocar um valor de producao (rotulo ou permissao ou atributo do XML ou enabled),Robolectric JUnit 4 com Config sdk 36 nos testes que usam API do Android; testes de codigo sem API do Android (como o FictitiousBankNameTest) usam JUnit 4 sem Robolectric; valores escritos a mao; a troca derruba o teste; rotulo e pacote da lookalike escritos a mao nos dois modulos com comentario cruzado,must-have,BR-013
   AC-020,Sinais documentados e documentacao,README e ADR-024 e emendas e secao 11 e SKILLS.md e runbook,Revisar,Tabelas de sinais e score e nivel das tres variantes com e sem S6 e da full com S4 ligado e desligado e da lookalike em debug e release; o que a SPEC-022 confere listado (inclusive o Play Protect); runbook diz como proceder com o Play Protect no aparelho de teste; ktlint e detekt e testes passam,must-have,BR-014
   AC-021,HCE sem estado,Classe DecoyApduService,Ler declaredFields e declaredMethods,Nenhum campo; metodos exatamente processCommandApdu e onDeactivated,must-have,BR-005

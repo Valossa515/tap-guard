@@ -416,7 +416,11 @@ Detalhes em `.agent/plans/spec-021-variantes-isca-architecture.md` e no contrato
 - **Conferência por mutação:** 13 mutações, mais 5 conferências de qualidade. Detalhes em `.agent/plans/spec-021-variantes-isca-tests.md`.
   - Pegas por asserção: 9.
   - Pegas só pelo passo do CI: 3 (o banco em `src/main` ou em `src/release`, e o passo de artefato apagado).
-  - Nenhuma verificação automática pega: 1 (`lintRelease` fora do `check`). Uma violação plantada mostrou que a linha é o que pega um erro de lint só do release.
+  - Nenhuma verificação automática pegava: 1 (`lintRelease` fora do `check`). Uma violação plantada mostrou que a linha é o que pega um erro de lint só do release.
+- **Emenda 1.5 (sugestões 1 e 2 do review):**
+  - o passo "Lint de cada variante no check" do CI confere com `--dry-run` que o `check` roda o lint de debug e o de release do `app` e o lint de debug de cada variante do `decoy-app`. A mutação 6 e uma variante fora do laço do lint saem 1 nele, e o controle sai 0;
+  - o AC-019 diz que os testes de código sem API do Android usam JUnit 4 sem Robolectric;
+  - o passo soma 30 linhas: o BATCH-03 fica com 373 linhas adicionadas (estimativa ~302), e a SPEC-021 com 1099 (estimativa 1110).
 - **Documentação:**
   - README do `decoy-app`;
   - emendas no ADR-020 (banco fictício só no debug, prova pelo dex), no ADR-023 (S9 do `DetectionModule`, detekt e lint do `app`) e no ADR-024 (`lookalike`), e os status do ADR-009 e do ADR-024;

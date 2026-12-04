@@ -89,7 +89,7 @@ A classe, o meta-data e a descrição ficam na pasta compartilhada `src/hceServi
 - Instalada por `adb install`, para simular origem fora da loja. **Não vai para loja nenhuma** (sem assinatura de release, sem publicação) e não deve ir para aparelho de quem não é da equipe.
 - **Play Protect:** pode avisar, bloquear a instalação, desativar ou remover uma variante (a `full` é a mais provável de ser barrada). Use só aparelho de teste e siga o `.agent/runbook.md`; a SPEC-022 registra o que aconteceu com cada variante.
 - `uses-feature android.hardware.nfc` com `required="false"`: instala também em emulador sem NFC. A `full` declara também `android.hardware.telephony` não obrigatório.
-- **Qualidade nas pastas das variantes (ADR-024):** o detekt lê todas as pastas `src/*/kotlin`, e o `decoy-app/detekt.yml` estende às pastas de teste das variantes (`src/test*`) as isenções de teste da configuração padrão. O `check` roda o lint de cada variante em debug (o `lint` sozinho só analisa a variante padrão). O ktlint já cria uma tarefa por pasta.
+- **Qualidade nas pastas das variantes (ADR-024):** o detekt lê todas as pastas `src/*/kotlin`, e o `decoy-app/detekt.yml` estende às pastas de teste das variantes (`src/test*`) as isenções de teste da configuração padrão. O `check` roda o lint de cada variante em debug (o `lint` sozinho só analisa a variante padrão), e o passo "Lint de cada variante no check" do CI falha se faltar uma. O ktlint já cria uma tarefa por pasta.
 
 ## Testes
 
