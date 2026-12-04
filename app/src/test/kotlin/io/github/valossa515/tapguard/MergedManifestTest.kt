@@ -2,10 +2,12 @@ package io.github.valossa515.tapguard
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.content.pm.FeatureInfo
 import android.content.pm.PackageManager
 import androidx.annotation.XmlRes
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,7 +17,8 @@ import org.xmlpull.v1.XmlPullParser
 
 /**
  * Lê o manifesto mesclado do app (o mesmo que vai no APK). `QUERY_ALL_PACKAGES` tem de estar
- * declarada, porque o inventário depende dela. Qualquer permissão ou componente
+ * declarada, porque o inventário depende dela, e `NFC` também, porque o sistema NFC a cobra na consulta do
+ * pagamento padrão (ADR-021); o recurso de NFC fica declarado e não obrigatório (§8). Qualquer permissão ou componente
  * exportado novo precisa de decisão registrada no `.agent/SKILLS.md` e de entrar na lista abaixo
  * na mesma spec. A ligação das regras de backup no manifesto é conferida pelo CI ("Regras do projeto").
  */
@@ -47,6 +50,29 @@ class MergedManifestTest {
         val requested = requestedPermissions()
 
         assertTrue("QUERY_ALL_PACKAGES não declarada", "android.permission.QUERY_ALL_PACKAGES" in requested)
+    }
+
+    @Test
+    fun `nfc permission is requested`() {
+        // Sem ela, isDefaultServiceForCategory lança SecurityException num aparelho com HCE e a
+        // varredura inteira falha (ADR-021). O Robolectric não cobra a permissão; só este teste pega.
+        val requested = requestedPermissions()
+
+        assertTrue("NFC não declarada", "android.permission.NFC" in requested)
+    }
+
+    @Test
+    fun `nfc feature is declared and not required`() {
+        val features =
+            context.packageManager
+                .getPackageInfo(context.packageName, PackageManager.GET_CONFIGURATIONS)
+                .reqFeatures
+                .orEmpty()
+
+        val nfc = features.firstOrNull { it.name == "android.hardware.nfc" }
+
+        assertNotNull("uses-feature android.hardware.nfc ausente", nfc)
+        assertEquals(0, nfc!!.flags and FeatureInfo.FLAG_REQUIRED)
     }
 
     @Test
