@@ -1,0 +1,96 @@
+# TOON v3.0 - Architecture Contract
+# SPEC-022 (#17); revisao do architect em 2026-12-04 depois do merge do PR #87 (permissao NFC no app): sem mudanca de comportamento; ferramentas fixadas (HiltTestRunner com HiltTestApplication; androidx.test runner 1.7.0 e ext-junit 1.3.0; reactivecircus/android-emulator-runner a421e43855164a8197daf9d8d40fe71c6996bb0d v2.38.0); argumento decoys; script .github/scripts/ponta-a-ponta.sh (montar e rodar); job e2e so com codigo alterado; detekt de src/androidTest ja isento pela lista padrao (sem mudanca no app/detekt.yml)
+# Estimativa pelos arquivos: BATCH-01 cerca de 460 (191 de codigo e configuracao e CI mais 215 de testes mais 54 de margem) e BATCH-02 cerca de 385; spec emenda 1.1 com estimate-lines 845 (era 795)
+# BATCH-02 e detalhado quando o batch comecar (como nas SPEC-020 e SPEC-021). Pacote io/github/valossa515/tapguard do app abreviado como .../tapguard
+
+contract:
+  feature-ref: FT-022
+  version: 1.0
+
+layers:
+  build:
+    files[3]{path,action,description}:
+      gradle/libs.versions.toml,modify,BATCH-01 tarefa 1: versoes testRunner = 1.7.0 e testExtJunit = 1.3.0; bibliotecas androidx-test-runner (androidx.test:runner) e androidx-test-ext-junit (androidx.test.ext:junit); nenhuma versao literal fora do catalogo
+      app/build.gradle.kts,modify,BATCH-01 tarefa 1: testInstrumentationRunner = io.github.valossa515.tapguard.HiltTestRunner no defaultConfig com comentario (HiltTestApplication para @HiltAndroidTest; SPEC-022); androidTestImplementation de junit4 e androidx-test-runner e androidx-test-ext-junit e hilt-android-testing e kotlinx-coroutines-test; kspAndroidTest(hilt-compiler); detekt e app/detekt.yml sem mudanca (fileTree ja le src/androidTest e a lista padrao ja isenta **/androidTest/**)
+      .github/workflows/ci.yml,modify,BATCH-01 tarefa 3: job e2e (name Ponta a ponta; runs-on ubuntu-latest; timeout-minutes 45; strategy fail-fast false e matrix api-level [26 e 31 e 34]); passos: Checkout (actions/checkout@v4 com fetch-depth 2); Detecta se o PR muda codigo (id changes; mesma regra e mesma lista de documentacao do job build; comentario dizendo que repete a do Build e testes); Valida o wrapper do Gradle (mesmo SHA); JDK 21 (mesma action e cache gradle); Liga o KVM (regra udev 99-kvm4all); Monta o app e o APK de teste e as iscas (bash .github/scripts/ponta-a-ponta.sh montar); Testes instrumentados no emulador (reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0 com api-level da matriz e target google_apis e arch x86_64 e script bash .github/scripts/ponta-a-ponta.sh rodar); Publica os relatorios do emulador (upload-artifact cf430e030ddbb5b0abf93d22962f4752f3646cd9 v7.0.2; if always() e code == true; name e2e-reports-api-<api>; path app/build/reports/androidTests/connected/ e app/build/outputs/androidTest-results/connected/; if-no-files-found warn); todos os passos depois da deteccao com if code == true; comentario no topo do job (iscas por adb install que da o S1; nao obrigatorio na ruleset ate ficar estavel; SPEC-022); BATCH-02 acrescenta o filtro dos testes de aparelho se o script nao bastar
+  app:
+    files[2]{path,action,description}:
+      app/src/androidTest/kotlin/.../tapguard/HiltTestRunner.kt,create,BATCH-01 tarefa 1: class HiltTestRunner : AndroidJUnitRunner() com newApplication(cl e className e context) que chama super.newApplication com HiltTestApplication::class.java.name; KDoc (por que; testInstrumentationRunner no build.gradle.kts)
+      .github/scripts/ponta-a-ponta.sh,create,BATCH-01 tarefa 2: bash com set -euo pipefail; LF; comandos montar e rodar [variantes]; variantes lidas dos create(...) de productFlavors do decoy-app com o mesmo awk dos passos do CI (falha se nenhuma); montar: ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest e :decoy-app:assemble<Variante>Debug de cada variante; rodar: variantes do argumento (separadas por virgula; nome fora dos create(...) falha) ou todas; para cada uma o APK decoy-app/build/outputs/apk/<variante>/debug/decoy-app-<variante>-debug.apk (ausente falha dizendo para rodar montar) instalado com ${ADB:-adb} install -r; depois ./gradlew --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.decoys=<variantes>; uso e comando desconhecido com mensagem e saida 2; comentario no topo (adb install da o S1 como no runbook; usado pelo CI e pelo roteiro; ADB para o Windows)
+  tests:
+    files[2]{path,action,description}:
+      app/src/androidTest/kotlin/.../tapguard/scan/DecoyVariant.kt,create,BATCH-01 tarefa 4: enum DecoyVariant(flavor e packageName e expected e forbidden e baseScore e level) com as cinco iscas escritas a mao (nfcOnly .decoy.nfconly S1 S2 nunca S3 S4 S5 S7 S8 S9 45 YELLOW; hce .decoy.hce S1 S2 S3 nunca S4 S5 S7 S8 S9 65 RED; hceDisabled .decoy.hcedisabled S1 S2 S3 nunca S4 S5 S7 S8 S9 65 RED; full .decoy.full S1 S2 S3 S5 S8 nunca S4 S7 S9 85 RED; lookalike .decoy.lookalike S1 S2 S9 nunca S3 S4 S5 S7 S8 65 RED); funcao expectedDecoys(argumento) que le decoys (virgula; em branco ou ausente = as cinco; nome desconhecido lanca IllegalArgumentException com o nome); KDoc com os valores do plano e o comentario cruzado do rotulo da lookalike (LookalikeManifestTest e TestBanksTest)
+      app/src/androidTest/kotlin/.../tapguard/scan/DecoyScanTest.kt,create,BATCH-01 tarefa 4: @HiltAndroidTest @RunWith(AndroidJUnit4::class); HiltAndroidRule; @Inject ScanDevice; um teste por variante em camelCase; cada um: assumeTrue se a variante esta fora do argumento decoys (mensagem com o nome); varredura MANUAL em runTest; a isca tem de aparecer no relatorio (assertNotNull com mensagem que nomeia a variante e o pacote e diz para instalar por adb); sinais contem expected e nao contem forbidden; nivel igual; score igual a min(100 e baseScore + 10 se S6); instalador em null ou com.android.shell; Log.i com a tag TapGuardE2E da variante e do instalador e da API (Build.VERSION.SDK_INT); nunca loga outro app
+  docs:
+    files[8]{path,action,description}:
+      .agent/plans/spec-022-ponta-a-ponta.md,modify,BATCH-01: estimativa revista (845; BATCH-01 460); isencao do detekt ja existente; script; execucao do BATCH-01 com o resultado do emulador local; BATCH-02: matriz e resultados
+      .agent/plans/spec-022-ponta-a-ponta-tests.md,create,BATCH-01: plano de testes (escopo e cenarios e mutacoes planejadas e resultados); BATCH-02 acrescenta
+      .agent/specs/features/spec-022-ponta-a-ponta.spec.toon,modify,BATCH-01: emenda 1.1 (estimate-lines 845; ferramentas fixadas e detekt sem mudanca em assumptions; batches 460 e 385)
+      .agent/runbook.md,modify,BATCH-01: How to Test instrumentados no lugar do TODO (montar e rodar pelo script; ADB no Windows; argumento decoys; relatorios); troubleshooting do emulador (variante esperada nao instalada; APK de outra chave); BATCH-02: roteiro do aparelho e cuidados
+      app/README.md,modify,BATCH-01: testes instrumentados (runner; DecoyScanTest; argumento decoys; script; job Ponta a ponta); BATCH-02: casos e aparelho
+      .agent/SKILLS.md,modify,BATCH-01: versoes de androidx.test runner e ext-junit; instrumented tests (HiltTestRunner; argumento decoys; script; job e2e com a action por SHA; detekt ja isenta androidTest); BATCH-02 completa
+      .agent/project-reference.md e .agent/context.md,modify,BATCH-01: job Ponta a ponta e testes instrumentados; BATCH-02: SPEC-022 e Etapa 2 concluidas
+      .agent/decisions.md e docs/especificacao.md e decoy-app/README.md,modify,BATCH-02: notas de resultado nos ADR-016 a ADR-021 e ADR-024 e status do ADR-009; secao 11; o que a SPEC-022 conferiu
+
+migrations[0]:
+
+dependencies:
+  uses[8]:
+    ScanDevice e ScanTrigger e ScanReport e ScannedApp e Signal e RiskLevel do core-domain
+    DetectionModule e InventoryModule e DispatchersModule e ClockModule do app e DataModule e RepositoryModule do core-data (grafo real)
+    TestBanks de debug do app (S9 da lookalike)
+    hilt-android-testing e hilt-compiler e junit4 e kotlinx-coroutines-test do catalogo (ja usados em testImplementation)
+    awk dos create(...) dos passos APK de cada variante da isca publicado e Lint de cada variante no check
+    passo Detecta se o PR muda codigo do job build (mesma regra)
+    actions/checkout@v4 e actions/setup-java@v4 e gradle/actions/wrapper-validation 8da46b539cd8fe6ab27ca75128919a18d757604c e actions/upload-artifact cf430e030ddbb5b0abf93d22962f4752f3646cd9 ja usados no ci.yml
+    APKs de debug das cinco variantes do decoy-app (SPEC-020 e SPEC-021)
+  introduces[3]:
+    androidx.test:runner 1.7.0 (androidTestImplementation; aprovado pelo usuario em 2026-12-04)
+    androidx.test.ext:junit 1.3.0 (androidTestImplementation; aprovado pelo usuario em 2026-12-04)
+    reactivecircus/android-emulator-runner a421e43855164a8197daf9d8d40fe71c6996bb0d v2.38.0 (so no CI; aprovado pelo usuario em 2026-12-04)
+
+test-strategy:
+  unit-tests:
+    - target: expectedDecoys (DecoyVariant.kt; exercitada pelo DecoyScanTest)
+      scenarios[1]:
+        blank-or-absent-argument-expects-the-five-decoys-and-unknown-name-fails-AC-010
+  integration-tests:
+    - target: DecoyScanTest (app/src/androidTest; instrumentado; BATCH-01)
+      type: instrumented
+      scenarios[6]:
+        nfc-only-is-yellow-with-s1-and-s2-AC-002
+        hce-is-red-with-s1-s2-and-s3-and-never-s7-AC-001
+        hce-disabled-is-red-with-s3-from-the-disabled-service-AC-003
+        full-is-red-with-s1-s2-s3-s5-and-s8-without-s4-AC-006
+        lookalike-is-red-with-s9-in-the-debug-build-AC-008
+        every-decoy-has-s1-and-the-adb-installer-and-an-expected-decoy-not-installed-fails-AC-009-AC-010
+    - target: HceCasesTest e FullAccessibilityScanTest e DeviceScanTest (app/src/androidTest; BATCH-02; detalhados no inicio do batch)
+      type: instrumented
+      scenarios[6]:
+        hce-service-disabled-by-pm-keeps-s3-and-is-restored-AC-004
+        hce-app-disabled-by-pm-disable-user-keeps-s3-and-is-restored-AC-005
+        full-with-the-decoy-appended-to-the-accessibility-key-has-s4-and-the-key-is-restored-AC-007
+        store-banks-and-wallets-are-green-on-the-device-AC-012
+        imitator-with-each-real-bank-label-gets-s9-AC-013
+        first-scan-on-the-device-takes-at-most-five-seconds-AC-014
+    - target: ci.yml job e2e
+      type: ci-job
+      scenarios[2]:
+        matrix-26-31-34-installs-the-decoys-by-adb-and-runs-the-instrumented-tests-AC-011
+        documentation-only-pr-skips-the-heavy-steps-and-the-job-passes-AC-011
+    - target: roteiro do runbook (BATCH-02)
+      type: manual
+      scenarios[3]:
+        device-script-with-expected-and-actual-result-per-step-AC-015
+        device-returned-to-its-initial-state-the-same-day-AC-016
+        matrix-and-divergences-documented-AC-017
+    - target: ./gradlew build
+      type: build
+      scenarios[1]:
+        ktlint-and-detekt-cover-src-android-test-and-tests-pass-AC-018
+  excluded[5]{target,reason}:
+    HiltTestRunner,Sem logica: so devolve o nome do HiltTestApplication; um runner errado faz todo teste instrumentado falhar
+    Lint de src/androidTest,O AGP nao analisa testes no lint por padrao; ktlint e detekt cobrem
+    APIs 26 e 31 e 34 no Windows,Sem sdkmanager nesta maquina; rodam no job e2e quando o batch for enviado; localmente so a API 37 do AVD existente
+    full no A54 e lookalike no release em aparelho e conferencias nao conferidas da matriz,Decisoes do usuario e motivos no plano (C-06 a C-08 no A54 e C-10 e C-19 e C-22 e C-25 a C-28)
+    Correcao de divergencias,BR-013: so registro com o ADR e a spec a rever

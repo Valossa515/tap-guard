@@ -1,0 +1,26 @@
+# TOON v3.0 – Acceptance Criteria
+# SPEC-022 (#17): testes instrumentados JUnit 4 no app (debug) com o ScanDevice real nos emuladores do CI (APIs 26 31 34) e no A54; roteiro manual no runbook; valores esperados escritos a mao
+
+acceptance:
+  feature-ref: FT-022
+  version: 1.0
+
+criteria[18]{id,scenario,given,when,then,priority,business-rule-ref}:
+  AC-001,hce vermelha,hce instalada por adb install no emulador (API 26 e 31 e 34) e no A54 com o PR da permissao NFC,Rodar a varredura do teste instrumentado,Sinais contem S1 S2 S3 e nao contem S4 S5 S7 S8 S9; score 65 ou 75 conforme o S6; nivel RED; SIGNALS_MISMATCH caso contrario,must-have,BR-002
+  AC-002,nfcOnly amarela,nfcOnly instalada por adb install no emulador e no A54,Rodar a varredura,Sinais contem S1 S2 e nao contem S3 S4 S5 S7 S8 S9; score 45 ou 55; nivel YELLOW,must-have,BR-002
+  AC-003,Caso 1 da #17,hceDisabled instalada por adb install (servico desligado no manifesto) no emulador e no A54,Rodar a varredura,Sinais contem S1 S2 S3 e nao contem S7; score 65 ou 75; nivel RED,must-have,BR-002
+  AC-004,Caso 2 da #17,hce instalada e o servico DecoyApduService desligado por pm disable,Rodar a varredura e devolver o estado,S3 presente; nivel RED; depois do teste o servico volta ligado; STATE_NOT_RESTORED caso contrario,must-have,BR-004
+  AC-005,Caso 3 da #17,hce instalada e o app desligado por pm disable-user,Rodar a varredura e devolver o estado,O app aparece no relatorio com S3; depois do teste o app volta ligado,must-have,BR-004
+  AC-006,full sem S4,full instalada por adb install no emulador com a acessibilidade desligada,Rodar a varredura,Sinais contem S1 S2 S3 S5 S8 e nao contem S4 S7 S9; score 85 ou 95; nivel RED,must-have,BR-002
+  AC-007,full com S4,full instalada no emulador e o servico da isca acrescentado a enabled_accessibility_services sem substituir a lista,Rodar a varredura e devolver a chave,Sinais contem S4; score 100; depois do teste a chave e igual ao valor anterior; STATE_NOT_RESTORED caso contrario,must-have,BR-005
+  AC-008,lookalike com S9,lookalike instalada por adb install e o Tap Guard de debug no emulador e no A54,Rodar a varredura,Sinais contem S1 S2 S9 e nao contem S3 S4 S5 S7 S8; score 65 ou 75; nivel RED,must-have,BR-002
+  AC-009,Instalador e S1,Cada isca instalada por adb install,Ler installerPackageName no relatorio,S1 em toda isca; instalador null ou com.android.shell registrado por API,must-have,BR-001
+  AC-010,Variante ausente,Argumento da instrumentacao com uma variante que nao esta instalada,Rodar os testes,Teste falha com mensagem que nomeia a variante; DECOY_NOT_INSTALLED; nenhum teste pulado em silencio,must-have,BR-003
+  AC-011,Job Ponta a ponta,PR para main que muda codigo,Rodar o CI,Job com matriz 26 31 34 monta as iscas e as instala por adb e roda connectedDebugAndroidTest sem os testes de aparelho e publica os relatorios; num PR so de documentacao os passos pesados sao pulados e o job passa; actions fixadas por SHA; EMULATOR_JOB_FAILED se falhar,must-have,BR-008
+  AC-012,Loja verde no A54,A54 com bancos ou carteiras da lista instalados por loja confiavel,Rodar os testes de aparelho,Todos verdes; STORE_APP_NOT_GREEN caso contrario; saida sem lista dos apps do aparelho,must-have,BR-006
+  AC-013,Rotulos reais no A54,A54 com bancos da KnownBanks instalados,Montar um imitador com o rotulo real de cada um e pacote ficticio e coletar o S9,Cada imitador ganha S9; registro so da contagem e da marca e do rotulo de cada divergencia; REAL_LABEL_NOT_MATCHED caso contrario,must-have,BR-007
+  AC-014,Tempo no A54,A54 logo depois de instalar o Tap Guard de debug e as quatro iscas,Rodar so o teste de tempo a frio,Primeira varredura em ate 5 s; tempo e numero de apps e tempo por app registrados; 300 apps registrado como nao conferido; SCAN_TOO_SLOW acima de 5 s,must-have,BR-006
+  AC-015,Roteiro manual,Runbook com a secao do teste ponta a ponta no aparelho,Executar no A54 e no emulador local,Cada passo com resultado esperado e real; tabela com data e aparelho e versoes; Play Protect por variante; dumpsys nfc com a hce registrada e a hceDisabled ausente; papel de carteira lido; NFC desligado sem falha; tela de acessibilidade da full no emulador; full nunca no A54,must-have,BR-010
+  AC-016,Aparelho devolvido,A54 depois do roteiro,Conferir o fim do roteiro,Iscas e Tap Guard de debug e APK de teste desinstalados no mesmo dia; nenhuma isca enviada para analise; Play Protect e Verificar apps por USB e NFC e lista de acessibilidade iguais ao inicio; pagamento padrao nao trocado,must-have,BR-011
+  AC-017,Matriz e divergencias,Plano e runbook,Revisar,Cada conferencia pendente desde a SPEC-013 com onde e como foi conferida ou nao conferida com o motivo; cada divergencia com o ADR e a spec a rever e sem correcao nesta spec,must-have,BR-013
+  AC-018,Qualidade e documentacao,Codigo e testes do batch,./gradlew build e revisao,ktlint e detekt (inclusive src/androidTest) e lint e testes passam; runbook e READMEs e notas nos ADRs e secao 11 e SKILLS.md e context e project-reference atualizados; SPEC-022 e Etapa 2 concluidas no plano,must-have,BR-014
