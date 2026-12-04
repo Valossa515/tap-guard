@@ -9,7 +9,7 @@ Aplicativo Tap Guard: telas, navegação, vigia agendada, notificações e inje�
 - **Módulos:** `core-domain`, `core-detection`, `core-nfc` e `core-data`.
 - **Plugins:** `com.android.application` (Kotlin embutido do AGP 9), `org.jetbrains.kotlin.plugin.compose`, `org.jetbrains.kotlin.plugin.serialization`, ktlint e detekt (com `detekt.yml` deste módulo).
 - **Bibliotecas:** Compose BOM 2026.09.00 (Material 3), `activity-compose` 1.13.0, `navigation-compose` 2.10.2 (traz o `kotlinx-serialization-core` usado pelas rotas tipadas).
-- **Testes:** JUnit 4, Robolectric 4.18, `androidx.test:core` 1.7.0 e `ui-test-junit4` (do BOM); desde a SPEC-018, `hilt-android-testing` 2.60.1 (com `kspTest(hilt-compiler)`), `kotlinx-coroutines-test` 1.11.0 e as fixtures do domínio (`testFixtures(project(":core-domain"))`). Tudo em `src/test`, sem aparelho.
+- **Testes:** JUnit 4, Robolectric 4.18, `androidx.test:core` 1.7.0 e `ui-test-junit4` (do BOM); desde a SPEC-018, `hilt-android-testing` 2.60.1 (com `kspTest(hilt-compiler)`), `kotlinx-coroutines-test` 1.11.0 e as fixtures do domínio (`testFixtures(project(":core-domain"))`). Em `src/test`, sem aparelho. Desde a SPEC-022, os instrumentados em `src/androidTest`: `androidx.test:runner` 1.7.0, `androidx.test.ext:junit` 1.3.0, JUnit 4, `hilt-android-testing` (com `kspAndroidTest(hilt-compiler)`) e `kotlinx-coroutines-test`.
 - **applicationId e namespace:** `io.github.valossa515.tapguard` · minSdk 26 · targetSdk 36 · **compileSdk 37** (ADR-013).
 
 ## Estrutura
@@ -101,6 +101,19 @@ Nada sai do aparelho por backup (RNF-01):
 - Composables podem ter nome em PascalCase: `.editorconfig` (ktlint) e `detekt.yml` (detekt) ignoram a regra de nome de função só para `@Composable`.
 - Providers do Hilt (`@Provides`) ficam fora da `LongParameterList` do detekt (`detekt.yml`, SPEC-018): o provider do `ScanDevice` recebe as 6 dependências do que constrói. Uma função comum de 6 parâmetros continua recusada, e `@Suppress` continua proibido.
 
+## Testes instrumentados (SPEC-022)
+
+- **Runner:** `HiltTestRunner` (`src/androidTest/.../HiltTestRunner.kt`, ligado em `testInstrumentationRunner`) sobe o processo com o `HiltTestApplication`, que o `@HiltAndroidTest` exige.
+- **`DecoyScanTest`:** o `ScanDevice` do grafo real (inventário real, os nove coletores, o motor e o Room do app) varre o aparelho e confere cada isca do `decoy-app` instalada por `adb install`:
+  - os sinais esperados e os proibidos;
+  - o nível;
+  - o score (com ou sem o S6);
+  - o instalador `null` ou `com.android.shell`, com o S1.
+  Os valores ficam escritos à mão no `DecoyVariant`. Roda no build de debug, o único com o banco fictício da `lookalike`.
+- **Argumento `decoys`:** variantes esperadas, separadas por vírgula. Ausente: as cinco. Variante fora do argumento: ignorada com o motivo. Esperada e não instalada: falha. Nome desconhecido: falha.
+- **Como rodar:** `bash .github/scripts/ponta-a-ponta.sh montar` e `... rodar [variantes]` (runbook › How to Test). O job "Ponta a ponta" do CI roda o mesmo script nas APIs 26, 31 e 34.
+- **detekt e ktlint:** os dois leem `src/androidTest`. As regras de nome e de número mágico já isentam `**/androidTest/**` pela lista padrão repetida no `detekt.yml`.
+
 ## Comandos
 
 ```bash
@@ -108,4 +121,5 @@ Nada sai do aparelho por backup (RNF-01):
 ./gradlew :app:testDebugUnitTest   # navegação, níveis, tema, cores, manifesto, grafo do Hilt e varredura ponta a ponta (Robolectric)
 ./gradlew :app:assembleDebug
 ./gradlew :app:installDebug        # instala no aparelho ou emulador conectado
+bash .github/scripts/ponta-a-ponta.sh montar && bash .github/scripts/ponta-a-ponta.sh rodar   # instrumentados com as iscas
 ```

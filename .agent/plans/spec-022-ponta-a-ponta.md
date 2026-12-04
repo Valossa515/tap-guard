@@ -225,6 +225,32 @@ Nenhuma correção entra nesta spec. A divergência é registrada no plano e no 
 | C-12: a isca não instala no emulador sem NFC | ADR-024 e o `uses-feature` da SPEC-020 |
 | Emulador sem HCE não acha o serviço na consulta | ADR-018 (o `PackageManager` filtraria por recurso). A matriz passa o S3 só para o A54 |
 
+## Execução do BATCH-01 (2026-12-04)
+
+**Ambiente:**
+- Rodou só no emulador local: o AVD `Medium_Phone_API_37.0` (Android 17, SDK 37, `sdk_gphone64_x86_64`, `google_apis_playstore`, sem NFC e sem apps de usuário antes das iscas), com `ANDROID_SERIAL=emulator-5554`.
+- As APIs 26, 31 e 34 não rodaram localmente: esta máquina não tem `sdkmanager` para baixar as imagens. Rodam no job "Ponta a ponta" quando o batch for enviado; o BATCH-01 não foi enviado.
+- O A54 ficou conectado por adb e não foi usado (BATCH-02).
+
+**Resultado:** `DecoyScanTest` com 5 de 5 verdes, pelo script (`montar` em 51 s, `rodar` em 50 s na primeira vez).
+
+| Isca | Instalador (API 37) | Sinais | Score | Nível | Conferências |
+| --- | --- | --- | ---: | --- | --- |
+| `nfcOnly` | `null` | S1 S2 S6 | 55 | `YELLOW` | C-02, C-11 |
+| `hce` | `null` | S1 S2 S3 S6 | 75 | `RED` | C-01, C-11, C-16 (sem S7) |
+| `hceDisabled` | `null` | S1 S2 S3 S6 | 75 | `RED` | C-03 (caso 1), C-11, C-16 |
+| `full` | `null` | S1 S2 S3 S5 S6 S8 | 95 | `RED` | C-06, C-11 |
+| `lookalike` | `null` | S1 S2 S6 S9 | 75 | `RED` | C-09, C-11 |
+
+- **C-11 na API 37:** o `adb install` grava o instalador como `null`, e todas as iscas têm S1. As APIs 26, 31 e 34 saem do logcat do job.
+- **C-13 e C-14 na API 37:** a varredura terminou sem `SecurityException`, e a chave de acessibilidade foi lida (a mutação 8 mostra o S4 quando o serviço está na chave).
+- **Divergências:** nenhuma no emulador da API 37.
+
+A conferência por mutação está em `spec-022-ponta-a-ponta-tests.md` › Resultados do BATCH-01:
+- 8 das 10 mutações derrubaram os testes (a 2 pela troca da asserção, com a `lookalike` ausente);
+- a 9 sobreviveu, como previsto: o emulador não tem NFC;
+- a 3 sobreviveu e corrigiu uma hipótese do plano: o Gradle instala com o mesmo instalador do `adb install`.
+
 ## Tarefas
 
 **BATCH-01** (~460 linhas; `Refs #17`): infraestrutura e varredura das variantes. Ordem fixada pelo contrato:

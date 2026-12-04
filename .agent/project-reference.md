@@ -16,7 +16,7 @@
 | **Build tool** | Gradle 9.7.0 (wrapper) com Kotlin DSL e catálogo de versões (`gradle/libs.versions.toml`), monorepo de seis módulos. Sem `build-logic` nem plugins de convenção: cada módulo declara a própria configuração |
 | **Runtime version** | `minSdk` 26 (Android 8.0), `targetSdk` 36, `compileSdk` 37 (ADR-013). Kotlin 2.4.21, AGP 9.3.3 (Kotlin embutido nos módulos Android), JDK 21 (toolchain de todos os módulos, daemon do Gradle e CI) |
 | **Source root** | `<módulo>/src/main/kotlin`. Com código: `app` (pacote `io.github.valossa515.tapguard`), `core-data` (pacote `io.github.valossa515.tapguard.core.data`), `core-domain` (pacote `io.github.valossa515.tapguard.core.domain`) `core-detection` (pacote `io.github.valossa515.tapguard.core.detection`, desde a SPEC-011) e `decoy-app` (pacote `io.github.valossa515.tapguard.decoy`, desde a SPEC-020; recursos e testes também em `src/<variante>` e `src/test<Variante>`). Ainda vazio: `core-nfc` |
-| **Test root** | `<módulo>/src/test/kotlin`: teste de fumaça por módulo; no `app`, testes Robolectric de navegação, níveis, tema, cores, manifesto, grafo do Hilt e varredura ponta a ponta (SPEC-018); no `core-data`, DAOs, migração, preferências, repositório de varreduras e Hilt; no `core-domain`, modelos e máscara de sinais (JUnit 5, sem teste de fumaça); no `core-detection`, inventário de apps nas APIs 26, 28, 30, 33 e 36 e manifesto da biblioteca (Robolectric, sem teste de fumaça) |
+| **Test root** | `<módulo>/src/test/kotlin`: teste de fumaça por módulo; no `app`, testes Robolectric de navegação, níveis, tema, cores, manifesto, grafo do Hilt e varredura ponta a ponta (SPEC-018); `app/src/androidTest/kotlin` (SPEC-022): `HiltTestRunner` e a varredura real das iscas (`DecoyScanTest`), por `.github/scripts/ponta-a-ponta.sh`; no `core-data`, DAOs, migração, preferências, repositório de varreduras e Hilt; no `core-domain`, modelos e máscara de sinais (JUnit 5, sem teste de fumaça); no `core-detection`, inventário de apps nas APIs 26, 28, 30, 33 e 36 e manifesto da biblioteca (Robolectric, sem teste de fumaça) |
 
 ### Problem & Purpose
 - Golpistas convencem a vítima a instalar um APK fora da loja, encostar o cartão no celular e digitar a senha. O app retransmite o cartão para um comparsa, que paga ou saca.
@@ -290,7 +290,7 @@ Ainda planejadas (versões definidas na spec que as introduzir):
 | Compose UI Test | Testes de interface |
 | ktlint, detekt | Qualidade |
 
-Actions do CI (fora do catálogo, em `.github/workflows/ci.yml`): `actions/checkout@v4`, `actions/setup-java@v4`, `gradle/actions/wrapper-validation` v6.4.1 (`8da46b5…`) e `actions/upload-artifact` v7.0.2 (`cf430e0…`); as duas últimas por SHA.
+Actions do CI (fora do catálogo, em `.github/workflows/ci.yml`): `actions/checkout@v4`, `actions/setup-java@v4`, `gradle/actions/wrapper-validation` v6.4.1 (`8da46b5…`) `actions/upload-artifact` v7.0.2 (`cf430e0…`) e, no job "Ponta a ponta" (SPEC-022), `reactivecircus/android-emulator-runner` v2.38.0 (`a421e43…`); as três últimas por SHA. Testes instrumentados: `androidx.test:runner` 1.7.0 e `androidx.test.ext:junit` 1.3.0, no catálogo.
 
 ---
 
@@ -322,7 +322,7 @@ Actions do CI (fora do catálogo, em `.github/workflows/ci.yml`): `actions/check
 ./gradlew :core-domain:koverXmlReport    # relatório em core-domain/build/reports/kover/report.xml
 ```
 
-O CI publica o APK de debug do `app` como artefato `app-debug` em cada run do job "Build e testes".
+O CI publica o APK de debug do `app` como artefato `app-debug` em cada run do job "Build e testes". O job "Ponta a ponta" (SPEC-022) publica `e2e-reports-api-<api>` (relatório e logcat dos testes instrumentados) para cada API da matriz; ainda não é obrigatório.
 
 O app isca é instalado com `adb install` para simular origem fora da loja (especificação, seção 11).
 
