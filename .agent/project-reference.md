@@ -9,7 +9,7 @@
 | Field | Value |
 |-------|-------|
 | **Name** | `tap-guard` (repositório). Nome de exibição em português: em aberto (especificação, seção 13) |
-| **Application id** | `app`: `io.github.valossa515.tapguard`; `decoy-app`: base `io.github.valossa515.tapguard.decoy` (ADR-011), com sufixo por variante: `…decoy.nfconly`, `…decoy.hce`, `…decoy.hcedisabled`, `…decoy.full` (ADR-024) |
+| **Application id** | `app`: `io.github.valossa515.tapguard`; `decoy-app`: base `io.github.valossa515.tapguard.decoy` (ADR-011), com sufixo por variante: `…decoy.nfconly`, `…decoy.hce`, `…decoy.hcedisabled`, `…decoy.full`, `…decoy.lookalike` (ADR-024) |
 | **Description** | App Android que avisa o usuário comum quando há no aparelho um app com o perfil dos usados em golpes de retransmissão de cartão por NFC, e ensina por que nenhum banco pede para encostar o cartão no celular |
 | **Type** | App Android (sem backend). Projeto Gradle desde a SPEC-001; desde a SPEC-003 o app abre, com tema, componente de nível e nove telas vazias; desde a SPEC-004 tem Hilt, banco Room e DataStore (infraestrutura, sem regra); desde a SPEC-010, os modelos e contratos do domínio no `core-domain` (sem implementação); desde a SPEC-018 (concluída), a varredura completa (inventário, nove coletores, motor, gravação com retenção) ligada no Hilt do `app`, ainda sem tela |
 | **Stack** | Kotlin, Jetpack Compose, Material 3, Navigation Compose, corrotinas e Flow, Hilt, Room, DataStore, WorkManager **(planned)** |
@@ -36,7 +36,7 @@
 
 - **Style:** monorepo Gradle multimódulo; lógica de detecção isolada em módulos sem interface gráfica (para virar SDK depois sem reescrita). Dentro do `app`: camadas Interface → Domínio (casos de uso dos `core-*`) → Dados (repositórios do `core-data`).
 - **Packaging:** por módulo de capacidade (`core-domain`, `core-detection`, `core-nfc`, `core-data`). Pacotes por assunto dentro de cada módulo: `core-domain` em `inventory`, `signal`, `risk`, `scan` e `card` (SPEC-010); `core-data` em `database`, `database.entity`, `database.dao`, `settings`, `di` (SPEC-004) e `repository` (SPEC-018); `app` em `navigation`, `ui.components`, `ui.theme` e uma pasta por tela.
-- **Base package / application id:** `io.github.valossa515.tapguard` (decidido na SPEC-001, ADR-011). Namespaces: `…tapguard.core.domain`, `.core.detection`, `.core.nfc`, `.core.data`; `app` = `io.github.valossa515.tapguard`; `decoy-app` = `io.github.valossa515.tapguard.decoy` (namespace e applicationId base; cada variante instala com sufixo: `.nfconly`, `.hce`; ADR-024).
+- **Base package / application id:** `io.github.valossa515.tapguard` (decidido na SPEC-001, ADR-011). Namespaces: `…tapguard.core.domain`, `.core.detection`, `.core.nfc`, `.core.data`; `app` = `io.github.valossa515.tapguard`; `decoy-app` = `io.github.valossa515.tapguard.decoy` (namespace e applicationId base; cada variante instala com sufixo: `.nfconly`, `.hce`, `.hcedisabled`, `.full`, `.lookalike`; ADR-024).
 
 ### Layer Map
 
@@ -46,7 +46,7 @@
 | Domínio | `core-domain` (Kotlin puro) | Modelos (app, sinal, score, nível), motor de score, interfaces dos coletores |
 | Adaptadores de plataforma | `core-detection`, `core-nfc` | Coletores de sinais sobre as APIs do Android e caso de uso de varredura; leitura EMV e parser TLV |
 | Dados | `core-data` | Banco local (Room), preferências (DataStore), repositórios, histórico |
-| Alvo de teste | `decoy-app` | App isca inofensivo com o perfil de um app de golpe; variantes `nfcOnly` (S1 e S2, amarela) e `hce` (S1, S2 e S3, vermelha) desde a SPEC-020; `hceDisabled` (o serviço de HCE desligado no manifesto; S1, S2 e S3, vermelha) e `full` (HCE, acessibilidade que não faz nada, sobreposição e SMS só declarados; S1, S2, S3, S5 e S8, vermelha; S4 com a acessibilidade ligada à mão) desde a SPEC-021 |
+| Alvo de teste | `decoy-app` | App isca inofensivo com o perfil de um app de golpe; variantes `nfcOnly` (S1 e S2, amarela) e `hce` (S1, S2 e S3, vermelha) desde a SPEC-020; `hceDisabled` (o serviço de HCE desligado no manifesto; S1, S2 e S3, vermelha) e `full` (HCE, acessibilidade que não faz nada, sobreposição e SMS só declarados; S1, S2, S3, S5 e S8, vermelha; S4 com a acessibilidade ligada à mão) e `lookalike` ("Banco Tap Guard Teste", parecido com o banco fictício "Tap Guard Teste" que só o debug do `app` conhece; S1, S2 e S9, vermelha no debug; S1 e S2, amarela no release) desde a SPEC-021 (concluída) |
 
 ### External Integrations
 

@@ -21,11 +21,12 @@ adb shell am start -n io.github.valossa515.tapguard/.MainActivity
 
 # app isca (ADR-024): um APK por variante; instalar por adb simula a origem fora da loja (S1)
 # (só em aparelho de teste; se o Play Protect avisar ou barrar, ver "App isca e Play Protect" abaixo)
-./gradlew :decoy-app:assembleNfcOnlyDebug :decoy-app:assembleHceDebug :decoy-app:assembleHceDisabledDebug :decoy-app:assembleFullDebug
+./gradlew :decoy-app:assembleNfcOnlyDebug :decoy-app:assembleHceDebug :decoy-app:assembleHceDisabledDebug :decoy-app:assembleFullDebug :decoy-app:assembleLookalikeDebug
 adb install decoy-app/build/outputs/apk/nfcOnly/debug/decoy-app-nfcOnly-debug.apk
 adb install decoy-app/build/outputs/apk/hce/debug/decoy-app-hce-debug.apk
 adb install decoy-app/build/outputs/apk/hceDisabled/debug/decoy-app-hceDisabled-debug.apk
 adb install decoy-app/build/outputs/apk/full/debug/decoy-app-full-debug.apk
+adb install decoy-app/build/outputs/apk/lookalike/debug/decoy-app-lookalike-debug.apk   # S9 só com o Tap Guard de debug (abaixo)
 # conferir que o serviço de HCE da hceDisabled ficou desligado (enabled=false)
 adb shell dumpsys package io.github.valossa515.tapguard.decoy.hcedisabled | grep -i -A3 DecoyApduService
 # APK baixado de outra execução do CI (outra chave de debug): desinstalar antes
@@ -33,8 +34,41 @@ adb uninstall io.github.valossa515.tapguard.decoy.nfconly
 adb uninstall io.github.valossa515.tapguard.decoy.hce
 adb uninstall io.github.valossa515.tapguard.decoy.hcedisabled
 adb uninstall io.github.valossa515.tapguard.decoy.full
-# a lookalike entra no BATCH-03 da SPEC-021
+adb uninstall io.github.valossa515.tapguard.decoy.lookalike
 ```
+
+### `lookalike`: Tap Guard de debug contra o de release
+
+A `lookalike` ("Banco Tap Guard Teste") só ganha S9 no **debug** do Tap Guard, o único build que conhece o banco fictício "Tap Guard Teste" (`app/src/debug/.../di/TestBanks.kt`; ADR-020). No release, o `TestBanks` é vazio.
+
+| Tap Guard instalado | Sinais da `lookalike` | Nível |
+| --- | --- | --- |
+| Debug (`:app:installDebug`, ou o artefato `app-debug` do CI) | S1, S2, S9 (65; 75 com S6) | Vermelho |
+| Release | S1, S2 (45; 55 com S6) | Amarelo |
+
+- **O teste ponta a ponta (SPEC-022) usa o debug.** É o build que os testes instrumentados usam por padrão, e o único em que o S9 da isca aparece.
+- **Para ver o release no aparelho:** o `./gradlew build` só monta `app-release-unsigned.apk`, que o Android não instala sem assinatura. Para um teste local, assine-o com a chave de debug. Debug e release têm o mesmo applicationId, então um substitui o outro:
+
+```bash
+./gradlew :app:assembleRelease
+# build-tools do Android SDK (a versão pode ser outra); no Windows: apksigner.bat
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android   --out app-release-debugkey.apk app/build/outputs/apk/release/app-release-unsigned.apk
+adb install -r app-release-debugkey.apk   # substitui o Tap Guard de debug, se ele foi assinado com a mesma chave
+```
+
+  Esse APK é só para o aparelho de teste: nunca o distribua. Ele foi assinado e conferido com `apksigner verify` no BATCH-03, mas não chegou a ser instalado em aparelho.
+- **Conferir o dex como o CI:** o passo "Banco de teste só no APK de debug" procura "Tap Guard Teste" e "tapguard.testbank" nos `classes*.dex` dos dois APKs. Esperado: 1 e 1 no debug, 0 e 0 no release, e `Nubank` 1 nos dois:
+
+```bash
+./gradlew :app:assembleDebug :app:assembleRelease
+for APK in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk; do
+  for NEEDLE in 'Tap Guard Teste' 'tapguard.testbank' 'Nubank'; do
+    echo "$APK $NEEDLE: $(unzip -p "$APK" 'classes*.dex' | grep -a -c "$NEEDLE")"
+  done
+done
+```
+
+  O Git Bash do Windows pode vir sem `unzip`. Nesse caso, rode no WSL ou leia o APK com o `zipfile` do Python, que foi o que o BATCH-03 fez.
 
 ### Acessibilidade da `full` (S4)
 
@@ -79,7 +113,8 @@ O Play Protect pode avisar, bloquear a instalação, desativar ou remover uma va
 # só o domínio
 ./gradlew :core-domain:test
 
-# Robolectric no app (JUnit 4, sem aparelho): navegação, níveis, tema, cores e manifesto mesclado
+# Robolectric no app (JUnit 4, sem aparelho): navegação, níveis, tema, cores, manifesto mesclado, grafo do Hilt
+# e, só no debug (src/testDebug), o banco fictício da lookalike (TestBanksTest). O build não roda testReleaseUnitTest.
 ./gradlew :app:testDebugUnitTest
 
 # Robolectric no core-data: DAOs em memória, migração inicial, preferências e grafo do Hilt
@@ -88,7 +123,7 @@ O Play Protect pode avisar, bloquear a instalação, desativar ou remover uma va
 
 # Robolectric no decoy-app (app isca): manifesto mesclado, tela e cada variante
 # (só as variantes debug; o build também roda o lint de cada variante)
-./gradlew :decoy-app:testNfcOnlyDebugUnitTest :decoy-app:testHceDebugUnitTest :decoy-app:testHceDisabledDebugUnitTest :decoy-app:testFullDebugUnitTest
+./gradlew :decoy-app:testNfcOnlyDebugUnitTest :decoy-app:testHceDebugUnitTest :decoy-app:testHceDisabledDebugUnitTest :decoy-app:testFullDebugUnitTest :decoy-app:testLookalikeDebugUnitTest
 
 # Robolectric no core-detection: inventário de apps nas APIs 26, 28, 30, 33 e 36 e manifesto da biblioteca
 # (o primeiro build baixa as imagens do Robolectric de cada API)
@@ -119,7 +154,7 @@ Verificações automáticas de privacidade **(planned)**:
 # release 1.0 (Etapa 7)
 TODO: no code yet
 ```
-- **CI (`.github/workflows/ci.yml`):** job "Regras do projeto" (sem `INTERNET` nos manifestos; regras de backup no manifesto do `app`; scripts com LF) e job "Build e testes" (valida o `gradle-wrapper.jar` com `gradle/actions/wrapper-validation` v6.4.1, roda `./gradlew build` no JDK 21, falha se o build regerar `core-data/schemas` com diferença do commitado, e publica `app/build/outputs/apk/debug/app-debug.apk` no artefato `app-debug` com `actions/upload-artifact` v7.0.2). Os dois são checks obrigatórios da ruleset da `main`. As actions novas são referenciadas pelo SHA do commit, com a versão em comentário.
+- **CI (`.github/workflows/ci.yml`):** job "Regras do projeto" (sem `INTERNET` nos manifestos; regras de backup no manifesto do `app`; scripts com LF) e job "Build e testes" (valida o `gradle-wrapper.jar` com `gradle/actions/wrapper-validation` v6.4.1, roda `./gradlew build` no JDK 21, falha se o build regerar `core-data/schemas` com diferença do commitado, confere que o banco fictício está no dex do APK de debug do `app` e não no de release ("Banco de teste só no APK de debug"), e publica `app/build/outputs/apk/debug/app-debug.apk` no artefato `app-debug` e um APK por variante do `decoy-app` (`decoy-<variante>-debug`) com `actions/upload-artifact` v7.0.2). Os dois são checks obrigatórios da ruleset da `main`. As actions novas são referenciadas pelo SHA do commit, com a versão em comentário.
 - **Baixar o APK de debug:** na aba Actions, abrir o run do PR ou da `main` e baixar o artefato `app-debug` (zip com o `app-debug.apk`). Retenção: o padrão do repositório.
 - Migrações Room: schema exportado em `core-data/schemas` e versionado (versão 1 desde a SPEC-004). Até a primeira versão pública, a versão 1 pode mudar com o schema regerado e commitado junto; depois, cada mudança sobe a versão e traz uma `Migration` e um teste de migração (ADR-014). `fallbackToDestructiveMigration()` é proibido em release. Teste de migração: `./gradlew :core-data:testDebugUnitTest --tests '*TapGuardDatabaseMigrationTest'`.
 - Distribuição: Play Store (exige declaração de `QUERY_ALL_PACKAGES` como app de segurança) e GitHub enquanto isso. Publicar na Play Store já na 1.0 é decisão em aberto.
@@ -143,5 +178,8 @@ Problemas previstos na especificação (seção 13):
 - **"Valida o wrapper do Gradle" falha no CI** -> o `gradle-wrapper.jar` não bate com um checksum oficial. Regere o wrapper com `./gradlew wrapper --gradle-version <versão>` a partir de uma distribuição oficial; nunca faça commit de um JAR de outra origem.
 - **`Unable to load Robolectric native runtime library` (com `NoSuchFileException …robolectric-nativeruntime-assets\icu-…\icu`) no Windows** -> o cache do ICU do Robolectric em `%TEMP%\robolectric-nativeruntime-assets` ficou pela metade (visto depois de rodar várias APIs seguidas). Apague a pasta `icu-…` indicada na mensagem e rode de novo.
 - **`lintFullDebug` falha com `PermissionImpliesUnsupportedChromeOsHardware`** -> falta, no manifesto da `full`, o `uses-feature android.hardware.telephony` com `required="false"`. As permissões de SMS fazem a Play supor que o app exige telefonia.
+- **"Banco de teste só no APK de debug" falha no CI** -> "O APK de release contem …": o banco fictício foi para `app/src/main` ou `app/src/release`; ele só pode ficar em `app/src/debug/.../di/TestBanks.kt`. "O APK de debug nao contem …": o `TestBanks` do debug perdeu o banco, ou o nome ou o pacote mudou sem mudar o passo. "nao contem 'Nubank'" ou os dois controles falhando juntos: o release passou a usar R8 ou ofuscação, e a busca no dex precisa ser revista (ADR-020).
+- **`lookalike` fica amarela no Tap Guard** -> o Tap Guard instalado é o release, que não conhece o banco fictício. Instale o debug (ver "`lookalike`: Tap Guard de debug contra o de release").
+- **detekt reclama de nome entre crases ou número mágico em `app/src/testDebug`** -> a isenção `**/src/test*/**` saiu do `app/detekt.yml` (o detekt do `app` lê todas as pastas `src/*/kotlin` desde a SPEC-021).
 - **Play Protect avisa, bloqueia, desativa ou remove uma variante do `decoy-app`** -> ver "App isca e Play Protect" em How to Run. Só em aparelho de teste.
 - **ktlint reclama de `chain-method-continuation` nos `build.gradle.kts`** -> quebrar a linha antes de cada `.` em expressões como `libs.versions.minSdk.get().toInt()`, ou rodar `./gradlew ktlintFormat`.
