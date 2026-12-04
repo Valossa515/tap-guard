@@ -69,6 +69,7 @@ Os pesos não ficam no enum: ficam no arquivo de configuração do motor de scor
 - **Papel de carteira:** `RoleManager.ROLE_WALLET` (API 35). Com ele ligado, o sistema NFC trata como padrão de pagamento todo serviço registrado do app dono do papel, sem olhar a categoria (ADR-021).
 - **App confiável:** app que o usuário marcou como confiável; fica sempre verde, sai dos alertas e aparece em lista própria, com opção de desfazer. A marcação muda só o nível, não o score: o score continua passando pelas regras 3 e 4 (ADR-022).
 - **App isca (`decoy-app`):** app próprio, inofensivo, com o perfil de um app de golpe, usado como alvo de testes.
+- **Banco fictício (`TestBanks`):** "Tap Guard Teste" (pacote `io.github.valossa515.tapguard.testbank`, que não existe), somado aos bancos conhecidos só no S9 e só no build de debug do `app` (SPEC-021). É o banco que a isca `lookalike` ("Banco Tap Guard Teste") imita; o release não o contém (passo do CI no dex). Detalhes no ADR-020.
 - **Varredura:** análise de todos os apps instalados que não são do sistema.
 - **Vigia:** varredura periódica em segundo plano com notificação.
 - **Semáforo do aparelho:** resumo em T2 com o pior nível encontrado.

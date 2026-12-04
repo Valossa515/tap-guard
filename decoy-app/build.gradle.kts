@@ -41,6 +41,10 @@ android {
             dimension = "signals"
             applicationIdSuffix = ".full"
         }
+        create("lookalike") {
+            dimension = "signals"
+            applicationIdSuffix = ".lookalike"
+        }
     }
     // O serviço de HCE (classe e meta-data) é o mesmo em todas as variantes que o declaram; cada uma
     // só declara o <service> no próprio manifesto. A pasta compartilhada entra nas fontes delas, e o

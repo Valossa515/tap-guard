@@ -22,7 +22,7 @@ tap-guard/
 ├── core-detection/  # coletores de sinais + caso de uso de varredura (planned)
 ├── core-nfc/        # leitura EMV + parser TLV (planned)
 ├── core-data/       # Room, DataStore, repositórios, histórico (planned)
-├── app/             # telas, navegação, vigia, notificações, Hilt (planned)
+├── app/             # telas, navegação, vigia, notificações, Hilt (planned); src/debug e src/release só para o TestBanks, src/testDebug para o teste dele (SPEC-021)
 ├── decoy-app/       # app isca de teste: uma variante por flavor (src/<variante>, src/test<Variante>; ADR-024)
 └── docs/
     └── especificacao.md
@@ -67,6 +67,7 @@ Não se aplica: sem backend e sem API HTTP. Os skills `api-design` e `error-hand
 - **Fixtures do domínio:** em `core-domain/src/testFixtures` (`java-test-fixtures`), usadas pelos outros módulos com `testImplementation(testFixtures(project(":core-domain")))`. O detekt analisa o `testFixtures`; o Kover o exclui (SPEC-012).
 - **Teste parametrizado de lista embutida:** parametrizar sobre uma lista escrita à mão no teste, nunca sobre a lista de produção, e conferir à parte que a lista de produção é igual à esperada. Assim, tirar ou acrescentar uma entrada derruba um teste (SPEC-012).
 - **Coletor sem API do Android:** JUnit 4 na JVM, sem Robolectric e sem `@Config(sdk)`.
+- **Pastas de variante e de build type** (`decoy-app` desde a SPEC-020, `app` desde a SPEC-021): o detekt lê todas as `src/*/kotlin` (`fileTree`), o `detekt.yml` do módulo isenta `**/src/test*/**` nas regras com isenção de teste, e o `check` roda o lint de cada variante (no `app`, também o `lintRelease`). Uma pasta nova não fica fora da análise (ADR-023 e ADR-024).
 - **Test naming:** frase entre crases nos testes de JVM e Robolectric; camelCase nos instrumentados. Ver skills/android/testing.md.
 - **Dados de teste:** nunca malware real; nunca dados reais de cartão (vetores TLV sintéticos com número de cartão de teste).
 

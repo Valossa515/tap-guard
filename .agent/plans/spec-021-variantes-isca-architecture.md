@@ -1,7 +1,7 @@
 # Architecture: SPEC-021 — Variantes completas do app isca (`full`, `lookalike` e `hceDisabled`)
 
 > Entrada: `.agent/plans/spec-021-variantes-isca.md` (aprovado pelo usuário em 2026-12-02), `.agent/specs/features/spec-021-variantes-isca.spec.toon` e `.agent/specs/acceptance/spec-021-variantes-isca.acceptance.toon`, as duas na emenda 1.1 desta revisão.
-> Contrato: `.agent/specs/contracts/spec-021-variantes-isca.contract.toon` (v1.0) · revisão do architect em 2026-12-02.
+> Contrato: `.agent/specs/contracts/spec-021-variantes-isca.contract.toon` (v1.0; emendas 1.1 a 1.5) · revisão do architect em 2026-12-02.
 
 **Resultado da revisão: aprovada sem mudança de comportamento.** Ficam as quatro decisões do planejamento, as cinco decisões do usuário para o architect e os três batches.
 
@@ -217,6 +217,45 @@ O contrato deixava os arquivos da `full` para serem detalhados quando o batch co
   - `FullManifestTest` (8 cenários), com os nomes de classe como literais, como na `hceDisabled`;
   - `DecoyAccessibilityServiceTest` (6 cenários), com eventos construídos com `AccessibilityEvent(int)`;
   - o caso da tela sem pedido de permissão nem atividade iniciada fica no `DecoyActivityTest` de `src/test` e roda nas quatro variantes.
+
+## Emenda 1.4 — detalhe do BATCH-03 (`lookalike` e `app`)
+
+O contrato deixava os arquivos da `lookalike` e do `app` para serem detalhados quando o batch começasse. Releitos o plano, este documento, a spec, o aceite, o ADR-020, o ADR-023 e o ADR-024, nada muda no comportamento nem na estimativa (~302).
+
+- **Tarefas, um commit cada, na ordem do plano:**
+  1. flavor `lookalike` (`.lookalike`, "Banco Tap Guard Teste", fundo vermelho), fora do laço da pasta compartilhada do HCE;
+  2. `TestBanks` em `app/src/debug` (o banco fictício) e em `app/src/release` (vazio);
+  3. o S9 do `DetectionModule` com `KnownBanks.apps + TestBanks.apps`; o S1 continua só com `KnownBanks.apps`;
+  4. detekt do `app` lendo `src/*/kotlin` (`fileTree`), `app/detekt.yml` com a isenção `**/src/test*/**` nas nove regras, e o `check` dependendo do `lintRelease`;
+  5. artefato `decoy-lookalike-debug` e o passo "Banco de teste só no APK de debug" no CI.
+
+  O `TestBanks` entra antes do `DetectionModule` para que cada commit compile. A tarefa 4 vem antes dos testes, porque o `TestBanksTest` em `src/testDebug`, com nomes entre crases, só passa no detekt com a isenção.
+- **Passo do dex:** fica depois do passo do schema do Room e antes dos passos de APK. Assim, um banco fictício no release barra a publicação dos artefatos. O passo exige que os dois APKs existam, para que um caminho errado não passe como "release sem o banco".
+- **Cenário novo no `TestBanksTest`:** o S1 do grafo continua marcando o pacote fictício instalado por um app de clonagem conhecido. O AC-014 já dizia "S1 sem o pacote fictício", mas a test-strategy só tinha o S9. Sem o cenário, a mutação "pôr o `TestBanks` também no S1" não seria pega por asserção (seção Mutation Check do tester).
+- **Testes:**
+  - `LookalikeManifestTest` (6 cenários), no estilo do `NfcOnlyManifestTest`;
+  - `TestBanksTest` (4 cenários), no estilo do `DetectionModuleTest`, com os coletores tirados do grafo;
+  - `FictitiousBankNameTest` (1 cenário), JUnit 4 sem Robolectric.
+
+  O rótulo "Banco Tap Guard Teste" e o pacote `…decoy.lookalike` ficam escritos à mão no `LookalikeManifestTest` e no `TestBanksTest`, com um comentário em cada um apontando para o outro.
+- **Documentação:** entra o `conventions.md`, que a BR-014 lista e o contrato não tinha. Ele ganha as pastas `src/debug`, `src/release` e `src/testDebug` do `app`.
+
+## Emenda 1.5 — lint de cada variante no `check` e texto do AC-019 (review do BATCH-03)
+
+O review do BATCH-03 deixou duas sugestões, aplicadas por decisão do usuário. Nada muda no comportamento do `app` nem da isca.
+
+- **Sugestão 1: passo "Lint de cada variante no check"** no job "Build e testes", depois do passo do schema do Room e antes do passo do dex.
+  - Lê as variantes dos `create("...")` de `productFlavors` do `decoy-app`, com o mesmo `awk` do passo do artefato.
+  - Roda `./gradlew :app:check :decoy-app:check --dry-run`.
+  - Falha se faltar no grafo o `:app:lintDebug`, o `:app:lintRelease` ou o `:decoy-app:lint<Variante>Debug` de alguma variante.
+
+  Antes, a mutação 6 do BATCH-03 (`lintRelease` fora do `check`) não era pega por nada, e o lint por variante do `decoy-app` (ADR-024) também ficava só com a revisão. O `--dry-run` não executa tarefas: só monta o grafo, que é o que se quer provar.
+- **Sugestão 2: AC-019** (aceite 1.2): os testes que usam API do Android são Robolectric com `@Config(sdk = [36])`; os de código sem API do Android, como o `FictitiousBankNameTest`, são JUnit 4 sem Robolectric, como o `conventions.md` já diz.
+- **Conferido localmente**, com o passo extraído do `ci.yml` e rodado no Git Bash:
+  - controle: sai 0, com as sete tarefas;
+  - a mutação 6: sai 1 ("O check nao roda :app:lintRelease");
+  - a `lookalike` fora do laço do lint do `decoy-app`: sai 1 ("… :decoy-app:lintLookalikeDebug").
+- **Tamanho:** o passo soma 30 linhas ao `ci.yml`, então o BATCH-03 sobe de 343 para 373 linhas adicionadas. Continua abaixo de 500.
 
 ## Risks
 

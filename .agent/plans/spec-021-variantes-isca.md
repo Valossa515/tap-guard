@@ -1,5 +1,6 @@
 # Plan: SPEC-021 — Variantes completas do app isca (`full`, `lookalike` e `hceDisabled`)
 
+> **Status: concluída em 2026-12-04** (BATCH-03 implementado; os três batches entregues; o PR do BATCH-03 leva `Closes #16`).
 > Planejado em 2026-12-02 · [Issue #16](https://github.com/Valossa515/tap-guard/issues/16) · §11 da especificação · Etapa 2.
 > A #16 foi movida com `gh project item-edit` de “Pronta” para **“Em andamento”** no [Project 2](https://github.com/users/Valossa515/projects/2) antes deste plano; uma nova consulta devolveu “Em andamento”.
 > FT-021 v1.1, `interface: command`, **`feature.estimate-lines: 1110`** (emenda 1.1; era 1030: 308 de código e recursos + 640 de testes + 160 de margem), **três batches** (~351, ~455 e ~302). Depende da SPEC-020 (#15), fechada. Desbloqueia a SPEC-022 (#17).
@@ -286,16 +287,16 @@ Sem mudança nos `core-*`, no banco nem nas permissões do `app`. Dependências 
 
 ## Tarefas
 
-1. [ ] Architect:
+1. [x] Architect:
    - revisar os artefatos;
    - fixar a pasta compartilhada do HCE (nome e forma), o `exported` do serviço de acessibilidade, a forma do banco fictício (objeto por build type ou multibinding), a prova do release (passo do CI, com ou sem o teste de release), os nomes de classes e recursos, e se a prova de reflexão vale também para o `DecoyApduService`;
    - gravar o contrato.
-2. [ ] BATCH-01: pasta compartilhada, `hceDisabled`, reorganização das permissões exatas, testes e artefato.
-3. [ ] BATCH-02: `full`, serviço de acessibilidade, testes e artefato.
-4. [ ] BATCH-03: `lookalike`, banco fictício no debug, S9, qualidade das pastas do `app`, testes, artefato e passo do dex.
-5. [ ] Conferências locais por batch (mutações desfeitas sem commit), como na SPEC-020.
-6. [ ] Documentação por batch (revisão do architect): cada batch atualiza README, ADR-024, §11, `SKILLS.md`, runbook e documentos de contexto no que ele mesmo muda; o BATCH-03 acrescenta as emendas no ADR-020 e no ADR-023.
-7. [ ] `./gradlew build` verde em cada PR; `.agent/scripts/validate-spec.sh .agent/specs` sem erro.
+2. [x] BATCH-01: pasta compartilhada, `hceDisabled`, reorganização das permissões exatas, testes e artefato.
+3. [x] BATCH-02: `full`, serviço de acessibilidade, testes e artefato.
+4. [x] BATCH-03: `lookalike`, banco fictício no debug, S9, qualidade das pastas do `app`, testes, artefato e passo do dex.
+5. [x] Conferências locais por batch (mutações desfeitas sem commit), como na SPEC-020.
+6. [x] Documentação por batch (revisão do architect): cada batch atualiza README, ADR-024, §11, `SKILLS.md`, runbook e documentos de contexto no que ele mesmo muda; o BATCH-03 acrescenta as emendas no ADR-020 e no ADR-023.
+7. [x] `./gradlew build` verde em cada PR; `.agent/scripts/validate-spec.sh .agent/specs` sem erro.
 
 ## Riscos e pontos a conferir
 
@@ -314,14 +315,14 @@ Sem mudança nos `core-*`, no banco nem nas permissões do `app`. Dependências 
 
 Critérios completos em `.agent/specs/acceptance/spec-021-variantes-isca.acceptance.toon`; feature em `.agent/specs/features/spec-021-variantes-isca.spec.toon`.
 
-- [ ] Três variantes novas, com applicationIds `…decoy.full`, `…decoy.lookalike` e `…decoy.hcedisabled`, nomes “Teste Tap Guard Completo”, “Banco Tap Guard Teste” e “Teste Tap Guard HCE Off”, tela e ícone de teste.
-- [ ] Permissões exatas por variante; nunca `INTERNET`; `full` com `uses-feature` de telefonia não obrigatório; nenhum pedido de permissão em tempo de execução.
-- [ ] `full`: serviço de HCE igual ao da `hce` e serviço de acessibilidade sem eventos, sem conteúdo de janela, sem flags, sem campos, sem log e sem ações (teste).
-- [ ] `hceDisabled`: o serviço achado pela consulta do ADR-018 com `MATCH_DISABLED_COMPONENTS`, desligado, e ausente sem o flag.
-- [ ] `lookalike`: rótulo “Banco Tap Guard Teste”; o S9 do `app` em debug a marca e não marca o pacote fictício; nenhum banco real casa com o nome; o APK de release não contém o banco fictício (passo do CI).
-- [ ] Um artefato por variante no CI (cinco no total); detekt e lint nas pastas novas do `decoy-app` e do `app`.
-- [ ] Sinais, scores e níveis das tabelas acima no README e no ADR-024; o que a SPEC-022 confere listado.
-- [ ] ktlint, detekt e testes passam; documentação do módulo atualizada.
+- [x] Três variantes novas, com applicationIds `…decoy.full`, `…decoy.lookalike` e `…decoy.hcedisabled`, nomes “Teste Tap Guard Completo”, “Banco Tap Guard Teste” e “Teste Tap Guard HCE Off”, tela e ícone de teste.
+- [x] Permissões exatas por variante; nunca `INTERNET`; `full` com `uses-feature` de telefonia não obrigatório; nenhum pedido de permissão em tempo de execução.
+- [x] `full`: serviço de HCE igual ao da `hce` e serviço de acessibilidade sem eventos, sem conteúdo de janela, sem flags, sem campos, sem log e sem ações (teste).
+- [x] `hceDisabled`: o serviço achado pela consulta do ADR-018 com `MATCH_DISABLED_COMPONENTS`, desligado, e ausente sem o flag.
+- [x] `lookalike`: rótulo “Banco Tap Guard Teste”; o S9 do `app` em debug a marca e não marca o pacote fictício; nenhum banco real casa com o nome; o APK de release não contém o banco fictício (passo do CI).
+- [x] Um artefato por variante no CI (cinco no total); detekt e lint nas pastas novas do `decoy-app` e do `app`.
+- [x] Sinais, scores e níveis das tabelas acima no README e no ADR-024; o que a SPEC-022 confere listado.
+- [x] ktlint, detekt e testes passam; documentação do módulo atualizada.
 
 ## Conferência do planejamento — 2026-12-02
 
@@ -398,4 +399,32 @@ Detalhes em `.agent/plans/spec-021-variantes-isca-architecture.md` e no contrato
   - Pega só pelo lint (`MissingClass`): 1, a 19 (`full` fora do laço da pasta compartilhada).
   - Pega pelo passo do CI: 1, a 20.
 - **Documentação:** README do `decoy-app`, emenda no ADR-024 e status do ADR-009, §11 da especificação, `SKILLS.md` (permissões da isca), runbook (instalar a `full`, ligar e desligar a acessibilidade, lint de telefonia), `project-reference.md` e `context.md`.
+- **Sem push.**
+
+## Execução do BATCH-03 — 2026-12-04
+
+- **Branch:** `spec-021-variantes-isca-batch-03`, a partir da `main` no merge do #85. Ela já existia, só local, no mesmo commit da `main`.
+- **Commits:**
+  - emenda 1.4 do contrato (o detalhe do batch e o cenário do S1 no `TestBanksTest`);
+  - cinco tarefas de código: flavor `lookalike`; `TestBanks` em `src/debug` e `src/release`; S9 do `DetectionModule`; detekt e lint do `app`; artefato e passo do dex no CI;
+  - os testes;
+  - o resultado no plano de testes;
+  - a documentação.
+- **Build:** `./gradlew build` verde. No `app`, 43 testes, 5 novos; no `decoy-app`, 92 testes nas cinco variantes debug, 6 novos na `lookalike`. Passaram também o lint das cinco variantes e o `lintRelease` do `app`, além do detekt e do ktlint.
+- **Passo do dex** sobre os APKs locais: no debug, o nome e o pacote aparecem 1 vez cada; no release, 0. `Nubank` aparece 1 vez nos dois. São os números do clone descartável.
+- **Nada diferente do clone descartável:** o detekt sem o `fileTree` não lê `src/debug`, a `src/testDebug` precisa da isenção, e o `lintRelease` passa.
+- **Conferência por mutação:** 13 mutações, mais 5 conferências de qualidade. Detalhes em `.agent/plans/spec-021-variantes-isca-tests.md`.
+  - Pegas por asserção: 9.
+  - Pegas só pelo passo do CI: 3 (o banco em `src/main` ou em `src/release`, e o passo de artefato apagado).
+  - Nenhuma verificação automática pegava: 1 (`lintRelease` fora do `check`). Uma violação plantada mostrou que a linha é o que pega um erro de lint só do release.
+- **Emenda 1.5 (sugestões 1 e 2 do review):**
+  - o passo "Lint de cada variante no check" do CI confere com `--dry-run` que o `check` roda o lint de debug e o de release do `app` e o lint de debug de cada variante do `decoy-app`. A mutação 6 e uma variante fora do laço do lint saem 1 nele, e o controle sai 0;
+  - o AC-019 diz que os testes de código sem API do Android usam JUnit 4 sem Robolectric;
+  - o passo soma 30 linhas: o BATCH-03 fica com 373 linhas adicionadas (estimativa ~302), e a SPEC-021 com 1099 (estimativa 1110).
+- **Documentação:**
+  - README do `decoy-app`;
+  - emendas no ADR-020 (banco fictício só no debug, prova pelo dex), no ADR-023 (S9 do `DetectionModule`, detekt e lint do `app`) e no ADR-024 (`lookalike`), e os status do ADR-009 e do ADR-024;
+  - §11 da especificação;
+  - `SKILLS.md`, `runbook.md` (debug contra release, com o APK de release assinado com a chave de debug, e o passo do dex);
+  - `project-reference.md`, `context.md`, `conventions.md` e `glossary.md`.
 - **Sem push.**

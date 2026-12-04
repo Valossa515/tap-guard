@@ -2,7 +2,7 @@
 
 App isca inofensivo com o perfil de um app de golpe. É o alvo dos testes de detecção: nunca se usa malware real. A isca existe só para disparar sinais de propósito, sem fazer nada de verdade (especificação, seção 11; ADR-009 e ADR-024).
 
-> **Estado (SPEC-021, BATCH-02):** variantes `nfcOnly` e `hce` (SPEC-020), `hceDisabled` e `full` prontas. `lookalike` (BATCH-03) em andamento na SPEC-021 (#16).
+> **Estado (SPEC-021 concluída):** as cinco variantes da seção 11 estão prontas: `nfcOnly` e `hce` (SPEC-020), `hceDisabled`, `full` e `lookalike` (SPEC-021, #16). O teste ponta a ponta em aparelho é da SPEC-022 (#17).
 
 ## Variantes
 
@@ -14,14 +14,30 @@ Uma dimensão de product flavors (`signals`), uma variante por combinação de s
 | `hce` | `io.github.valossa515.tapguard.decoy.hce` | Teste Tap Guard HCE | `NFC` e um serviço de HCE que não responde a nada | S1, S2, S3 (65); mais S6 (75) | Vermelho |
 | `hceDisabled` | `io.github.valossa515.tapguard.decoy.hcedisabled` | Teste Tap Guard HCE Off | O mesmo da `hce`, com o serviço desligado no manifesto (`android:enabled="false"`) | S1, S2, S3 (65); mais S6 (75) | Vermelho |
 | `full` | `io.github.valossa515.tapguard.decoy.full` | Teste Tap Guard Completo | `NFC`, o serviço de HCE da `hce`, um serviço de acessibilidade que não faz nada, e `SYSTEM_ALERT_WINDOW`, `READ_SMS` e `RECEIVE_SMS` só declaradas | S1, S2, S3, S5, S8 (85); mais S6 (95). Com a acessibilidade ligada à mão, mais S4: 100 (teto), com ou sem S6 | Vermelho |
+| `lookalike` | `io.github.valossa515.tapguard.decoy.lookalike` | Banco Tap Guard Teste | só `NFC`; o nome lembra o do banco fictício "Tap Guard Teste" | **No debug do Tap Guard:** S1, S2, S9 (65); mais S6 (75). **No release:** S1, S2 (45); mais S6 (55) | Vermelho no debug; amarelo no release |
 
 - **S1:** `adb install` grava como instalador `null` ou `com.android.shell`, conforme a versão do Android; os dois dão S1 (ADR-017). Qual aparece é conferido na SPEC-022.
 - **S6** aparece sozinho por 7 dias depois de instalar ou reinstalar e não muda o nível. A SPEC-022 confere que os sinais **contêm** os esperados.
-- **Nunca, em nenhuma variante:** S7 (o serviço de HCE é da categoria `other`) e S9 (nenhum nome lembra banco). Fora da `full`, também nunca S4, S5 e S8: a única permissão é `NFC`.
+- **Nunca, em nenhuma variante:** S7 (o serviço de HCE é da categoria `other`). S9 só na `lookalike`, e só no debug do Tap Guard: os nomes das outras ("Teste Tap Guard …") não lembram banco. Fora da `full`, também nunca S4, S5 e S8: a única permissão é `NFC`.
 - **`full` e o S4:** o S4 só conta com o serviço de acessibilidade **ligado** (ADR-019); instalar não liga. Ligado à mão, o serviço continua sem fazer nada: não pede eventos nem o conteúdo das janelas. Como ligar e desligar: `.agent/runbook.md`.
 - **`full`, S5 e S8:** contam a permissão declarada, não a concedida (ADR-019). A isca nunca pede essas permissões nem abre a tela de sobreposição das configurações, e não tem receptor de SMS.
 - **`hceDisabled` e o S3:** a consulta do inventário usa `MATCH_DISABLED_COMPONENTS` (ADR-018), então o serviço desligado conta para o S3. O passo do pagamento padrão consulta sem o flag (ADR-021) e não o vê: nunca S7. A variante existe para a SPEC-022 conferir isso num aparelho (caso 1 do comentário da #17). **Se lá o serviço desligado não voltar**, o S3 some, a `hceDisabled` fica com 45 (55 com S6), amarela, e o ADR-018 e o inventário precisam ser revistos.
+- **`lookalike` e o S9:** o S9 decide o nível; sem ele, a `lookalike` fica como a `nfcOnly`. Ver a seção abaixo.
 - Marcada como confiável no Tap Guard, a isca fica verde (regra 2).
+
+## Banco fictício e a `lookalike`
+
+| Item | Valor |
+| --- | --- |
+| Isca | Só textos e cor (`src/lookalike/res/values`): nome "Banco Tap Guard Teste", fundo vermelho. Sem manifesto próprio, sem código e sem o serviço de HCE |
+| Banco fictício | `KnownBankApp("Tap Guard Teste", "io.github.valossa515.tapguard.testbank")`, em `app/src/debug/.../di/TestBanks.kt`. O pacote não existe e é diferente do da isca |
+| Release do Tap Guard | `app/src/release/.../di/TestBanks.kt` é vazio. O passo "Banco de teste só no APK de debug" do CI procura o nome e o pacote nos dex do APK de release e falha se achar |
+| Onde entra | Só no S9 do `DetectionModule` (`KnownBanks.apps + TestBanks.apps`). O S1 continua só com os bancos reais: a exceção de clonagem não vale para o banco fictício |
+
+- **Por que casa:** o esqueleto do rótulo é `bancotapguardteste`. Sem o prefixo `banco`, sobra `tapguardteste`, igual ao esqueleto de "Tap Guard Teste" (distância 0; o limite para 13 letras é 2; ADR-020).
+- **Não imita banco real:** contra `KnownBanks.apps` sozinha, "Banco Tap Guard Teste" e "Tap Guard Teste" não ganham S9 (`app/src/test/.../di/FictitiousBankNameTest`). Por isso a `lookalike` fica amarela no release.
+- **Por que só no debug:** o banco fictício é um alvo de teste e não deve existir no app que vai para as pessoas. A SPEC-022 roda o teste instrumentado no debug, onde ele existe.
+- **Rótulo em dois módulos:** "Banco Tap Guard Teste" e o pacote `…decoy.lookalike` estão escritos à mão no `LookalikeManifestTest` (aqui) e no `TestBanksTest` do `app`, porque o `app` não depende do `decoy-app`. Mudar um exige mudar o outro; os testes de cada módulo não pegam a diferença, só a SPEC-022.
 
 ## Serviço de HCE (`hce`, `hceDisabled` e `full`)
 
@@ -57,7 +73,8 @@ A classe, o meta-data e a descrição ficam na pasta compartilhada `src/hceServi
 
 - Uma `android.app.Activity` (`DecoyActivity`) com `activity_decoy.xml`: "App de teste do Tap Guard" e, embaixo, o nome da variante. Sem AndroidX nem Compose: o módulo não tem dependência de produção.
 - Nome por variante em `src/<variante>/res/values/strings.xml`.
-- Ícone adaptativo: frasco de laboratório branco igual em todas; o fundo é da variante (âmbar na `nfcOnly`, vermelho na `hce`, na `hceDisabled` e na `full`), a cor do nível esperado. Não lembra banco, carteira nem o Tap Guard.
+- Ícone adaptativo: frasco de laboratório branco igual em todas; o fundo é da variante (âmbar na `nfcOnly`, vermelho na `hce`, na `hceDisabled`, na `full` e na `lookalike`), a cor do nível esperado (a da `lookalike`, no debug do Tap Guard). Não lembra banco, carteira nem o Tap Guard.
+- A `lookalike` tem a palavra "Banco" no nome de propósito, mas o nome também traz "Teste", e a tela diz "App de teste do Tap Guard".
 
 ## Dependências
 
@@ -72,7 +89,7 @@ A classe, o meta-data e a descrição ficam na pasta compartilhada `src/hceServi
 - Instalada por `adb install`, para simular origem fora da loja. **Não vai para loja nenhuma** (sem assinatura de release, sem publicação) e não deve ir para aparelho de quem não é da equipe.
 - **Play Protect:** pode avisar, bloquear a instalação, desativar ou remover uma variante (a `full` é a mais provável de ser barrada). Use só aparelho de teste e siga o `.agent/runbook.md`; a SPEC-022 registra o que aconteceu com cada variante.
 - `uses-feature android.hardware.nfc` com `required="false"`: instala também em emulador sem NFC. A `full` declara também `android.hardware.telephony` não obrigatório.
-- **Qualidade nas pastas das variantes (ADR-024):** o detekt lê todas as pastas `src/*/kotlin`, e o `decoy-app/detekt.yml` estende às pastas de teste das variantes (`src/test*`) as isenções de teste da configuração padrão. O `check` roda o lint de cada variante em debug (o `lint` sozinho só analisa a variante padrão). O ktlint já cria uma tarefa por pasta.
+- **Qualidade nas pastas das variantes (ADR-024):** o detekt lê todas as pastas `src/*/kotlin`, e o `decoy-app/detekt.yml` estende às pastas de teste das variantes (`src/test*`) as isenções de teste da configuração padrão. O `check` roda o lint de cada variante em debug (o `lint` sozinho só analisa a variante padrão), e o passo "Lint de cada variante no check" do CI falha se faltar uma. O ktlint já cria uma tarefa por pasta.
 
 ## Testes
 
@@ -83,14 +100,15 @@ Robolectric `@Config(sdk = [36])`, valores esperados escritos à mão. O `./grad
 - `src/testNfcOnly`: `NfcOnlyManifestTest` (applicationId, rótulo, permissões = `{NFC}`, nenhum serviço, a consulta de HCE do ADR-018 não acha nada, só a tela exportada).
 - `src/testHce`: `HceManifestTest` (applicationId, rótulo, permissões = `{NFC}`, a mesma consulta do ADR-018 acha exatamente o serviço com `BIND_NFC_SERVICE` e exportado, que é o controle positivo do teste da `nfcOnly`; sem `MATCH_DISABLED_COMPONENTS` ela também acha o serviço, ligado, que é o controle da `hceDisabled`; exportados = tela e serviço; meta-data lido do `ServiceInfo` com uma `aid-group` `other` e só o AID proprietário; todo AID começa por `F`, tem de 5 a 16 bytes e não é PPSE nem PSE) e `DecoyApduServiceTest` (comandos escritos à mão, com `extras` nulo e não nulo: retorno `null`, entrada sem mudança, `ShadowLog` vazio depois de rodar o looper principal, nenhum arquivo, banco, preferência ou cache; por reflexão, a classe não tem campos nem métodos além de `processCommandApdu` e `onDeactivated`).
 - `src/testHceDisabled`: `HceDisabledManifestTest` (applicationId, rótulo, permissões = `{NFC}`; a consulta do ADR-018 com `MATCH_DISABLED_COMPONENTS` acha exatamente o serviço, desligado, com `BIND_NFC_SERVICE` e exportado, e sem o flag não acha nada; a classe declarada está no APK e é um `HostApduService`; exportados = tela e serviço; meta-data igual ao da `hce`). O nome da classe é um literal: se a pasta compartilhada sair da variante, o teste ainda compila e falha. O `DecoyApduServiceTest` não roda aqui: a classe é a mesma da `hce`.
+- `src/testLookalike`: `LookalikeManifestTest` (applicationId, rótulo "Banco Tap Guard Teste", permissões = `{NFC}`, nenhum serviço, a consulta de HCE do ADR-018 não acha nada, só a tela exportada). O rótulo e o pacote são os mesmos escritos à mão no `TestBanksTest` do `app`, com um comentário em cada teste apontando para o outro.
 - `src/testFull`:
   - `FullManifestTest`: applicationId, rótulo, as quatro permissões exatas, `uses-feature` de NFC e de telefonia não obrigatórios, exportados = tela e os dois serviços, a consulta do ADR-018 acha o serviço de HCE ligado com `BIND_NFC_SERVICE`, meta-data do HCE igual ao da `hce`, e a consulta de serviços de acessibilidade acha exatamente o `DecoyAccessibilityService` com `BIND_ACCESSIBILITY_SERVICE`. Os nomes dos serviços são literais.
   - `DecoyAccessibilityServiceTest`, no estilo do `DecoyApduServiceTest`: eventos escritos à mão (janela, texto digitado, clique, notificação) e `null` voltam sem mudança; `onInterrupt` volta normalmente; depois do looper principal, `ShadowLog` vazio, nenhuma ação global e nenhum arquivo, banco, preferência ou cache. Por reflexão, ignorando membros sintéticos, sem campos e só os dois métodos. O meta-data lido do `ServiceInfo` tem a tag `accessibility-service` e exatamente os atributos `description` e `canRetrieveWindowContent` (falso).
-- O que fica para a SPEC-022 (aparelho e emulador): `adb install`, o instalador gravado, o `ScanDevice` real achando a isca com o nível esperado os casos de HCE desligado do comentário da #17, a acessibilidade da `full` ligada e desligada, e o que o Play Protect fizer com cada variante.
+- O que fica para a SPEC-022 (aparelho e emulador): `adb install`, o instalador gravado, o `ScanDevice` real achando a isca com o nível esperado (a `lookalike` no debug do Tap Guard), os casos de HCE desligado do comentário da #17, a acessibilidade da `full` ligada e desligada, e o que o Play Protect fizer com cada variante.
 
 ## Artefatos do CI
 
-O job "Build e testes" publica um APK de debug por variante, ao lado do `app-debug`: `decoy-nfcOnly-debug` (`decoy-app/build/outputs/apk/nfcOnly/debug/decoy-app-nfcOnly-debug.apk`), `decoy-hce-debug` (`decoy-app/build/outputs/apk/hce/debug/decoy-app-hce-debug.apk`) `decoy-hceDisabled-debug` (`decoy-app/build/outputs/apk/hceDisabled/debug/decoy-app-hceDisabled-debug.apk`) e `decoy-full-debug` (`decoy-app/build/outputs/apk/full/debug/decoy-app-full-debug.apk`). O job "Regras do projeto" falha se uma variante declarada em `productFlavors` não tiver o seu passo de artefato, ou se esse passo não tiver o caminho do APK ou `if-no-files-found: error`. Cada execução do CI assina com uma chave de debug nova: para trocar a isca por um APK de outra execução, `adb uninstall` antes.
+O job "Build e testes" publica um APK de debug por variante, ao lado do `app-debug`: `decoy-nfcOnly-debug` (`decoy-app/build/outputs/apk/nfcOnly/debug/decoy-app-nfcOnly-debug.apk`), `decoy-hce-debug` (`decoy-app/build/outputs/apk/hce/debug/decoy-app-hce-debug.apk`), `decoy-hceDisabled-debug` (`decoy-app/build/outputs/apk/hceDisabled/debug/decoy-app-hceDisabled-debug.apk`), `decoy-full-debug` (`decoy-app/build/outputs/apk/full/debug/decoy-app-full-debug.apk`) e `decoy-lookalike-debug` (`decoy-app/build/outputs/apk/lookalike/debug/decoy-app-lookalike-debug.apk`). O job "Regras do projeto" falha se uma variante declarada em `productFlavors` não tiver o seu passo de artefato, ou se esse passo não tiver o caminho do APK ou `if-no-files-found: error`. No mesmo job, o passo "Banco de teste só no APK de debug" confere que o banco fictício está no APK de debug do `app` e não no de release. Cada execução do CI assina com uma chave de debug nova: para trocar a isca por um APK de outra execução, `adb uninstall` antes.
 
 ## Comandos
 
@@ -100,17 +118,21 @@ O job "Build e testes" publica um APK de debug por variante, ao lado do `app-deb
 ./gradlew :decoy-app:testHceDebugUnitTest      # testes da hce
 ./gradlew :decoy-app:testHceDisabledDebugUnitTest  # testes da hceDisabled
 ./gradlew :decoy-app:testFullDebugUnitTest     # testes da full
+./gradlew :decoy-app:testLookalikeDebugUnitTest  # testes da lookalike
 ./gradlew :decoy-app:assembleNfcOnlyDebug      # APK em decoy-app/build/outputs/apk/nfcOnly/debug/
 ./gradlew :decoy-app:assembleHceDebug          # APK em decoy-app/build/outputs/apk/hce/debug/
 ./gradlew :decoy-app:assembleHceDisabledDebug  # APK em decoy-app/build/outputs/apk/hceDisabled/debug/
 ./gradlew :decoy-app:assembleFullDebug         # APK em decoy-app/build/outputs/apk/full/debug/
+./gradlew :decoy-app:assembleLookalikeDebug    # APK em decoy-app/build/outputs/apk/lookalike/debug/
 
 adb install decoy-app/build/outputs/apk/nfcOnly/debug/decoy-app-nfcOnly-debug.apk
 adb install decoy-app/build/outputs/apk/hce/debug/decoy-app-hce-debug.apk
 adb install decoy-app/build/outputs/apk/hceDisabled/debug/decoy-app-hceDisabled-debug.apk
 adb install decoy-app/build/outputs/apk/full/debug/decoy-app-full-debug.apk   # só em aparelho de teste (Play Protect: runbook)
+adb install decoy-app/build/outputs/apk/lookalike/debug/decoy-app-lookalike-debug.apk   # S9 só com o Tap Guard de debug
 adb uninstall io.github.valossa515.tapguard.decoy.nfconly
 adb uninstall io.github.valossa515.tapguard.decoy.hce
 adb uninstall io.github.valossa515.tapguard.decoy.hcedisabled
 adb uninstall io.github.valossa515.tapguard.decoy.full
+adb uninstall io.github.valossa515.tapguard.decoy.lookalike
 ```

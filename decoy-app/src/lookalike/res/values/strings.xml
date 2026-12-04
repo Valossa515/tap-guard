@@ -1,0 +1,8 @@
+<resources>
+    <!--
+        Nome da variante lookalike: parecido com o do banco fictício "Tap Guard Teste", que só o build de
+        debug do Tap Guard conhece (TestBanks, SPEC-021). Não imita nenhum banco real
+        (app/src/test/.../di/FictitiousBankNameTest); o S9 do debug a marca (app/src/testDebug/.../di/TestBanksTest).
+    -->
+    <string name="app_name">Banco Tap Guard Teste</string>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <!--
+        Vermelho: a cor do nível esperado da variante no debug do Tap Guard (S1, S2 e S9), para achá-la no
+        launcher. No release, sem o banco fictício, ela fica amarela (S1 e S2).
+    -->
+    <color name="ic_launcher_background">#FFD32F2F</color>
+</resources>
