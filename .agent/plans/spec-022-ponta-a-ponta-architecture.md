@@ -117,6 +117,20 @@ O contrato deixava os arquivos do BATCH-02 para serem detalhados quando o batch 
   - no C-21, o pacote da lista pública, o instalador, os sinais e o nível.
 - **Cenários:** os seis do `test-strategy` do contrato, um teste cada, com os nomes em camelCase.
 
+## Emenda 1.2 do contrato — caso 2 sem `pm disable`
+
+No emulador da API 37, `pm disable` do serviço da `hce` falhou com `SecurityException: Shell cannot change component state … to 2`. O shell só muda o estado de um componente de app `testOnly`, e a isca de debug não é. O `pm disable-user` do app inteiro é permitido.
+
+**Decisão do usuário:** o caso 2 chama `setComponentEnabledSetting` com `CHANGE_COMPONENT_ENABLED_STATE` adotada do shell (`UiAutomation.adoptShellPermissionIdentity`, API 29+). É o mesmo estado que um app de golpe põe no próprio serviço.
+- Abaixo da API 29, o caso é ignorado com o motivo; o C-04 fica sem conferência na API 26.
+- O nome do teste passa a `hceServiceDisabledAtRuntimeKeepsS3AndIsRestored`.
+- A devolução usa o mesmo caminho, com o valor lido antes.
+- A BR-004 e o AC-004 da spec, que dizem `pm disable`, ficam registrados no plano como a rever.
+
+**Alternativas recusadas pelo usuário:**
+- marcar a isca como `testOnly` (muda o `decoy-app`, fora do escopo);
+- deixar o C-04 sem conferência em todo lugar.
+
 ## Risks
 
 - **A API 26 no runner:** a imagem antiga pode ser lenta ou instável. Mitigação: `fail-fast: false`, `timeout-minutes: 45` e o tempo de cada API registrado no primeiro envio (BATCH-01 ou BATCH-02).
