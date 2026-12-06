@@ -92,3 +92,95 @@ Uma por vez, com uma rodada de controle antes, troca exata, restauração no `fi
 - **(b) ktlint:** `val flavor :String` no `DecoyVariant` derruba o `ktlintAndroidTestSourceSetCheck` e, com ele, o `ktlintCheck`.
 
 Os roteiros estão fora do repositório, como nas specs anteriores.
+
+## BATCH-02
+
+### Escopo
+
+- **Dentro** (contrato v1.1, emenda 1.1):
+  - `HceCasesTest` (casos 2 e 3 da #17);
+  - `FullAccessibilityScanTest` (S4 da `full` pela chave);
+  - `DeviceScanTest` (só de aparelho);
+  - o ajudante `DecoyScan.kt`, agora usado também pelo `DecoyScanTest`, sem mudar o que ele confere;
+  - o filtro do script (`rodar [variantes] [testes]` e `INSTALAR=0`).
+- **Fora:**
+  - o roteiro manual, que é do runbook;
+  - as APIs 26, 31 e 34 nesta máquina (sem `sdkmanager` nem as imagens), que rodam no job `e2e`;
+  - a correção de divergências.
+
+### Infraestrutura
+
+- **Shell da instrumentação:** `UiAutomation.executeShellCommand`, com a saída lida até o fim. Ele não interpreta aspas, por isso a chave vazia é apagada (`settings delete`), como no runbook.
+- **Caso 2 (decisão do usuário, BATCH-02):** o shell não muda o estado de componente de app que não é `testOnly`. No emulador da API 37, `pm disable` do serviço deu `SecurityException: Shell cannot change component state … to 2`. O teste chama `setComponentEnabledSetting` com `CHANGE_COMPONENT_ENABLED_STATE` adotada do shell (`adoptShellPermissionIdentity`, API 29+). Abaixo da 29, é ignorado com o motivo.
+- **Estado devolvido:**
+  - lido antes, pelo `PackageManager` ou pelo `Settings.Secure`;
+  - devolvido no `finally`;
+  - conferido depois com `assertEquals` (STATE_NOT_RESTORED).
+- **Variante fora do argumento `decoys`:** `assumeTrue` antes de qualquer mudança. No A54, sem a `full`, a chave de acessibilidade nunca é tocada.
+
+### Cenários
+
+| Teste | Confere | Critério |
+| --- | --- | --- |
+| `HceCasesTest.hceServiceDisabledAtRuntimeKeepsS3AndIsRestored` | serviço da `hce` em `DISABLED` (controle); a `hce` com os sinais, o nível e o score do `DecoyVariant.HCE`; estado do componente igual ao de antes | AC-004 |
+| `HceCasesTest.hceAppDisabledByPmDisableUserKeepsS3AndIsRestored` | app em `DISABLED_USER` (controle); a `hce` no relatório com S3 e `RED`; estado do app igual ao de antes | AC-005 |
+| `FullAccessibilityScanTest.fullWithTheDecoyAppendedToTheAccessibilityKeyHasS4AndTheKeyIsRestored` | chave igual à lista de antes mais a isca; `full` com S1 S2 S3 S4 S5 S8, nunca S7 S9, score 100, `RED`; chave igual à de antes | AC-007 |
+| `DeviceScanTest.storeBanksAndWalletsAreGreenOnTheDevice` | banco (`KnownBanks`) ou carteira (`KnownWallets`) com instalador em `TrustedStores`: todos `GREEN`; ignorado sem nenhum | AC-012 |
+| `DeviceScanTest.imitatorWithEachRealBankLabelGetsS9` | imitador com pacote fictício e o rótulo real de cada banco instalado ganha S9 no `BankLookalikeCollector` do grafo; ignorado sem banco | AC-013 |
+| `DeviceScanTest.firstScanOnTheDeviceTakesAtMostFiveSeconds` | primeira varredura até 5.000 ms; tempo, número de apps e tempo por app no log | AC-014 |
+
+### Mutações planejadas
+
+Mesma regra do BATCH-01: uma por vez, árvore limpa antes e depois e estado do emulador conferido depois de cada uma (chave, apps e componentes desligados).
+
+10. **Teste (controle):** o caso 2 sem desligar o serviço. Esperado: a asserção de controle falha.
+11. **Produção:** a consulta de HCE do inventário sem `MATCH_DISABLED_COMPONENTS`. Esperado: o caso 2 e a `hceDisabled` perdem o S3.
+12. **Produção:** o inventário deixa de fora os apps desligados. Esperado: o caso 3 falha com a isca ausente.
+13. **Teste:** o caso 3 sem a devolução. Esperado: STATE_NOT_RESTORED.
+14. **Ambiente (controle):** a chave já com um serviço do sistema antes de rodar. Esperado: o teste passa, e a chave volta a esse serviço.
+15. **Teste:** a `full` sem a devolução da chave. Esperado: STATE_NOT_RESTORED.
+16. **Produção:** o `EnabledAccessibilityServiceCollector` nunca dá S4. Esperado: a `full` falha sem S4.
+17. **Produção:** 1 s de espera por app num coletor. Esperado: o teste de tempo falha.
+18. **Script:** sem o filtro do `DeviceScanTest`. Esperado: o `rodar` sem o argumento `testes` passa a rodar os testes de aparelho.
+19. **Só no A54:** o S9 do grafo sem a `KnownBanks`. Esperado: o C-20 falha, com a marca e o rótulo de cada banco.
+20. **Só no A54:** a `TrustedStores` do S1 vazia no grafo. Esperado: o C-21 falha.
+
+### Resultados do BATCH-02 no emulador (2026-12-06, `Medium_Phone_API_37.0`, API 37)
+
+- **Controle pelo script:**
+  - `rodar` (as cinco instaladas): 8 de 8 verdes, com o `DeviceScanTest` fora;
+  - `INSTALAR=0 … rodar "" DeviceScanTest`: o C-23 verde (6 apps em 64 ms, 10,7 ms por app), e o C-20 e o C-21 ignorados com o motivo (o emulador não tem banco nem carteira da loja).
+- **Primeira tentativa do caso 2:** `pm disable` pelo shell falhou com `SecurityException` (acima). A mudança para a permissão adotada foi decidida pelo usuário.
+
+| # | Troca | Esperado | Resultado |
+| --- | --- | --- | --- |
+| 10 | caso 2 sem desligar o serviço | controle falha | **Derrubou:** "O serviço da hce não ficou desligado expected:<2> but was:<0>" |
+| 11 | consulta de HCE sem `MATCH_DISABLED_COMPONENTS` | caso 2 e `hceDisabled` sem S3 | **Derrubou os 3:** caso 2, `hceDisabled` **e caso 3** ("hce sem [CARD_EMULATION_SERVICE]"). Com o app desligado por `disable-user`, o serviço também só aparece com o flag. A `hce` ligada continuou verde |
+| 12 | inventário sem os apps desligados (`applicationInfo.enabled`) | caso 3 falha | **Derrubou só o caso 3**, com a mensagem de isca não instalada |
+| 13 | caso 3 sem a devolução | STATE_NOT_RESTORED | **Derrubou:** "A hce não voltou ao estado de antes expected:<0> but was:<3>". Devolvida à mão (`pm default-state`) |
+| 14 | chave com o `AccessibilityMenuService` do sistema antes | passa, e a chave volta | **Passou:** S4 e score 100; a chave voltou ao serviço do sistema e foi apagada depois. Uma entrada falsa (serviço inexistente) não fica na chave: o sistema a tira na hora, por isso o controle usa um serviço real |
+| 15 | `full` sem a devolução da chave | STATE_NOT_RESTORED | **Derrubou:** "A chave enabled_accessibility_services não voltou ao valor de antes expected:<null> but was:<…DecoyAccessibilityService>". Chave apagada à mão |
+| 16 | S4 nunca detectado | `full` sem S4 | **Derrubou:** "full sem [ACCESSIBILITY_SERVICE_ENABLED]" |
+| 17 | `Thread.sleep(1_000)` no `NfcPermissionCollector` | teste de tempo falha | **Derrubou:** "Varredura de 6 apps em 6189 ms; máximo 5000 ms" |
+| 18 | `notClass` de outra classe | o `DeviceScanTest` entra | **Entrou:** 11 testes em vez de 8. O C-23 passa, e o C-20 e o C-21 são ignorados. Só o filtro tira os testes de aparelho do CI |
+
+Depois de cada mutação: chave `null`, nenhum pacote `tapguard` desligado e nenhum componente desligado na `hce`; a árvore ficou limpa.
+
+### Resultados do BATCH-02 no A54 e no CI (2026-12-06)
+
+- **CI do BATCH-01** (run da `main` depois do PR #88): `DecoyScanTest` com 5 de 5 verdes nas APIs 26, 31 e 34; instalador `null` em todas.
+- **A54** (Android 17, SDK 37; roteiro do runbook, sempre com `INSTALAR=0` e as quatro iscas sem a `full`):
+  - **Passo 6, a frio:** `DeviceScanTest#firstScanOnTheDeviceTakesAtMostFiveSeconds` verde, com 109 apps em 1.103 ms.
+  - **Passo 7, primeira rodada:** 6 verdes (`DecoyScanTest` e `HceCasesTest`) e 2 ignorados (`full`). Depois, nada desligado e a chave de acessibilidade igual.
+  - **Passo 7, segunda rodada:** `DeviceScanTest` com 3 de 3 verdes:
+    - C-21: 5 de 5;
+    - C-20: 3 de 3;
+    - C-23: 268 ms, que não é a medida a frio.
+  - **Passo 10:** com o NFC desligado, a `hce` verde, sem S7.
+
+| # | Troca (só no A54) | Esperado | Resultado |
+| --- | --- | --- | --- |
+| 19 | S9 do `DetectionModule` só com o `TestBanks` (sem a `KnownBanks`) | C-20 falha | **Derrubou:** 0 de 3 rótulos casam, e a falha listou 3 divergências. A saída com as marcas ficou fora do repositório |
+| 20 | `trustedInstallers = emptySet()` no S1 | C-21 falha | **Derrubou:** 0 de 5 bancos e carteiras verdes |
+
+O `DetectionModule` voltou ao original depois de cada uma, e o Gradle tirou o Tap Guard alterado do aparelho.

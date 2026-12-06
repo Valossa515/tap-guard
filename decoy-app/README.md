@@ -2,7 +2,7 @@
 
 App isca inofensivo com o perfil de um app de golpe. É o alvo dos testes de detecção: nunca se usa malware real. A isca existe só para disparar sinais de propósito, sem fazer nada de verdade (especificação, seção 11; ADR-009 e ADR-024).
 
-> **Estado (SPEC-021 concluída):** as cinco variantes da seção 11 estão prontas: `nfcOnly` e `hce` (SPEC-020), `hceDisabled`, `full` e `lookalike` (SPEC-021, #16). O teste ponta a ponta em aparelho é da SPEC-022 (#17).
+> **Estado (SPEC-021 concluída):** as cinco variantes da seção 11 estão prontas: `nfcOnly` e `hce` (SPEC-020), `hceDisabled`, `full` e `lookalike` (SPEC-021, #16). O teste ponta a ponta (SPEC-022, #17) foi concluído em 2026-12-06, nos emuladores das APIs 26, 31, 34 e 37 e no A54.
 
 ## Variantes
 
@@ -16,7 +16,7 @@ Uma dimensão de product flavors (`signals`), uma variante por combinação de s
 | `full` | `io.github.valossa515.tapguard.decoy.full` | Teste Tap Guard Completo | `NFC`, o serviço de HCE da `hce`, um serviço de acessibilidade que não faz nada, e `SYSTEM_ALERT_WINDOW`, `READ_SMS` e `RECEIVE_SMS` só declaradas | S1, S2, S3, S5, S8 (85); mais S6 (95). Com a acessibilidade ligada à mão, mais S4: 100 (teto), com ou sem S6 | Vermelho |
 | `lookalike` | `io.github.valossa515.tapguard.decoy.lookalike` | Banco Tap Guard Teste | só `NFC`; o nome lembra o do banco fictício "Tap Guard Teste" | **No debug do Tap Guard:** S1, S2, S9 (65); mais S6 (75). **No release:** S1, S2 (45); mais S6 (55) | Vermelho no debug; amarelo no release |
 
-- **S1:** `adb install` grava como instalador `null` ou `com.android.shell`, conforme a versão do Android; os dois dão S1 (ADR-017). Qual aparece é conferido na SPEC-022.
+- **S1:** `adb install` grava como instalador `null` ou `com.android.shell`, conforme a versão do Android; os dois dão S1 (ADR-017). Na SPEC-022, apareceu `null` nas APIs 26, 31, 34 e 37 e no A54 (Android 17).
 - **S6** aparece sozinho por 7 dias depois de instalar ou reinstalar e não muda o nível. A SPEC-022 confere que os sinais **contêm** os esperados.
 - **Nunca, em nenhuma variante:** S7 (o serviço de HCE é da categoria `other`). S9 só na `lookalike`, e só no debug do Tap Guard: os nomes das outras ("Teste Tap Guard …") não lembram banco. Fora da `full`, também nunca S4, S5 e S8: a única permissão é `NFC`.
 - **`full` e o S4:** o S4 só conta com o serviço de acessibilidade **ligado** (ADR-019); instalar não liga. Ligado à mão, o serviço continua sem fazer nada: não pede eventos nem o conteúdo das janelas. Como ligar e desligar: `.agent/runbook.md`.
@@ -104,7 +104,13 @@ Robolectric `@Config(sdk = [36])`, valores esperados escritos à mão. O `./grad
 - `src/testFull`:
   - `FullManifestTest`: applicationId, rótulo, as quatro permissões exatas, `uses-feature` de NFC e de telefonia não obrigatórios, exportados = tela e os dois serviços, a consulta do ADR-018 acha o serviço de HCE ligado com `BIND_NFC_SERVICE`, meta-data do HCE igual ao da `hce`, e a consulta de serviços de acessibilidade acha exatamente o `DecoyAccessibilityService` com `BIND_ACCESSIBILITY_SERVICE`. Os nomes dos serviços são literais.
   - `DecoyAccessibilityServiceTest`, no estilo do `DecoyApduServiceTest`: eventos escritos à mão (janela, texto digitado, clique, notificação) e `null` voltam sem mudança; `onInterrupt` volta normalmente; depois do looper principal, `ShadowLog` vazio, nenhuma ação global e nenhum arquivo, banco, preferência ou cache. Por reflexão, ignorando membros sintéticos, sem campos e só os dois métodos. O meta-data lido do `ServiceInfo` tem a tag `accessibility-service` e exatamente os atributos `description` e `canRetrieveWindowContent` (falso).
-- O que fica para a SPEC-022 (aparelho e emulador): `adb install`, o instalador gravado, o `ScanDevice` real achando a isca com o nível esperado (a `lookalike` no debug do Tap Guard), os casos de HCE desligado do comentário da #17, a acessibilidade da `full` ligada e desligada, e o que o Play Protect fizer com cada variante.
+- **O que a SPEC-022 conferiu** (testes instrumentados do `app`, emuladores das APIs 26, 31, 34 e 37 e o A54 com Android 17):
+  - **Instalação:** `adb install` em emulador sem NFC; instalador `null`.
+  - **Nível:** o `ScanDevice` real acha cada isca com o nível esperado (a `lookalike` vermelha no debug do Tap Guard).
+  - **HCE desligado:** os três casos do comentário da #17 mantêm o S3.
+  - **S4:** o da `full` pela chave, só no emulador.
+  - **Play Protect:** no A54, não sinalizou nem removeu nenhuma das quatro iscas instaladas (a `full` nunca vai para aparelho pessoal).
+- **Não conferidos:** a acessibilidade da `full` ligada pela tela (C-08: sem a imagem da API 34) e a `lookalike` contra o release do Tap Guard.
 
 ## Artefatos do CI
 

@@ -59,7 +59,7 @@
 
 ## ADR-009 — Testes com app isca próprio, nunca malware real
 - **Date:** 2026-11-13
-- **Status:** Aceita (implementada: variantes `nfcOnly` e `hce` na SPEC-020; `hceDisabled`, `full` e `lookalike` na SPEC-021, concluída em 2026-12-04; detalhes no ADR-024. O teste ponta a ponta em aparelho fica na SPEC-022)
+- **Status:** Aceita (implementada: variantes `nfcOnly` e `hce` na SPEC-020; `hceDisabled`, `full` e `lookalike` na SPEC-021, concluída em 2026-12-04; detalhes no ADR-024. teste ponta a ponta na SPEC-022, concluída em 2026-12-06: emuladores das APIs 26, 31, 34 e 37 e o A54 pessoal, com a Etapa 2 concluída)
 - **Decision:** `decoy-app` inofensivo, sem `INTERNET`, com variantes `nfcOnly`, `hce`, `full`, `lookalike`, instalado por `adb install`.
 - **Consequences:** a Etapa 2 entrega a isca antes da interface; testes ponta a ponta usam emulador no CI e aparelho físico.
 
@@ -163,6 +163,10 @@
   - Os testes de cancelamento e de desinstalação no meio dependem de o Robolectric copiar o `PackageInfo` (Parcel); se isso mudar, eles falham.
   - A visibilidade de pacotes, o limite de transferência e o desempenho em aparelho ficam para o teste ponta a ponta e para a SPEC-018.
 - **Open:** `explicitApi()` no `core-detection` quando o SDK for publicado, para que todo símbolo público seja declarado de propósito.
+- **Resultado em aparelho (SPEC-022, 2026-12-06):**
+  - **Visibilidade e Binder:** no A54 (Android 17, 557 pacotes), a varredura terminou com 109 apps, sem `TransactionTooLargeException` (C-13).
+  - **App desligado:** um app desligado por `pm disable-user` continua na lista leve (flags 0), com os sinais (C-05).
+  - **Sem `QUERY_ALL_PACKAGES`,** as iscas somem do inventário (mutação 6 do BATCH-01).
 
 ## ADR-017 — Sinal S1: coletor no `core-detection`, lojas confiáveis e limitações
 - **Date:** 2026-11-18
@@ -213,6 +217,11 @@
   - a §5 da especificação, o glossário e o `backlog_rules.md` passam a listar os pacotes;
   - os testes do coletor parametrizam sobre uma lista escrita à mão, para que uma mudança na lista de produção derrube um teste;
   - fora de `src/test`, a regra `MagicNumber` do detekt vale no `testFixtures`.
+- **Resultado em aparelho (SPEC-022, 2026-12-06):** o `adb install` grava o instalador como `null` (não `com.android.shell`) e dá S1:
+  - nas APIs 26, 31 e 34 (CI), na 37 (emulador) e no A54 (C-11);
+  - o Gradle grava o mesmo;
+  - `adb install -i com.android.vending` tira o S1 (mutação 3b do BATCH-01);
+  - no A54, 5 de 5 bancos e carteiras instalados pela loja ficaram verdes (C-21).
 
 ## ADR-018 — Sinais S2 e S3: permissão de NFC, descoberta do HCE e critério mais largo
 - **Date:** 2026-11-19
@@ -251,6 +260,12 @@
   - `MATCH_DISABLED_COMPONENTS` na consulta: o Robolectric o respeita, mas a documentação só o descreve para `PackageInfo` e `ComponentInfo`. Conferir na SPEC-022 com um serviço de HCE desligado no app isca.
   - Um app instalado entre a lista leve e a consulta fica sem S3 nessa varredura; a seguinte corrige.
   - Um serviço com o filtro e a permissão, mas não exportado ou sem meta-data, gera S3 sem funcionar como HCE (falso positivo aceito).
+- **Resultado em aparelho (SPEC-022, 2026-12-06):** o `MATCH_DISABLED_COMPONENTS` vale no `queryIntentServices` do Android real. Têm S3 no CI (26, 31 e 34), no emulador da 37 e no A54:
+  - o serviço desligado no manifesto (`hceDisabled`);
+  - o serviço desligado em tempo de execução (caso 2);
+  - o app inteiro desligado por `pm disable-user` (caso 3).
+
+  Sem o flag, os três perdem o S3 (mutações 5 do BATCH-01 e 11 do BATCH-02). O emulador sem `FEATURE_NFC_HOST_CARD_EMULATION` também acha o serviço. O shell não muda o estado de componente de app que não é `testOnly`; por isso o caso 2 usa a permissão do shell adotada.
 
 ## ADR-019 — Sinais S4, S5, S6 e S8: fonte do S4, janela do S6 e exceção da fixture
 - **Date:** 2026-11-20
@@ -294,6 +309,11 @@
   - Relógio do aparelho atrasado: S6 em todos os apps e mudança de nível nos exemplos acima.
   - O Robolectric não aplica o `@Readable`: a legibilidade vem das fontes do AOSP; conferência em aparelho na SPEC-022.
   - Serviço ligado que o app não declara mais gera S4 (falso positivo raro, aceito).
+- **Resultado em aparelho (SPEC-022, 2026-12-06):**
+  - **`@Readable`:** a chave `enabled_accessibility_services` foi lida sem permissão nas APIs 26, 31, 34 e 37 e no A54 (C-14).
+  - **S4 pela chave:** acrescentar o serviço da `full` à chave dá S4 e score 100, e a chave volta ao valor de antes (C-07, API 37), também com a chave já preenchida por outro serviço.
+  - **Entrada falsa:** o sistema tira da chave, na hora, um serviço que não existe.
+  - **Não conferido:** S4 pela tela (C-08).
 
 ## ADR-020 — Listas de apoio (carteiras e bancos) e sinal S9: critério, formato e comparação de nomes
 - **Date:** 2026-11-21
@@ -368,6 +388,9 @@
   - Os testes das listas comparam com listas escritas à mão (`ExpectedKnownWallets`, `ExpectedKnownBankApps`): tirar ou pôr uma entrada na produção derruba um teste.
   - A API pública do `core-detection` ganha `KnownWallets`, `KnownBankApp` e `KnownBanks` (BATCH-01) e `BankLookalikeCollector` (BATCH-03).
   - Banco: sem mudança. O S9 vai no bit 8 de `signals` pela SPEC-018; o `1.json` não muda.
+- **Resultado em aparelho (SPEC-022, 2026-12-06):**
+  - **`lookalike`:** com o Tap Guard de debug, ficou vermelha com S9 nas APIs 26, 31, 34 e 37 e no A54; isso prova que o rótulo e o pacote escritos à mão nos dois módulos batem (C-09).
+  - **Rótulos reais:** os de 3 de 3 bancos da `KnownBanks` instalados no A54 dariam S9 a um imitador (C-20), sem divergência. A ressalva "rótulos não conferidos" fica conferida para esses três. Só a contagem foi registrada.
 
 ## ADR-021 — Sinal S7: fonte do pagamento padrão, papel de carteira, serviços consultados e formato para a SPEC-052
 - **Date:** 2026-11-24
@@ -424,6 +447,13 @@
   - Falha do serviço NFC até a API 35 vira `false`, igual a "não é o padrão" (mesma limitação do S4 com o `Settings.Secure`).
   - Pacote emprestado (ADR-017 e ADR-020): num aparelho sem a carteira, um app com o pacote dela não recebe S7; instalado à mão, recebe S1. Defesa na issue #65.
   - Listas embutidas (ADR-020): um banco que lançar o Pix por aproximação no próprio app recebe S7 até entrar em `KnownWallets`.
+- **Resultado em aparelho (SPEC-022, 2026-12-06), no A54 (Android 17, NFC e HCE):**
+  - **Permissão `NFC` (PR #87):** com ela, a varredura termina com a `hce` instalada (C-15).
+  - **Registro no sistema NFC:** `dumpsys nfc` lista o serviço da `hce` e não o da `hceDisabled`.
+  - **S7:** nenhuma isca tem S7 (C-16).
+  - **NFC desligado:** com o NFC desligado (`mState=off`), a varredura termina, sem erro (C-18).
+  - **Papel de carteira:** o dono do papel e o serviço de pagamento preferido são um pacote de sistema, diferente do pacote da carteira na `KnownWallets`. Ele fica fora do inventário e não muda a varredura, mas a SPEC-052 (troca do padrão) vai ver esse pacote.
+  - **Não conferidos:** Android 8, 12 e 14 com NFC (só há emulador sem NFC) e o custo do serviço malformado.
 
 ## ADR-022 — Motor de score: arquivo de configuração, ordem das regras e score do app confiável
 - **Date:** 2026-11-25
@@ -508,6 +538,9 @@
     - Conferido: uma violação em `src/debug`, em `src/release` ou (fora da isenção) em `src/testDebug` derruba o detekt; sem o `fileTree`, a de `src/debug` passa; sem a isenção, os nomes entre crases do `TestBanksTest` derrubam o `FunctionNaming`. Um `NewApi` só em `src/release` derruba o `check` com o `lintRelease` e passa sem ele. Desde a emenda 1.5 do contrato, o passo "Lint de cada variante no check" do CI lê o grafo do `check` com `--dry-run` e falha se faltar o `lintDebug` ou o `lintRelease` do `app`, ou o `lint<Variante>Debug` de uma variante do `decoy-app`. Conferido: sem o `lintRelease`, ou com a `lookalike` fora do laço do lint, o passo sai 1.
     - **Consequência:** subir o detekt exige rever também o `app/detekt.yml` (antes, só o `decoy-app/detekt.yml`; ADR-024).
   - **Conferência local do BATCH-04** (desfeita sem commit, com rodada de controle e resultados novos a cada rodada): tirar um coletor da lista, trocar lojas e clonagem, trocar bancos e clonagem, `@DefaultDispatcher` fornecendo `Dispatchers.IO`, S7 com conjunto vazio e `Clock` com fuso de São Paulo derrubaram, cada uma, pelo menos um teste. **Limite conhecido, aceito pelo usuário no review:** o provider do `ScanDevice` recebendo `@IoDispatcher` no lugar de `@DefaultDispatcher` não derruba nenhum teste. O dispatcher do `DefaultScanDevice` é privado, e `Dispatchers.IO` e `Dispatchers.Default` dividem as mesmas threads, então a troca só aparece com reflexão. O AC-003 prova que o `DefaultScanDevice` usa o dispatcher que recebe; qual dispatcher o provider passa é conferido na revisão do código.
+- **Resultado em aparelho (SPEC-022, 2026-12-06):**
+  - **Tempo:** a primeira varredura a frio no A54 levou 1.103 ms para 109 apps (10,1 ms por app), dentro do RNF-03 (C-23). Com 300 apps em aparelho: não conferido.
+  - **Gravação:** no Room do app de debug, desinstalado no fim.
 
 ## ADR-024 — App isca: variantes por flavor, sufixo no applicationId, qualidade nas pastas das variantes e um artefato por variante
 - **Date:** 2026-12-01
@@ -577,6 +610,10 @@
     - **O que este ADR fixou para flavors agora vale também para build types no `app`:** o detekt lê `src/*/kotlin`; o `app/detekt.yml` tem a mesma isenção `**/src/test*/**`; o `check` roda o `lintRelease` (ADR-023). O passo "Lint de cada variante no check" do CI (emenda 1.5 do contrato) passa a cobrar o lint por variante deste ADR, que antes ficava só com a revisão.
     - **Conferência local do BATCH-03** (mesmo método): derrubam pelo menos um teste o rótulo trocado, a `lookalike` sem o sufixo, um manifesto da `lookalike` com `READ_SMS` e a `lookalike` com o serviço de HCE; o passo de artefato apagado derruba o passo do CI.
     - **As cinco variantes da §11 estão prontas.** A SPEC-022 confere em aparelho a instalação, o nível de cada uma (a `lookalike` no debug e no release do Tap Guard) e o que o Play Protect faz.
+- **Resultado em aparelho (SPEC-022, 2026-12-06):**
+  - **Iscas no CI:** as cinco instalam por `adb install` nos emuladores sem NFC das APIs 26, 31 e 34 (C-12), com o nível esperado.
+  - **A54:** `nfcOnly`, `hce`, `hceDisabled` e `lookalike` foram instaladas e varridas. Depois, o Play Protect não sinalizou nenhuma e não removeu nenhuma; o aviso na hora não foi observado (C-24).
+  - **`full`:** nunca no A54. A tela de acessibilidade dela no emulador da API 34 (C-08) ficou não conferida, por falta da imagem.
 
 ## Pending decisions (especificação, seção 13)
 - Nome de exibição em português. (Identificador do pacote: decidido no ADR-011.)

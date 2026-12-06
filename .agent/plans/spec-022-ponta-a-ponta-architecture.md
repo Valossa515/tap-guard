@@ -80,6 +80,57 @@ Nenhuma. A varredura grava no Room do Tap Guard de debug, com o schema 1 de semp
 - **Script dentro do `script:` da action:** recusado. A action roda cada linha num shell separado, então laços e variáveis não passam de uma linha para outra.
 - **Job do emulador com `needs: build`:** recusado. Dobraria o tempo total e deixaria de reportar resultado quando o build falha.
 
+## Emenda 1.1 do contrato — detalhe do BATCH-02
+
+O contrato deixava os arquivos do BATCH-02 para serem detalhados quando o batch começasse, como nas SPEC-020 e SPEC-021. Relidos o plano, este documento, a spec, o aceite e o runbook, **nada muda no comportamento**. A estimativa continua ~385.
+
+- **Tarefas, um commit cada:**
+  1. **Script (`rodar`), tarefa 8 do plano:**
+     - um terceiro argumento opcional, `testes` (classes ou `Classe#metodo`, separados por vírgula). Quando ele vem, vai no argumento `class` da instrumentação, e um nome sem ponto ganha o pacote `io.github.valossa515.tapguard.scan`. Quando não vem, o script passa `notClass=io.github.valossa515.tapguard.scan.DeviceScanTest`: **os testes de aparelho saem do CI** sem mudar o `ci.yml`, que já chama `rodar` sem argumentos;
+     - `INSTALAR=0` pula o `adb install`, o que vale para o roteiro do A54. As iscas são instaladas uma vez, no passo 5, com a reação do Play Protect anotada. Reinstalar a cada rodada faria o Play Protect verificar de novo e misturaria o C-24.
+     - O `ci.yml` não muda: o script basta, como o contrato previa.
+  2. **Casos 2 e 3 da #17 (C-04 e C-05):** `HceCasesTest`.
+  3. **S4 da `full` pela chave (C-07):** `FullAccessibilityScanTest`.
+  4. **Testes de aparelho (C-20, C-21 e C-23):** `DeviceScanTest`.
+  5. **Documentação:** roteiro no runbook e resultados, conforme o plano (tarefas 9 e 10).
+- **Ajudante comum, `DecoyScan.kt`** (`app/src/androidTest/.../scan`):
+  - acha a isca no relatório (falha com a mensagem do BATCH-01);
+  - confere a regra “contém e nunca” com o score e o instalador, aceitando sinais esperados, proibidos e score base diferentes dos do `DecoyVariant` (o S4 da `full`);
+  - roda um comando pelo shell da instrumentação (`UiAutomation.executeShellCommand`, com a saída lida até o fim para esperar o comando).
+
+  O `DecoyScanTest` passa a usá-lo, sem mudar o que confere.
+- **Devolução do estado:**
+  - o estado anterior é lido antes, pelo `PackageManager` (`getComponentEnabledSetting` e `getApplicationEnabledSetting`) ou pelo `Settings.Secure`;
+  - no `finally`, o estado é devolvido com o comando que corresponde a ele:
+    - `pm default-state`, `pm enable`, `pm disable` ou `pm disable-user`;
+    - `settings put secure enabled_accessibility_services <antes>`, ou `settings delete` se a chave estava vazia;
+  - depois, uma asserção exige o valor igual ao de antes (STATE_NOT_RESTORED).
+
+  O teste da `full` não mexe em `accessibility_enabled`, porque o S4 lê só a chave (runbook). Variante fora do argumento `decoys`: `assumeTrue` **antes de qualquer comando**. Assim, no A54, sem a `full`, a chave nunca é tocada.
+- **Testes de aparelho:**
+  - **C-21:** bancos (`KnownBanks`) e carteiras (`KnownWallets`) com instalador em `TrustedStores` têm de estar em `GREEN`;
+  - **C-20:** um imitador com pacote fictício e o rótulo real de cada banco da `KnownBanks` instalado passa pelo `BankLookalikeCollector` do grafo e tem de ganhar o S9;
+  - **C-23:** a primeira varredura, medida com `SystemClock.elapsedRealtime`, até 5 s.
+
+  Sem banco ou carteira da loja no aparelho, o C-20 e o C-21 são ignorados com `assumeTrue` e o motivo. O log (`TapGuardE2E`) leva só contagens e tempos. A mensagem de falha leva só o que precisa ser corrigido:
+  - no C-20, a marca e o rótulo real;
+  - no C-21, o pacote da lista pública, o instalador, os sinais e o nível.
+- **Cenários:** os seis do `test-strategy` do contrato, um teste cada, com os nomes em camelCase.
+
+## Emenda 1.2 do contrato — caso 2 sem `pm disable`
+
+No emulador da API 37, `pm disable` do serviço da `hce` falhou com `SecurityException: Shell cannot change component state … to 2`. O shell só muda o estado de um componente de app `testOnly`, e a isca de debug não é. O `pm disable-user` do app inteiro é permitido.
+
+**Decisão do usuário:** o caso 2 chama `setComponentEnabledSetting` com `CHANGE_COMPONENT_ENABLED_STATE` adotada do shell (`UiAutomation.adoptShellPermissionIdentity`, API 29+). É o mesmo estado que um app de golpe põe no próprio serviço.
+- Abaixo da API 29, o caso é ignorado com o motivo; o C-04 fica sem conferência na API 26.
+- O nome do teste passa a `hceServiceDisabledAtRuntimeKeepsS3AndIsRestored`.
+- A devolução usa o mesmo caminho, com o valor lido antes.
+- A BR-004 e o AC-004 da spec, que dizem `pm disable`, ficam registrados no plano como a rever.
+
+**Alternativas recusadas pelo usuário:**
+- marcar a isca como `testOnly` (muda o `decoy-app`, fora do escopo);
+- deixar o C-04 sem conferência em todo lugar.
+
 ## Risks
 
 - **A API 26 no runner:** a imagem antiga pode ser lenta ou instável. Mitigação: `fail-fast: false`, `timeout-minutes: 45` e o tempo de cada API registrado no primeiro envio (BATCH-01 ou BATCH-02).
