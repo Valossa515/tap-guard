@@ -361,7 +361,7 @@ Cada tarefa é um commit. O `./gradlew build` e o job novo passam em cada batch.
 | Margem (25% dos testes) | 54 | 75 | 129 |
 | **Total** | **~460** | **~385** | **845** |
 
-**Tamanho real do BATCH-02:** +480 e −52 linhas de código e testes (cerca de 428 líquidas), acima dos ~385 estimados e abaixo de 500. A diferença vem do ajudante comum (`DecoyScan.kt`), dos controles de estado e do caso 2 pela permissão adotada.
+**Tamanho real do BATCH-02:** +479 e −52 linhas de código e testes (427 líquidas), acima dos ~385 estimados e abaixo de 500. A diferença vem do ajudante comum (`DecoyScan.kt`), dos controles de estado e do caso 2 pela permissão adotada.
 
 **Revisão do architect (emenda 1.1 da spec):** era ~410 + ~385 = 795. O plano não previa o script nem a detecção de código repetida no job novo. A isenção do detekt (~5 linhas) não entra.
 
