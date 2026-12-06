@@ -9,15 +9,21 @@
 # do aparelho. No Windows, ADB aponta para o adb.exe do Android SDK; com mais de um aparelho conectado,
 # ANDROID_SERIAL escolhe qual (vale para o adb e para o Gradle).
 #
+#
+# Sem o argumento testes, o DeviceScanTest (bancos, rotulos reais e tempo com os apps do aparelho) fica
+# de fora: e assim que o CI roda. Com ele, rodam so as classes ou Classe#metodo dados, separados por
+# virgula (nome sem ponto: pacote io.github.valossa515.tapguard.scan). INSTALAR=0 pula o adb install:
+# no roteiro do aparelho, as iscas sao instaladas uma vez, com a reacao do Play Protect anotada.
+#
 #   bash .github/scripts/ponta-a-ponta.sh montar
-#   bash .github/scripts/ponta-a-ponta.sh rodar [variante,variante,...]   (padrao: todas)
+#   bash .github/scripts/ponta-a-ponta.sh rodar [variante,...] [teste,...]   (padrao: todas as variantes)
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 ADB="${ADB:-adb}"
 
 usage() {
-  echo "Uso: bash .github/scripts/ponta-a-ponta.sh montar | rodar [variante,variante,...]"
+  echo "Uso: bash .github/scripts/ponta-a-ponta.sh montar | rodar [variante,...] [teste,...]"
 }
 
 # As variantes da isca sao os create("...") de productFlavors, lidos como nos passos do CI.
@@ -49,6 +55,10 @@ case "${1:-}" in
       fi
     done
     for FLAVOR in "${SELECTED[@]}"; do
+      if [ "${INSTALAR:-1}" = "0" ]; then
+        echo "INSTALAR=0: a isca $FLAVOR nao e instalada (tem de estar no aparelho)"
+        continue
+      fi
       APK="decoy-app/build/outputs/apk/$FLAVOR/debug/decoy-app-$FLAVOR-debug.apk"
       if [ ! -f "$APK" ]; then
         echo "APK da isca $FLAVOR nao encontrado em $APK. Rode antes: bash .github/scripts/ponta-a-ponta.sh montar"
@@ -58,8 +68,18 @@ case "${1:-}" in
       "$ADB" install -r "$APK"
     done
     DECOYS=$(IFS=','; echo "${SELECTED[*]}")
+    if [ -n "${3:-}" ]; then
+      IFS=',' read -r -a TESTS <<< "$3"
+      for I in "${!TESTS[@]}"; do
+        [[ "${TESTS[$I]}" == *.* ]] || TESTS[I]="io.github.valossa515.tapguard.scan.${TESTS[$I]}"
+      done
+      FILTER="class=$(IFS=','; echo "${TESTS[*]}")"
+    else
+      FILTER="notClass=io.github.valossa515.tapguard.scan.DeviceScanTest"
+    fi
     ./gradlew --console=plain :app:connectedDebugAndroidTest \
-      "-Pandroid.testInstrumentationRunnerArguments.decoys=$DECOYS"
+      "-Pandroid.testInstrumentationRunnerArguments.decoys=$DECOYS" \
+      "-Pandroid.testInstrumentationRunnerArguments.$FILTER"
     ;;
   *)
     usage
