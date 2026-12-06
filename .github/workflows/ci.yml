@@ -310,3 +310,93 @@ jobs:
           name: decoy-lookalike-debug
           path: decoy-app/build/outputs/apk/lookalike/debug/decoy-app-lookalike-debug.apk
           if-no-files-found: error
+
+  # Teste ponta a ponta (SPEC-022): o ScanDevice real do app de debug acha cada variante do app isca
+  # instalada por adb install (o que da o S1, como no runbook) num emulador de cada API da matriz. O
+  # script .github/scripts/ponta-a-ponta.sh monta, instala e roda; o roteiro do aparelho usa o mesmo
+  # script. O emulador nao tem NFC: S7 e sistema NFC ficam para o aparelho (plano da SPEC-022). O job
+  # ainda nao e obrigatorio na ruleset da main; vira obrigatorio quando ficar estavel (decisao do usuario).
+  e2e:
+    name: Ponta a ponta
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [26, 31, 34]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      # A mesma regra do "Build e testes": num PR que so muda documentacao, os passos pesados sao pulados
+      # e o job passa; em push na main, roda sempre. Mudar a lista la exige mudar aqui.
+      - name: Detecta se o PR muda codigo
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "Push na main: teste ponta a ponta completo."
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CODE=false
+          while IFS= read -r FILE; do
+            [ -n "$FILE" ] || continue
+            case "$FILE" in
+              *.md | docs/* | LICENSE | .agent/* | .github/agents/* | .github/ISSUE_TEMPLATE/* | .github/CODEOWNERS)
+                echo "documentacao: $FILE" ;;
+              *)
+                echo "codigo:       $FILE"
+                CODE=true ;;
+            esac
+          done < <(git diff --name-only HEAD^1 HEAD)
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          if [ "$CODE" = "false" ]; then
+            echo "Nenhum arquivo de codigo, build ou CI mudou: teste ponta a ponta pulado."
+          fi
+
+      - name: Valida o wrapper do Gradle
+        if: steps.changes.outputs.code == 'true'
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: JDK 21
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      # O emulador precisa da aceleracao do KVM, que o runner tem mas so o root acessa.
+      - name: Liga o KVM
+        if: steps.changes.outputs.code == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Monta antes de subir o emulador, para ele nao ficar parado esperando o Gradle.
+      - name: Monta o app, o APK de teste e as iscas
+        if: steps.changes.outputs.code == 'true'
+        run: bash .github/scripts/ponta-a-ponta.sh montar
+
+      - name: Testes instrumentados no emulador
+        if: steps.changes.outputs.code == 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          script: bash .github/scripts/ponta-a-ponta.sh rodar
+
+      # Mesmo se os testes falharem: o relatorio e o logcat (com o instalador de cada isca, tag TapGuardE2E).
+      - name: Publica os relatorios do emulador
+        if: always() && steps.changes.outputs.code == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-reports-api-${{ matrix.api-level }}
+          path: |
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+          if-no-files-found: warn

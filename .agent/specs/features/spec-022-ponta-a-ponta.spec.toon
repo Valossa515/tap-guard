@@ -1,0 +1,79 @@
+# TOON v3.0 – Feature Specification
+# .agent/specs/features/spec-022-ponta-a-ponta.spec.toon
+# SPEC-022 (issue #17) – interface command: outputs.*.status e o codigo de saida dos testes instrumentados e do job do CI (0 sucesso; 1 falha)
+# Decisoes do usuario em 2026-12-04: correcao da permissao NFC do app num PR separado antes; full so no emulador; emulador no CI agora nas APIs 26 31 34; A54 roda os mesmos testes instrumentados; RNF-03 com os apps reais e 300 nao conferido; registro so de contagem e divergencias; job nao obrigatorio ate ficar estavel
+# Emenda 1.1 (2026-12-04; revisao do architect depois do PR #87, sem mudanca de comportamento): ferramentas fixadas (HiltTestRunner com HiltTestApplication; androidx.test runner 1.7.0 e ext-junit 1.3.0; reactivecircus/android-emulator-runner v2.38.0 por SHA); script .github/scripts/ponta-a-ponta.sh (montar e rodar) usado pelo CI e pelo roteiro; argumento decoys; detekt de src/androidTest ja isento pela lista padrao (sem mudanca no app/detekt.yml); estimativa 845 (BATCH-01 460 e BATCH-02 385)
+
+feature:
+  id: FT-022
+  name: SPEC-022 Teste ponta a ponta do nucleo
+  version: 1.1
+  status: draft
+  interface: command
+  estimate-lines: 845
+
+requirement:
+  summary: Testes instrumentados do app (build de debug) com o ScanDevice real do grafo do Hilt e o inventario real conferem as cinco variantes da isca instaladas por adb install (sinais contidos e proibidos e nivel e score e instalador) nos emuladores do CI (APIs 26 31 34) e no Samsung Galaxy A54 (Android 17 SDK 37 One UI 9.0); casos 2 e 3 da issue 17 e S4 da full com o estado devolvido; no A54 tambem bancos e carteiras da loja verdes e rotulos reais e tempo da primeira varredura; um roteiro manual no runbook registra o que nao se automatiza (Play Protect e tela de acessibilidade e sistema NFC e papel de carteira e NFC desligado); uma matriz diz onde cada conferencia pendente desde a SPEC-013 e conferida ou por que nao e
+  actor: Desenvolvedor do Tap Guard (local e no A54) e o job Ponta a ponta do CI
+  trigger: ./gradlew :app:connectedDebugAndroidTest com as iscas instaladas por adb (no emulador do CI e no A54) e o roteiro do runbook
+
+inputs[5]{name,type,required,constraints}:
+  comando-instrumentado,comando Gradle,true,./gradlew :app:connectedDebugAndroidTest num emulador ou aparelho conectado por adb; build de debug do app
+  iscas-instaladas,APKs de debug do decoy-app,true,instaladas por adb install antes dos testes; no CI as cinco variantes; no A54 nfcOnly e hce e hceDisabled e lookalike (nunca a full)
+  variantes-esperadas,argumento da instrumentacao,false,lista das variantes que devem estar instaladas; padrao as cinco; variante esperada e ausente faz o teste falhar
+  evento-ci,evento do GitHub Actions,true,pull_request para main ou push em main com codigo alterado; matriz das APIs 26 31 34
+  roteiro-manual,passos do runbook,true,executado no A54 e no emulador local com o resultado real anotado ao lado do esperado
+
+outputs:
+  success:
+    description: Testes instrumentados passam nos emuladores do CI e no A54; o roteiro manual tem o resultado registrado; a matriz diz onde cada conferencia foi feita ou por que nao foi
+    status: 0
+    body[6]{name,type,value}:
+      nivel-das-iscas,resultado do ScanDevice,nfcOnly contem S1 S2 45 (55 com S6) amarela; hce e hceDisabled contem S1 S2 S3 65 (75) vermelha; full contem S1 S2 S3 S5 S8 85 (95) vermelha e com S4 100; lookalike contem S1 S2 S9 65 (75) vermelha no debug
+      instalador,registro,valor gravado pelo adb install em cada API (null ou com.android.shell) e S1 em toda isca
+      relatorios-ci,artefato,relatorios dos testes instrumentados de cada API da matriz
+      registro-a54,documentacao,data e aparelho e versoes e resultado de cada passo do roteiro e reacao do Play Protect por variante e tempo da primeira varredura com o numero de apps e contagem e divergencias dos rotulos reais
+      matriz,documentacao,cada conferencia pendente x A54 e emulador 26 31 34 x automatizada ou manual; nao conferidas com o motivo
+      divergencias,documentacao,resultado em aparelho diferente do Robolectric com o ADR e a spec a rever; nenhuma correcao nesta spec
+  errors[7]{code,status,when}:
+    SIGNALS_MISMATCH,1,uma isca sem um sinal esperado ou com um sinal proibido (S6 aceito) ou nivel diferente ou score fora dos dois valores da tabela
+    DECOY_NOT_INSTALLED,1,variante esperada pelo argumento da instrumentacao nao esta instalada ou nao aparece no relatorio da varredura
+    STATE_NOT_RESTORED,1,servico ou app da isca continua desligado ou a chave enabled_accessibility_services difere do valor anterior depois do teste
+    STORE_APP_NOT_GREEN,1,no A54 banco ou carteira da lista instalado por loja confiavel fora do verde
+    REAL_LABEL_NOT_MATCHED,1,no A54 um imitador com o rotulo real de um banco da KnownBanks instalado nao ganharia S9
+    SCAN_TOO_SLOW,1,primeira varredura no A54 acima de 5 segundos
+    EMULATOR_JOB_FAILED,1,o job Ponta a ponta falha ao montar ou subir o emulador ou instalar as iscas ou rodar os testes
+
+business-rules[14]{id,rule}:
+  BR-001,Testes instrumentados JUnit 4 no app (src/androidTest e build de debug) com o grafo real do Hilt e o inventario real; a varredura usa o ScanDevice do grafo e grava no Room do app; nomes em camelCase; valores esperados (pacotes e sinais e scores e niveis) escritos a mao
+  BR-002,Regra contem e nunca: os sinais de cada isca contem os esperados e nao contem os proibidos; S6 aceito; nivel exato; score igual ao da tabela conforme o S6 tenha aparecido
+  BR-003,Variantes esperadas por argumento da instrumentacao (padrao as cinco); variante esperada e ausente falha com mensagem; nunca pular em silencio
+  BR-004,Casos 2 e 3 da issue 17 na hce: pm disable do servico e pm disable-user do app pelo shell da instrumentacao; S3 continua; estado devolvido num finally
+  BR-005,S4 da full pela chave: o servico da isca e acrescentado a enabled_accessibility_services sem substituir a lista; S4 e score 100; valor anterior devolvido num finally; so no emulador
+  BR-006,Testes de aparelho so no A54 e fora do CI: bancos e carteiras da lista instalados por loja confiavel verdes; imitador com o rotulo real de cada banco da KnownBanks instalado ganha S9; tempo da primeira varredura ate 5 s com o tempo e o numero de apps registrados
+  BR-007,Privacidade: saida dos testes e registros nunca listam os apps do aparelho; so iscas e contagens e tempos; no rotulo real so a marca e o rotulo de um banco que nao casa
+  BR-008,Job Ponta a ponta no CI: matriz das APIs 26 31 34 em paralelo; detecta mudanca de codigo e sempre reporta resultado; monta o app de debug e o APK de teste e as cinco iscas; instala as iscas por adb install com as variantes lidas dos create do decoy-app; roda connectedDebugAndroidTest sem os testes de aparelho; publica os relatorios; actions de terceiros fixadas por SHA; nao obrigatorio na ruleset ate ficar estavel
+  BR-009,A full nunca e instalada no A54; no A54 rodam nfcOnly e hce e hceDisabled e lookalike
+  BR-010,Roteiro manual no runbook: cada passo com o resultado esperado e o real; tabela de registro com data e aparelho e Android e SDK e One UI e build e patch lidos por getprop no dia; Play Protect por variante; dumpsys nfc; papel de carteira so leitura; NFC desligado; tela de acessibilidade da full no emulador local
+  BR-011,Cuidados com o aparelho pessoal: instalar e desinstalar no mesmo dia; nunca enviar isca para analise do Play Protect (desligar Melhorar a deteccao de apps prejudiciais durante o teste); nao trocar o pagamento padrao; devolver Play Protect e Verificar apps por USB e NFC e lista de acessibilidade como estavam
+  BR-012,Matriz de conferencias: cada pendencia marcada SPEC-022 desde a SPEC-013 x A54 e emulador 26 31 34 x automatizada ou manual; o que nao tem onde ser conferido fica nao conferido com o motivo
+  BR-013,Divergencia entre aparelho e Robolectric e registrada com o ADR e a spec a rever; nenhuma correcao nesta spec
+  BR-014,Documentacao: runbook (How to Test instrumentados e roteiro) e README do app e do decoy-app e notas de resultado nos ADR-016 a ADR-021 e ADR-024 e status do ADR-009 e secao 11 e SKILLS.md e context e project-reference e plano; ktlint e detekt (inclusive src/androidTest) e testes passam
+
+assumptions[12]:
+  Pre-requisito mesclado em 2026-12-04 (PR #87): PR separado antes desta spec com android.permission.NFC e uses-feature android.hardware.nfc required false no manifesto do app e o MergedManifestTest exigindo os dois e o ADR-021 e a secao 8 corrigidos; sem ele a varredura no A54 lanca SecurityException em isDefaultServiceForCategory (ADR-021) com a hce ou qualquer app de usuario com HCE ligado
+  A54 lido por adb em 2026-12-04: SM-A546E; Android 17; SDK 37; One UI 90000 (9.0); build CP2A.260605.016.A546EXXUNGZJ5; patch 2026-10-05; recursos nfc e nfc.hce e nfc.hcef e nfc.uicc e telephony; 98 apps de usuario e 551 pacotes
+  Emuladores sem NFC: S7 e sistema NFC e papel de carteira so no A54; Android 8 12 e 14 com NFC nao conferidos
+  A consulta de HCE do PackageManager acha servicos num emulador sem FEATURE_NFC_HOST_CARD_EMULATION; a conferir no BATCH-01 e registrar como divergencia se nao
+  Imagem google_apis x86_64 da API 26 sobe no runner do GitHub com KVM; a conferir no BATCH-01 com o tempo de cada API registrado
+  S6 sempre presente nos testes (isca instalada minutos antes); por isso a regra contem e nunca
+  RNF-03 decidido pelo usuario: medida com os apps reais do A54 (cerca de 98 mais as iscas); 300 apps nao conferido em aparelho; sem extrapolacao como prova
+  Registro decidido pelo usuario: so contagem e divergencias dos rotulos reais; nenhuma lista dos apps do aparelho no repositorio publico
+  Nao conferidos com motivo: lookalike no release do Tap Guard (sem tela; coberto pelo passo do dex); full em aparelho (decisao do usuario); apps de clonagem e restauracao do Google (sem segundo celular); servico malformado (nenhuma isca); leitor de AID (sem leitor); notificacao (vigia F3 inexistente); falha do provedor de configuracoes (sem root); protecao reforcada contra fraudes (so a full a acionaria)
+  Ferramentas fixadas pelo architect e aprovadas pelo usuario em 2026-12-04 (emenda 1.1): HiltTestRunner com HiltTestApplication; androidx.test runner 1.7.0 e ext-junit 1.3.0 e hilt-android-testing com KSP no androidTest; reactivecircus/android-emulator-runner a421e43855164a8197daf9d8d40fe71c6996bb0d v2.38.0; script .github/scripts/ponta-a-ponta.sh; argumento decoys; o app/detekt.yml ja isenta **/androidTest/** pela lista padrao e nao muda
+  Estimativa 845 (emenda 1.1; era 795) = 201 de codigo e configuracao e CI (191 no BATCH-01 com o script e o job; 10 no BATCH-02) mais 515 de testes (215 e 300) mais 129 de margem (25% dos testes) pelos arquivos do contrato; calibrada por ScanDeviceEndToEndTest 143 e DetectionModuleTest 135 e FullManifestTest 136 e DecoyAccessibilityServiceTest 157; sem Markdown nem artefatos do SDD nem o PR da NFC; acima de 500 e por isso dois batches
+  outputs.*.status e o codigo de saida dos testes instrumentados e do job do CI (feature.interface command)
+
+batches[2]{id,scope,estimate}:
+  BATCH-01,Infraestrutura do androidTest (runner e dependencias de teste); script de montar e rodar; argumento das variantes esperadas e ajudantes; teste da varredura das cinco variantes (sinais e nivel e score e instalador e nunca S7); job Ponta a ponta com a matriz 26 31 34 e as iscas por adb; runbook How to Test e README do app; Refs #17,460 lines
+  BATCH-02,Casos 2 e 3 da issue 17 e S4 da full com o estado devolvido; testes de aparelho (bancos e carteiras verdes e rotulos reais e tempo) fora do CI; roteiro no runbook e execucao no A54 e no emulador local com o resultado registrado; matriz e notas nos ADRs e documentacao; SPEC-022 e Etapa 2 concluidas; Closes #17,385 lines

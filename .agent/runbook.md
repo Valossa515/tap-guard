@@ -1,6 +1,6 @@
 # Runbook
 
-> Build Gradle criado na SPEC-001. Desde a SPEC-003 o `app` abre: tema, componente de nível e as nove telas vazias ligadas pela navegação provisória. Testes instrumentados chegam nas specs seguintes.
+> Build Gradle criado na SPEC-001. Desde a SPEC-003 o `app` abre: tema, componente de nível e as nove telas vazias ligadas pela navegação provisória. Desde a SPEC-022, testes instrumentados no `app` (`src/androidTest`): a varredura real das iscas, no emulador e no aparelho.
 
 ## Prerequisites
 - **JDK 21 instalado (obrigatório).** `gradle/gradle-daemon-jvm.properties` (`toolchainVersion=21`) faz o daemon do Gradle rodar num JDK 21 instalado mesmo com outro `JAVA_HOME`. Sem JDK 21, o Gradle para.
@@ -129,8 +129,18 @@ O Play Protect pode avisar, bloquear a instalação, desativar ou remover uma va
 # (o primeiro build baixa as imagens do Robolectric de cada API)
 ./gradlew :core-detection:testDebugUnitTest
 
-# instrumentados / Compose UI / ponta a ponta
-TODO: no code yet
+# instrumentados / ponta a ponta (SPEC-022): aparelho ou emulador conectado, com adb no PATH
+# (no Windows: ADB=/c/Users/<você>/AppData/Local/Android/Sdk/platform-tools/adb.exe).
+# montar: app de debug, APK dos testes e as cinco iscas; rodar: instala as iscas com adb install e roda o DecoyScanTest.
+bash .github/scripts/ponta-a-ponta.sh montar
+bash .github/scripts/ponta-a-ponta.sh rodar                      # as cinco variantes esperadas
+bash .github/scripts/ponta-a-ponta.sh rodar hce,lookalike        # só essas; as outras aparecem como ignoradas
+ANDROID_SERIAL=emulator-5554 bash .github/scripts/ponta-a-ponta.sh rodar   # com mais de um aparelho conectado
+# relatório: app/build/reports/androidTests/connected/debug/index.html
+# logcat de cada teste (tag TapGuardE2E: instalador, sinais, score e nível de cada isca):
+#   app/build/outputs/androidTest-results/connected/debug/<aparelho>/logcat-*.txt
+# depois: desinstale as iscas no mesmo dia (adb uninstall io.github.valossa515.tapguard.decoy.<pacote>)
+# Compose UI: TODO: no code yet
 
 # lint
 ./gradlew ktlintCheck detekt
@@ -154,7 +164,7 @@ Verificações automáticas de privacidade **(planned)**:
 # release 1.0 (Etapa 7)
 TODO: no code yet
 ```
-- **CI (`.github/workflows/ci.yml`):** job "Regras do projeto" (sem `INTERNET` nos manifestos; regras de backup no manifesto do `app`; scripts com LF) e job "Build e testes" (valida o `gradle-wrapper.jar` com `gradle/actions/wrapper-validation` v6.4.1, roda `./gradlew build` no JDK 21, falha se o build regerar `core-data/schemas` com diferença do commitado, confere que o `check` roda o lint de cada variante do `app` e do `decoy-app` ("Lint de cada variante no check"), confere que o banco fictício está no dex do APK de debug do `app` e não no de release ("Banco de teste só no APK de debug"), e publica `app/build/outputs/apk/debug/app-debug.apk` no artefato `app-debug` e um APK por variante do `decoy-app` (`decoy-<variante>-debug`) com `actions/upload-artifact` v7.0.2). Os dois são checks obrigatórios da ruleset da `main`. As actions novas são referenciadas pelo SHA do commit, com a versão em comentário.
+- **CI (`.github/workflows/ci.yml`):** job "Regras do projeto" (sem `INTERNET` nos manifestos; regras de backup no manifesto do `app`; scripts com LF) e job "Build e testes" (valida o `gradle-wrapper.jar` com `gradle/actions/wrapper-validation` v6.4.1, roda `./gradlew build` no JDK 21, falha se o build regerar `core-data/schemas` com diferença do commitado, confere que o `check` roda o lint de cada variante do `app` e do `decoy-app` ("Lint de cada variante no check"), confere que o banco fictício está no dex do APK de debug do `app` e não no de release ("Banco de teste só no APK de debug"), e publica `app/build/outputs/apk/debug/app-debug.apk` no artefato `app-debug` e um APK por variante do `decoy-app` (`decoy-<variante>-debug`) com `actions/upload-artifact` v7.0.2). Os dois são checks obrigatórios da ruleset da `main`. Desde a SPEC-022, o job "Ponta a ponta" (`e2e`) roda `.github/scripts/ponta-a-ponta.sh` num emulador `google_apis` x86_64 de cada API da matriz (26, 31 e 34; `reactivecircus/android-emulator-runner` v2.38.0) e publica os relatórios e o logcat em `e2e-reports-api-<api>`, mesmo quando falha. Ele usa a mesma detecção de código do "Build e testes" e ainda **não é obrigatório**: entra na ruleset quando ficar estável (decisão do usuário). As actions novas são referenciadas pelo SHA do commit, com a versão em comentário.
 - **Baixar o APK de debug:** na aba Actions, abrir o run do PR ou da `main` e baixar o artefato `app-debug` (zip com o `app-debug.apk`). Retenção: o padrão do repositório.
 - Migrações Room: schema exportado em `core-data/schemas` e versionado (versão 1 desde a SPEC-004). Até a primeira versão pública, a versão 1 pode mudar com o schema regerado e commitado junto; depois, cada mudança sobe a versão e traz uma `Migration` e um teste de migração (ADR-014). `fallbackToDestructiveMigration()` é proibido em release. Teste de migração: `./gradlew :core-data:testDebugUnitTest --tests '*TapGuardDatabaseMigrationTest'`.
 - Distribuição: Play Store (exige declaração de `QUERY_ALL_PACKAGES` como app de segurança) e GitHub enquanto isso. Publicar na Play Store já na 1.0 é decisão em aberto.
@@ -182,5 +192,12 @@ Problemas previstos na especificação (seção 13):
 - **"Lint de cada variante no check" falha no CI** -> "O check nao roda :app:lintRelease" (ou `:app:lintDebug`): o `tasks.named("check") { dependsOn("lintRelease") }` saiu do `app/build.gradle.kts`. "O check nao roda :decoy-app:lint<Variante>Debug": o laço sobre `android.productFlavors` no `check` do `decoy-app/build.gradle.kts` deixou uma variante de fora. Para ver o grafo: `./gradlew :app:check :decoy-app:check --dry-run`.
 - **`lookalike` fica amarela no Tap Guard** -> o Tap Guard instalado é o release, que não conhece o banco fictício. Instale o debug (ver "`lookalike`: Tap Guard de debug contra o de release").
 - **detekt reclama de nome entre crases ou número mágico em `app/src/testDebug`** -> a isenção `**/src/test*/**` saiu do `app/detekt.yml` (o detekt do `app` lê todas as pastas `src/*/kotlin` desde a SPEC-021).
+- **`DecoyScanTest` falha com "Isca <variante> (<pacote>) não instalada"** -> a variante está no argumento `decoys` (ou o argumento faltou, e as cinco são esperadas), mas não está no aparelho. Rode pelo script (`rodar`), que instala antes, ou passe só as variantes instaladas (`rodar hce,lookalike`). Num aparelho com Play Protect, veja se ele removeu a isca.
+- **"Variante desconhecida" no script ou `IllegalArgumentException: Variante desconhecida no argumento decoys`** -> o nome não é um dos `create("...")` do `decoy-app` (`nfcOnly`, `hce`, `hceDisabled`, `full`, `lookalike`). Uma variante nova exige acrescentá-la ao `DecoyVariant` do `app/src/androidTest`.
+- **`DecoyScanTest` falha com "sem [UNTRUSTED_INSTALL_SOURCE]" em todas** -> as iscas foram instaladas com um instalador confiável (`adb install -i com.android.vending`, ou outro). Desinstale e instale pelo script. Instalar pelo Gradle (`installNfcOnlyDebug`) dá o mesmo instalador do `adb install` e mantém o S1.
+- **`full` falha com "sinal proibido [ACCESSIBILITY_SERVICE_ENABLED]"** -> o serviço da isca ficou ligado em Acessibilidade (ou na chave `enabled_accessibility_services`). Desligue antes de rodar; o S4 da `full` é conferido à parte, com a chave devolvida (BATCH-02).
+- **`more than one device/emulator` no `adb install` ou o Gradle rodando em dois aparelhos** -> use `ANDROID_SERIAL=<serial>` antes do script: vale para o `adb` e para o `connectedDebugAndroidTest`.
+- **`INSTALL_FAILED_UPDATE_INCOMPATIBLE` no `rodar`** -> há uma isca assinada por outra chave de debug (de outra máquina ou do artefato do CI). Desinstale a isca e rode de novo.
+- **Job "Ponta a ponta" falha só numa API** -> baixe `e2e-reports-api-<api>`; o logcat dos testes mostra o instalador e os sinais de cada isca naquela versão. Uma diferença real entre versões é divergência: registre no plano da SPEC-022 com o ADR a rever, sem corrigir na spec.
 - **Play Protect avisa, bloqueia, desativa ou remove uma variante do `decoy-app`** -> ver "App isca e Play Protect" em How to Run. Só em aparelho de teste.
 - **ktlint reclama de `chain-method-continuation` nos `build.gradle.kts`** -> quebrar a linha antes de cada `.` em expressões como `libs.versions.minSdk.get().toInt()`, ou rodar `./gradlew ktlintFormat`.
