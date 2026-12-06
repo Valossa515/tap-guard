@@ -110,8 +110,21 @@ Nada sai do aparelho por backup (RNF-01):
   - o score (com ou sem o S6);
   - o instalador `null` ou `com.android.shell`, com o S1.
   Os valores ficam escritos à mão no `DecoyVariant`. Roda no build de debug, o único com o banco fictício da `lookalike`.
+- **`HceCasesTest`** (casos 2 e 3 da #17):
+  - o serviço de HCE da `hce` desligado em tempo de execução (`setComponentEnabledSetting` com a permissão do shell adotada, API 29+; o shell não muda componente de app que não é `testOnly`);
+  - o app inteiro desligado por `pm disable-user`.
+
+  Nos dois, o S3 continua, e o estado de antes é devolvido num `finally` e conferido.
+- **`FullAccessibilityScanTest`:** acrescenta o serviço de acessibilidade da `full` a `enabled_accessibility_services`, sem tirar os outros. Exige S4 e score 100 e devolve a chave ao valor de antes. Sem a `full` no argumento, é ignorado antes de tocar na chave.
+- **`DeviceScanTest`** (só no aparelho; o script o deixa fora sem o argumento `testes`):
+  - bancos e carteiras da loja verdes;
+  - um imitador com o rótulo real de cada banco instalado ganha S9;
+  - a primeira varredura em até 5 s.
+
+  O log tem só contagens e tempos.
+- **Ajudante `DecoyScan.kt`:** acha a isca, aplica a regra "contém e nunca" e roda comandos pelo shell da instrumentação.
 - **Argumento `decoys`:** variantes esperadas, separadas por vírgula. Ausente: as cinco. Variante fora do argumento: ignorada com o motivo. Esperada e não instalada: falha. Nome desconhecido: falha.
-- **Como rodar:** `bash .github/scripts/ponta-a-ponta.sh montar` e `... rodar [variantes]` (runbook › How to Test). O job "Ponta a ponta" do CI roda o mesmo script nas APIs 26, 31 e 34.
+- **Como rodar:** `bash .github/scripts/ponta-a-ponta.sh montar` e `... rodar [variantes] [testes]`, com `INSTALAR=0` para não reinstalar as iscas (runbook › How to Test). O job "Ponta a ponta" do CI roda o mesmo script nas APIs 26, 31 e 34; o roteiro do aparelho está no runbook › "Teste ponta a ponta no aparelho (SPEC-022)".
 - **detekt e ktlint:** os dois leem `src/androidTest`. As regras de nome e de número mágico já isentam `**/androidTest/**` pela lista padrão repetida no `detekt.yml`.
 
 ## Comandos

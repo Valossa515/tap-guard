@@ -1,5 +1,6 @@
 # Plan: SPEC-022 — Teste ponta a ponta do núcleo
 
+> **Status: concluída em 2026-12-06** (BATCH-02 implementado; os dois batches entregues; o PR do BATCH-02 leva `Closes #17`). **Com ela, a Etapa 2 (App isca: SPEC-020 a SPEC-022) está concluída.**
 > Planejado em 2026-12-04 · [Issue #17](https://github.com/Valossa515/tap-guard/issues/17) · F1 e §11 da especificação · Etapa 2 (última spec da etapa).
 > A #17 foi movida com `gh project item-edit` de “Pronta” para **“Em andamento”** no [Project 2](https://github.com/users/Valossa515/projects/2) antes deste plano; uma nova consulta devolveu “Em andamento”.
 > FT-022 v1.1, `interface: command`, **`feature.estimate-lines: 845`** (emenda 1.1, revisão do architect; era 795), **dois batches** (~460 e ~385). Contrato: `.agent/specs/contracts/spec-022-ponta-a-ponta.contract.toon`; decisões técnicas: `spec-022-ponta-a-ponta-architecture.md`.
@@ -100,11 +101,11 @@ Os emuladores das APIs 26, 31 e 34 rodam no CI.
 | C-01 | `hce` vermelha com S1, S2 e S3 (critério da #17; F1; SPEC-020). A gravação no Room real faz parte da varredura | ✔ | ✔ | ✔ | ✔ | auto |
 | C-02 | `nfcOnly` amarela com S1 e S2 (critério da #17; SPEC-020) | ✔ | ✔ | ✔ | ✔ | auto |
 | C-03 | **Caso 1 da #17:** a `hceDisabled` (serviço desligado no manifesto) tem S3: `MATCH_DISABLED_COMPONENTS` vale no `queryIntentServices` (ADR-018) | ✔ | ✔ | ✔ | ✔ | auto |
-| C-04 | **Caso 2:** serviço da `hce` desligado por `pm disable`; S3 continua. O estado é devolvido no fim (ADR-018) | ✔ | ✔ | ✔ | ✔ | auto |
+| C-04 | **Caso 2:** serviço da `hce` desligado em tempo de execução; S3 continua. O estado é devolvido no fim (ADR-018). **BATCH-02:** o shell não desliga componente de app que não é `testOnly`, então o teste usa `setComponentEnabledSetting` com a permissão do shell adotada (API 29+; decisão do usuário) | ✔ | **não conferido** (sem `adoptShellPermissionIdentity` antes da API 29) | ✔ | ✔ | auto |
 | C-05 | **Caso 3:** a `hce` inteira desligada por `pm disable-user`; o app continua no inventário, com S3. Devolvido no fim (ADR-016 e ADR-018) | ✔ | ✔ | ✔ | ✔ | auto |
 | C-06 | `full` com S1, S2, S3, S5 e S8, sem S4 (SPEC-021) | **não conferido** (decisão: `full` só no emulador) | ✔ | ✔ | ✔ | auto |
 | C-07 | `full` com S4 pela chave: o da isca é **acrescentado** a `enabled_accessibility_services`, dá S4 e score 100, e a chave volta ao valor anterior (ADR-019; runbook) | não conferido (idem) | ✔ | ✔ | ✔ | auto |
-| C-08 | `full`: S4 ligado **pela tela**; a “Configuração restrita” do Android 13+ para app instalado por `adb`; se o sistema liga o serviço exportado (`dumpsys accessibility`); desligar pela tela (SPEC-021; ADR-024) | não conferido (idem) | — | — | manual, no emulador local da API 34 | manual |
+| C-08 | `full`: S4 ligado **pela tela**; a “Configuração restrita” do Android 13+ para app instalado por `adb`; se o sistema liga o serviço exportado (`dumpsys accessibility`); desligar pela tela (SPEC-021; ADR-024) | não conferido (idem) | — | — | **não conferido no BATCH-02:** a imagem da API 34 não existe nesta máquina, que não tem `sdkmanager` | manual |
 | C-09 | `lookalike` vermelha com S9 no debug do Tap Guard. Prova também que o rótulo e o pacote escritos à mão nos dois módulos batem (ADR-020; SPEC-021) | ✔ | ✔ | ✔ | ✔ | auto |
 | C-10 | `lookalike` amarela no **release** do Tap Guard | **não conferido**: no release não há como disparar a varredura sem tela. Coberto pelo passo do dex do CI e pelo `FictitiousBankNameTest` (SPEC-021). Fica para a spec da tela de varredura | — | — | — | — |
 | C-11 | Instalador gravado pelo `adb install` (`null` ou `com.android.shell`) e S1 em toda isca. O valor de cada API é registrado (ADR-017; SPEC-020) | ✔ | ✔ | ✔ | ✔ | auto |
@@ -251,6 +252,81 @@ A conferência por mutação está em `spec-022-ponta-a-ponta-tests.md` › Resu
 - a 9 sobreviveu, como previsto: o emulador não tem NFC;
 - a 3 sobreviveu e corrigiu uma hipótese do plano: o Gradle instala com o mesmo instalador do `adb install`.
 
+## Execução do BATCH-02 (2026-12-06)
+
+### Emuladores
+
+- **CI, run da `main` depois do PR #88** (BATCH-01): "Ponta a ponta" verde nas APIs 26 (4 min 49 s), 31 (4 min 57 s) e 34 (5 min 38 s). No run do PR: 4 min 46 s, 5 min 25 s e 4 min 49 s.
+  - **C-11:** instalador `null` nas cinco iscas, nas três APIs.
+  - **S3 no emulador sem NFC:** a consulta de HCE acha o serviço também sem `FEATURE_NFC_HOST_CARD_EMULATION`. A `hce`, a `hceDisabled` e a `full` têm S3 nas três APIs. A dúvida do plano está resolvida, sem divergência.
+  - **C-14 na API 26:** a chave foi lida sem erro.
+  - Os testes do BATCH-02 rodam no CI quando este batch for enviado; o BATCH-02 não foi enviado.
+- **Emulador local, API 37:**
+  - 8 de 8 verdes na rodada do CI (`DecoyScanTest`, `HceCasesTest`, `FullAccessibilityScanTest`);
+  - C-07: a `full` com S4 e score 100, e a chave devolvida;
+  - `DeviceScanTest`: o C-23 verde (6 apps em 64 ms); o C-20 e o C-21 ignorados, sem banco;
+  - mutações 10 a 18 no plano de testes.
+- **C-08:** não conferido. Não há imagem da API 34 nem `sdkmanager` nesta máquina (só as imagens `google_apis_playstore` das APIs 35 e 37.0).
+
+### A54
+
+| Data | Aparelho | Android | SDK | One UI | Build | Patch |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-06 | Samsung Galaxy A54 (SM-A546E), pessoal, depuração sem fio | 17 | 37 | 9.0 (90000) | CP2A.260605.016.A546EXXUNGZJ5 | 2026-10-05 |
+
+| # | Conferência | Resultado no A54 |
+| --- | --- | --- |
+| C-01 | `hce` vermelha | ✔ S1 S2 S3 S6, 75, `RED` |
+| C-02 | `nfcOnly` amarela | ✔ S1 S2 S6, 55, `YELLOW` |
+| C-03 | caso 1 (`hceDisabled`) | ✔ S1 S2 S3 S6, 75, `RED` |
+| C-04 | caso 2 (serviço desligado em tempo de execução) | ✔ S3 com o componente em `DISABLED`; estado devolvido |
+| C-05 | caso 3 (`pm disable-user`) | ✔ a `hce` desligada continua no relatório com S3, `RED`; estado devolvido |
+| C-09 | `lookalike` no debug | ✔ S1 S2 S6 S9, 75, `RED` |
+| C-11 | instalador | ✔ `null` nas quatro |
+| C-13 | muitos pacotes | ✔ 557 pacotes; 109 apps varridos (104 de usuário, as quatro iscas e o APK de teste) |
+| C-14 | chave de acessibilidade | ✔ lida sem `SecurityException` (chave vazia no aparelho) |
+| C-15 | permissão `NFC` e registro | ✔ a varredura termina com a `hce` num aparelho com NFC e HCE. `dumpsys nfc` lista o serviço da `hce` (o `*DEFAULT*` dele é só a rota do AID próprio, categoria `other`) e não lista o da `hceDisabled` |
+| C-16 | nunca S7 | ✔ nenhuma isca com S7 |
+| C-17 | papel de carteira e padrão (só leitura) | O dono do papel e o pagamento padrão são um **pacote de sistema** (nome fora do repositório), fora do inventário, e esse pacote não está na `KnownWallets`. Nada foi trocado |
+| C-18 | NFC desligado | ✔ com `mState=off`, a varredura da `hce` termina com S3 e sem S7. O usuário religou o NFC |
+| C-20 | rótulos reais | ✔ 3 de 3 casam; nenhuma divergência |
+| C-21 | bancos e carteiras da loja | ✔ 5 de 5 verdes |
+| C-23 | tempo a frio | ✔ **109 apps em 1.103 ms (10,1 ms por app)**, até 5 s. 300 apps: não conferido |
+| C-24 | Play Protect | `nfcOnly`, `hce`, `hceDisabled` e `lookalike` instaladas com `Success` (8 a 11 s cada).<br>- O aviso na hora não foi observado: o espelhamento da tela apagou.<br>- Depois, as quatro estavam instaladas, nenhuma removida; o Play Protect não sinalizou nenhum app e não mandou mensagem.<br>- O Tap Guard de debug e o APK de teste, instalados pelo Gradle, tiveram `VerificationCheck` no logcat, sem aviso nem remoção. O Gradle os tirou no fim de cada rodada.<br>- `full`: não conferido (nunca no A54) |
+
+**Mutações só do A54** (plano de testes):
+- 19: o S9 sem a `KnownBanks` derrubou o C-20 (0 de 3);
+- 20: a `TrustedStores` do S1 vazia derrubou o C-21 (0 de 5).
+
+**Estado antes e depois** (o que é pessoal ficou fora do repositório):
+
+| Item | Antes | Depois |
+| --- | --- | --- |
+| "Verificar apps com o Play Protect" (tela) | ligado | ligado |
+| "Melhorar a detecção de apps prejudiciais" (tela) | ligado | ligado (desligado durante o roteiro) |
+| `upload_apk_enable` | não lido no início; `0` com a opção acima desligada | `1` |
+| `package_verifier_user_consent` | `1` | `1` (não mudou ao desligar a opção) |
+| "Verificar apps via USB" (tela) | desmarcado e acinzentado (não muda) | — |
+| `verifier_verify_adb_installs` | `null` | **`0`** (ver abaixo) |
+| NFC | ligado | ligado |
+| Lista de acessibilidade | vazia (`null`) | vazia (`null`) |
+| Pacotes `tapguard` | 0 | 0 |
+| Apps de usuário / pacotes | 104 / 557 | 104 / 557 |
+| Dono do papel de carteira e pagamento padrão | anotados fora do repositório | iguais |
+
+### Divergências e observações
+
+Nenhuma conferência de detecção divergiu do Robolectric. As notas abaixo apontam o que rever, **sem correção nesta spec**.
+
+| Achado | Rever |
+| --- | --- |
+| O shell não desliga componente de app que não é `testOnly` (`SecurityException: Shell cannot change component state … to 2`, API 37), e a BR-004, o AC-004 e o C-04 diziam `pm disable`. O teste usa a permissão do shell adotada (API 29+), por decisão do usuário; a API 26 fica sem o C-04 | SPEC-022: BR-004, AC-004 e o C-04 da matriz (emenda da spec) |
+| Mutação 11: sem `MATCH_DISABLED_COMPONENTS`, o caso 3 (app desligado por `disable-user`) também perde o S3. O flag também segura o app desligado inteiro. Confirma o ADR-018 | Nota no ADR-018 (feita) |
+| `package_verifier_user_consent` não acompanha "Melhorar a detecção…" no Play Protect atual; `upload_apk_enable` acompanha. O passo 2 do runbook usava a primeira como apoio | Runbook, passo 2 (feito) |
+| `verifier_verify_adb_installs` passou de `null` a `0` durante o roteiro. Ninguém o escreveu por `adb`; ele mudou ao mexer no Play Protect | Decisão do usuário sobre devolvê-lo a `null`; runbook (cuidados) |
+| O dono do papel de carteira, e do serviço de pagamento preferido, é um pacote de sistema diferente do pacote da carteira na `KnownWallets`. Sem efeito na varredura (app de sistema fica fora), mas a troca do padrão (vigia) vai ver esse pacote | ADR-021 (ressalvas para a SPEC-052) |
+| A `lookalike` contra o release, o Smart Switch, o serviço malformado, o leitor de AID, a notificação, a falha do provedor, a proteção reforçada, o C-08 e Android 8, 12 e 14 com NFC | Continuam não conferidos (matriz) |
+
 ## Tarefas
 
 **BATCH-01** (~460 linhas; `Refs #17`): infraestrutura e varredura das variantes. Ordem fixada pelo contrato:
@@ -260,7 +336,7 @@ A conferência por mutação está em `spec-022-ponta-a-ponta-tests.md` › Resu
 4. Testes: `DecoyVariant` (as iscas escritas à mão e o argumento) e `DecoyScanTest` (C-01, C-02, C-03, C-06, C-09, C-11, C-13, C-14 e C-16).
 5. Documentação: no runbook, “How to Test › instrumentados” no lugar do `TODO`; README do `app`; tempo do job registrado.
 
-**BATCH-02** (~385 linhas; `Closes #17`): casos da #17, S4, aparelho e registro.
+**BATCH-02** (~385 linhas; `Closes #17`; **entregue em 2026-12-06**): casos da #17, S4, aparelho e registro. A ordem e os arquivos estão na emenda 1.1 do contrato.
 
 6. Casos 2 e 3 da #17 (C-04 e C-05), com a devolução do estado.
 7. S4 da `full` pela chave (C-07), com a devolução da chave.
@@ -313,15 +389,15 @@ A estimativa usa os tamanhos dos vizinhos: `ScanDeviceEndToEndTest` 143, `Detect
 
 ## Critérios de aceite
 
-- [ ] `hce` vermelha com S1, S2 e S3, e `nfcOnly` amarela com S1 e S2, pelo `ScanDevice` real, nos emuladores 26, 31 e 34 do CI e no A54 (critérios da #17).
-- [ ] `hceDisabled` com S3, e os casos 2 e 3 da #17 com S3, com o estado devolvido.
-- [ ] `full` com S1, S2, S3, S5 e S8 sem S4, e com S4 pela chave, devolvida no fim; só no emulador.
-- [ ] `lookalike` vermelha com S9 no debug.
-- [ ] Instalador registrado por API, com S1 em toda isca.
-- [ ] Variante esperada e ausente faz o teste falhar.
-- [ ] Job “Ponta a ponta” com a matriz 26, 31 e 34, que instala as iscas por `adb` e sempre reporta resultado.
-- [ ] No A54: bancos e carteiras da loja verdes; rótulos reais conferidos, com só contagem e divergências registradas; primeira varredura em até 5 s, com o tempo e o número de apps registrados.
-- [ ] Roteiro no runbook, com o resultado esperado e o real de cada passo e os cuidados com o aparelho pessoal; resultado do A54 e do emulador local registrado.
-- [ ] Matriz documentada, com os não conferidos e o motivo, e o mapa de divergências.
-- [ ] ktlint, detekt e os testes passam, inclusive em `src/androidTest`.
-- [ ] Documentação do módulo atualizada.
+- [x] `hce` vermelha com S1, S2 e S3, e `nfcOnly` amarela com S1 e S2, pelo `ScanDevice` real, nos emuladores 26, 31 e 34 do CI (run da `main` depois do PR #88) e no A54 (critérios da #17).
+- [x] `hceDisabled` com S3, e os casos 2 e 3 da #17 com S3, com o estado devolvido. O caso 2 usa a permissão do shell adotada e fica sem conferência na API 26.
+- [x] `full` com S1, S2, S3, S5 e S8 sem S4, e com S4 pela chave, devolvida no fim; só no emulador.
+- [x] `lookalike` vermelha com S9 no debug.
+- [x] Instalador registrado por API (`null` nas APIs 26, 31, 34 e 37 e no A54), com S1 em toda isca.
+- [x] Variante esperada e ausente faz o teste falhar.
+- [x] Job “Ponta a ponta” com a matriz 26, 31 e 34, que instala as iscas por `adb` e sempre reporta resultado.
+- [x] No A54: bancos e carteiras da loja verdes (5 de 5); rótulos reais conferidos (3 de 3), com só contagem e divergências registradas; primeira varredura em 1,1 s com 109 apps.
+- [x] Roteiro no runbook, com o resultado esperado e o real de cada passo e os cuidados com o aparelho pessoal; resultado do A54 registrado. O C-08, do emulador local da API 34, ficou não conferido por falta da imagem.
+- [x] Matriz documentada, com os não conferidos e o motivo, e o mapa de divergências.
+- [x] ktlint, detekt e os testes passam, inclusive em `src/androidTest`.
+- [x] Documentação do módulo atualizada.

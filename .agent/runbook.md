@@ -98,7 +98,7 @@ if [ -z "$ANTES" ] || [ "$ANTES" = "null" ]; then adb shell settings delete secu
 
 O Play Protect pode avisar, bloquear a instalação, desativar ou remover uma variante da isca. A `full` (acessibilidade, SMS, sobreposição e HCE) é a mais provável de ser barrada; as outras podem receber o aviso comum de app desconhecido. No Brasil, a proteção reforçada contra fraudes barra a instalação, vinda de navegador, mensageiro ou gerenciador de arquivos, de app que pede SMS, acesso a notificações ou acessibilidade; as fontes não dizem se vale para `adb install`.
 
-1. **Nunca num aparelho pessoal** nem de quem não é da equipe. Use um aparelho de teste, sem contas e dados pessoais importantes.
+1. **De preferência um aparelho de teste.** Num aparelho pessoal, só com os cuidados de "Teste ponta a ponta no aparelho (SPEC-022)" (decisão do usuário), e **nunca a `full`**.
 2. **Aviso na instalação:** escolha "Instalar mesmo assim" (ou "Mais detalhes" e depois instalar). **Não envie o app para análise**: a isca não é malware, e não há por que mandá-la ao Google.
 3. **Instalação bloqueada, ou app desativado ou removido depois:** em Play Store › foto do perfil › Play Protect › engrenagem, desligue "Verificar apps com o Play Protect"; se o `adb install` continuar barrado, desligue também "Verificar apps por USB" nas opções do desenvolvedor. Reinstale com `adb install`.
 4. **No fim do teste,** religue as duas opções.
@@ -131,10 +131,15 @@ O Play Protect pode avisar, bloquear a instalação, desativar ou remover uma va
 
 # instrumentados / ponta a ponta (SPEC-022): aparelho ou emulador conectado, com adb no PATH
 # (no Windows: ADB=/c/Users/<você>/AppData/Local/Android/Sdk/platform-tools/adb.exe).
-# montar: app de debug, APK dos testes e as cinco iscas; rodar: instala as iscas com adb install e roda o DecoyScanTest.
+# montar: app de debug, APK dos testes e as cinco iscas; rodar: instala as iscas com adb install e roda o DecoyScanTest,
+# o HceCasesTest (casos 2 e 3 da #17) e o FullAccessibilityScanTest (S4 pela chave, devolvida no fim).
 bash .github/scripts/ponta-a-ponta.sh montar
 bash .github/scripts/ponta-a-ponta.sh rodar                      # as cinco variantes esperadas
 bash .github/scripts/ponta-a-ponta.sh rodar hce,lookalike        # só essas; as outras aparecem como ignoradas
+# sem o terceiro argumento, o DeviceScanTest fica de fora (é assim no CI); com ele, só os testes dados
+# (classe ou Classe#metodo, separados por vírgula; nome sem ponto ganha o pacote ...tapguard.scan)
+bash .github/scripts/ponta-a-ponta.sh rodar nfcOnly,hce,hceDisabled,lookalike DeviceScanTest   # só no aparelho
+INSTALAR=0 bash .github/scripts/ponta-a-ponta.sh rodar hce HceCasesTest   # sem reinstalar as iscas
 ANDROID_SERIAL=emulator-5554 bash .github/scripts/ponta-a-ponta.sh rodar   # com mais de um aparelho conectado
 # relatório: app/build/reports/androidTests/connected/debug/index.html
 # logcat de cada teste (tag TapGuardE2E: instalador, sinais, score e nível de cada isca):
@@ -151,6 +156,53 @@ ANDROID_SERIAL=emulator-5554 bash .github/scripts/ponta-a-ponta.sh rodar   # com
 ./gradlew :core-domain:koverHtmlReport   # relatório em core-domain/build/reports/kover/html/index.html
 ./gradlew :core-domain:koverXmlReport    # relatório em core-domain/build/reports/kover/report.xml
 ```
+
+## Teste ponta a ponta no aparelho (SPEC-022)
+
+Roteiro do que não se automatiza e dos testes que só rodam no aparelho (C-xx: matriz do plano da SPEC-022). Rode no Git Bash, com `ADB` apontando para o `adb.exe` do SDK. **Antes de cada comando,** confira com `$ADB devices` que só o aparelho está conectado, e use `ANDROID_SERIAL=<serial>`.
+
+**Cuidados com o aparelho pessoal** (decisão do usuário; substituem o "nunca num aparelho pessoal"):
+- instalar e desinstalar no mesmo dia;
+- nunca enviar uma isca para análise do Play Protect;
+- **nunca instalar a `full`**;
+- não trocar o pagamento padrão;
+- devolver o Play Protect, o "Verificar apps por USB", o NFC e a lista de acessibilidade como estavam.
+
+O estado pessoal anotado no passo 2 (lista de acessibilidade, carteira, apps) fica **fora do repositório**. Daqui vão só o estado igual ou diferente, contagens e tempos.
+
+**Registro**
+
+| Data | Aparelho | Android | SDK | One UI | Build | Patch |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-06 | Samsung Galaxy A54 (SM-A546E) | 17 | 37 | 9.0 (90000) | CP2A.260605.016.A546EXXUNGZJ5 | 2026-10-05 |
+
+**Passos**
+
+| # | Passo | Esperado | Real |
+| --- | --- | --- | --- |
+| 1 | Versões: `getprop ro.product.model ro.build.version.release ro.build.version.sdk ro.build.version.oneui ro.build.display.id ro.build.version.security_patch` | Tabela de registro preenchida | Preenchida |
+| 2 | Estado inicial, fora do repositório. Na tela: Play Store › Play Protect › engrenagem ("Verificar apps com o Play Protect" e "Melhorar a detecção de apps prejudiciais") e Opções do desenvolvedor › "Verificar apps por USB"; NFC; `settings get secure enabled_accessibility_services` guardado num arquivo fora do repositório. Por `adb`, só como apoio: `settings get global upload_apk_enable` (acompanha "Melhorar a detecção…": 1 ligado, 0 desligado), `verifier_verify_adb_installs` e `dumpsys nfc` (`mState`). `package_verifier_user_consent` **não** acompanha a opção | Estado anotado | Play Protect e "Melhorar a detecção…" ligados; "Verificar apps via USB" desmarcado e acinzentado (não muda); NFC ligado; lista de acessibilidade vazia; 104 apps de usuário, 557 pacotes, nenhum `tapguard` |
+| 3 | Desligar "Melhorar a detecção de apps prejudiciais" (na tela) | Desligado: nenhum app desconhecido vai ao Google | Desligado na tela; `upload_apk_enable` = 0 (o `package_verifier_user_consent` ficou 1) |
+| 4 | `bash .github/scripts/ponta-a-ponta.sh montar`, numa branch com o PR #87 (permissão `NFC`) | APKs montados | Verde, com o PR #87 na branch |
+| 5 | `$ADB install` de `nfcOnly`, `hce`, `hceDisabled` e `lookalike`, um por vez (**nunca a `full`**). A cada um, anotar o que o Play Protect fez; "Enviar app para verificação?" → não enviar (C-24) | Instaladas, com a reação anotada | As quatro com `Success`, 8 a 11 s cada; instalador `null`. O aviso na hora não foi observado (espelhamento apagou). Depois: nenhuma removida, nenhum app sinalizado, nenhuma mensagem do Play Protect |
+| 6 | **A frio** (C-23): `INSTALAR=0 bash .github/scripts/ponta-a-ponta.sh rodar nfcOnly,hce,hceDisabled,lookalike DeviceScanTest#firstScanOnTheDeviceTakesAtMostFiveSeconds`. O tempo, o número de apps e o tempo por app ficam no logcat (`TapGuardE2E`) | Até 5 s | **109 apps em 1.103 ms** (10,1 ms por app) |
+| 7 | `INSTALAR=0 … rodar nfcOnly,hce,hceDisabled,lookalike` (`DecoyScanTest`, `HceCasesTest`; o `FullAccessibilityScanTest` fica ignorado) e `INSTALAR=0 … rodar nfcOnly,hce,hceDisabled,lookalike DeviceScanTest` (C-01 a C-05, C-09, C-11, C-13 a C-16, C-20, C-21) | Tudo verde, a `full` ignorada; instalador (C-11); no C-20, só contagem e divergências | 6 verdes e 2 ignorados; depois, 3 de 3 verdes: C-21 5 de 5, C-20 3 de 3 sem divergência. O Tap Guard de debug aparece e some a cada rodada: é o Gradle que o tira no fim (`pm uninstall` no logcat) |
+| 8 | `dumpsys nfc` (C-15) | Serviço da `hce` registrado; o da `hceDisabled` ausente | Como esperado. O `*DEFAULT*` ao lado do serviço da `hce` é a rota do AID próprio (categoria `other`), não o pagamento padrão |
+| 9 | Só leitura (C-17): `cmd role get-role-holders android.app.role.WALLET` e `settings get secure nfc_payment_default_component`. **Não trocar o padrão** | Dono e padrão anotados fora do repositório; aqui, só se é app de sistema ou de usuário e se está na `KnownWallets` | Pacote de sistema, fora do inventário e fora da `KnownWallets`; nada trocado |
+| 10 | NFC desligado (C-18): desligar na tela, rodar `INSTALAR=0 … rodar hce DecoyScanTest#hceIsRedWithS1S2AndS3AndNeverS7` e religar | A varredura termina, com S3 e sem S7 | `mState=off`: verde, S1 S2 S3 S6, sem S7; NFC religado |
+| 11 | `$ADB uninstall` das quatro iscas; `pm list packages \| grep tapguard` | Nenhum pacote `tapguard` (o Gradle já tira o Tap Guard de debug e o APK de teste) | Nenhum; 104 apps de usuário e 557 pacotes |
+| 12 | Religar "Melhorar a detecção…" e devolver o Play Protect e o "Verificar apps por USB" ao passo 2 | Igual ao passo 2 | Religados na tela; `upload_apk_enable` = 1. `verifier_verify_adb_installs` passou de `null` a `0` sem comando nosso |
+| 13 | Comparar a lista de acessibilidade e o NFC com o passo 2 | Iguais | Lista vazia nos dois; NFC ligado |
+| 14 | Registrar aqui e no plano; divergência com o ADR e a spec a rever | — | Plano da SPEC-022 › Execução do BATCH-02 |
+
+Mutações que só o aparelho mostra (C-20 e C-21) estão no plano de testes da SPEC-022; o Gradle instala o Tap Guard de debug alterado e o tira no fim.
+
+**No emulador local** (C-08), com a imagem da API 34 (**não conferido em 2026-12-06:** esta máquina não tem a imagem nem o `sdkmanager`; baixe pelo SDK Manager do Android Studio):
+1. instalar a `full`;
+2. ligar a acessibilidade dela pela tela, passando pela "Configuração restrita" se aparecer;
+3. conferir com `dumpsys accessibility` que o sistema ligou o serviço;
+4. varrer (S4);
+5. desligar pela tela.
 
 Verificações automáticas de privacidade **(planned)**:
 - Teste que falha se o manifesto final declarar `INTERNET`.
@@ -195,7 +247,11 @@ Problemas previstos na especificação (seção 13):
 - **`DecoyScanTest` falha com "Isca <variante> (<pacote>) não instalada"** -> a variante está no argumento `decoys` (ou o argumento faltou, e as cinco são esperadas), mas não está no aparelho. Rode pelo script (`rodar`), que instala antes, ou passe só as variantes instaladas (`rodar hce,lookalike`). Num aparelho com Play Protect, veja se ele removeu a isca.
 - **"Variante desconhecida" no script ou `IllegalArgumentException: Variante desconhecida no argumento decoys`** -> o nome não é um dos `create("...")` do `decoy-app` (`nfcOnly`, `hce`, `hceDisabled`, `full`, `lookalike`). Uma variante nova exige acrescentá-la ao `DecoyVariant` do `app/src/androidTest`.
 - **`DecoyScanTest` falha com "sem [UNTRUSTED_INSTALL_SOURCE]" em todas** -> as iscas foram instaladas com um instalador confiável (`adb install -i com.android.vending`, ou outro). Desinstale e instale pelo script. Instalar pelo Gradle (`installNfcOnlyDebug`) dá o mesmo instalador do `adb install` e mantém o S1.
-- **`full` falha com "sinal proibido [ACCESSIBILITY_SERVICE_ENABLED]"** -> o serviço da isca ficou ligado em Acessibilidade (ou na chave `enabled_accessibility_services`). Desligue antes de rodar; o S4 da `full` é conferido à parte, com a chave devolvida (BATCH-02).
+- **`full` falha com "sinal proibido [ACCESSIBILITY_SERVICE_ENABLED]"** -> o serviço da isca ficou ligado em Acessibilidade (ou na chave `enabled_accessibility_services`). Desligue antes de rodar; o S4 da `full` é conferido à parte, no `FullAccessibilityScanTest`, com a chave devolvida.
+- **`HceCasesTest` ou `FullAccessibilityScanTest` falha com "não voltou ao estado de antes" / "não voltou ao valor de antes"** -> a devolução no `finally` falhou, e o aparelho ficou mudado. Devolva à mão: `adb shell pm default-state io.github.valossa515.tapguard.decoy.hce` (ou `pm enable`), ou devolva a chave como em "Acessibilidade da `full` (S4)".
+- **`SecurityException: Shell cannot change component state … to 2` com `pm disable <pacote>/<serviço>`** -> o shell só muda o estado de um componente de app `testOnly`, e a isca não é. O caso 2 da #17 usa `setComponentEnabledSetting` com a permissão do shell adotada (`adoptShellPermissionIdentity`), que só existe a partir da API 29; abaixo disso, ele aparece como ignorado. O app inteiro (`pm disable-user`) o shell desliga.
+- **`DeviceScanTest` ignorado com "Nenhum banco…"** -> no aparelho não há banco ou carteira da lista instalado pela loja. Ele só tem sentido num aparelho com os apps reais; no emulador, só o teste de tempo roda.
+- **Uma entrada falsa em `enabled_accessibility_services` some** -> o sistema tira da chave, na hora, um serviço que não existe. Para testar a chave já preenchida, use um serviço instalado de verdade.
 - **`more than one device/emulator` no `adb install` ou o Gradle rodando em dois aparelhos** -> use `ANDROID_SERIAL=<serial>` antes do script: vale para o `adb` e para o `connectedDebugAndroidTest`.
 - **`INSTALL_FAILED_UPDATE_INCOMPATIBLE` no `rodar`** -> há uma isca assinada por outra chave de debug (de outra máquina ou do artefato do CI). Desinstale a isca e rode de novo.
 - **Job "Ponta a ponta" falha só numa API** -> baixe `e2e-reports-api-<api>`; o logcat dos testes mostra o instalador e os sinais de cada isca naquela versão. Uma diferença real entre versões é divergência: registre no plano da SPEC-022 com o ADR a rever, sem corrigir na spec.

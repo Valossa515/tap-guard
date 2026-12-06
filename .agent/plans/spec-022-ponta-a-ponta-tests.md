@@ -165,3 +165,22 @@ Mesma regra do BATCH-01: uma por vez, árvore limpa antes e depois e estado do e
 | 18 | `notClass` de outra classe | o `DeviceScanTest` entra | **Entrou:** 11 testes em vez de 8. O C-23 passa, e o C-20 e o C-21 são ignorados. Só o filtro tira os testes de aparelho do CI |
 
 Depois de cada mutação: chave `null`, nenhum pacote `tapguard` desligado e nenhum componente desligado na `hce`; a árvore ficou limpa.
+
+### Resultados do BATCH-02 no A54 e no CI (2026-12-06)
+
+- **CI do BATCH-01** (run da `main` depois do PR #88): `DecoyScanTest` com 5 de 5 verdes nas APIs 26, 31 e 34; instalador `null` em todas.
+- **A54** (Android 17, SDK 37; roteiro do runbook, sempre com `INSTALAR=0` e as quatro iscas sem a `full`):
+  - **Passo 6, a frio:** `DeviceScanTest#firstScanOnTheDeviceTakesAtMostFiveSeconds` verde, com 109 apps em 1.103 ms.
+  - **Passo 7, primeira rodada:** 6 verdes (`DecoyScanTest` e `HceCasesTest`) e 2 ignorados (`full`). Depois, nada desligado e a chave de acessibilidade igual.
+  - **Passo 7, segunda rodada:** `DeviceScanTest` com 3 de 3 verdes:
+    - C-21: 5 de 5;
+    - C-20: 3 de 3;
+    - C-23: 268 ms, que não é a medida a frio.
+  - **Passo 10:** com o NFC desligado, a `hce` verde, sem S7.
+
+| # | Troca (só no A54) | Esperado | Resultado |
+| --- | --- | --- | --- |
+| 19 | S9 do `DetectionModule` só com o `TestBanks` (sem a `KnownBanks`) | C-20 falha | **Derrubou:** 0 de 3 rótulos casam, e a falha listou 3 divergências. A saída com as marcas ficou fora do repositório |
+| 20 | `trustedInstallers = emptySet()` no S1 | C-21 falha | **Derrubou:** 0 de 5 bancos e carteiras verdes |
+
+O `DetectionModule` voltou ao original depois de cada uma, e o Gradle tirou o Tap Guard alterado do aparelho.

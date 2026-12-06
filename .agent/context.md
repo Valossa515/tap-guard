@@ -20,13 +20,16 @@
 - **Listas de apoio (SPEC-015, BATCH-01):** `KnownWallets` (6 pacotes de carteiras que podem ser o app de pagamento padrão sem S7, inclusive os apps de banco com Pix por aproximação no próprio app) e `KnownBanks` (29 entradas `KnownBankApp`, nome de exibição e pacote oficial, das 14 instituições com mais clientes no ranking do Banco Central), no formato do `TrustedStores` (ADR-020).
 - **Coletor do S9 (SPEC-015, BATCH-02 e BATCH-03):** `BankLookalikeCollector(knownBankApps)` devolve `BANK_LOOKALIKE` quando o rótulo casa com um nome de `KnownBanks.apps` (comparação de nomes `internal`, `BankNameMatcher`: esqueleto, variantes e distância OSA) e o pacote não é o de nenhuma entrada. Com ele, os coletores de S1 a S6, S8 e S9 existiam; faltava o de S7.
 - **Coletor do S7 (SPEC-016):** o inventário pergunta ao sistema (`CardEmulation.isDefaultServiceForCategory` com `CATEGORY_PAYMENT`) qual serviço de HCE ligado e exportado de um app de usuário é o padrão de pagamento e o guarda em `InstalledApp.defaultPaymentServices`; `DefaultPaymentAppCollector(knownWallets)` devolve `UNKNOWN_DEFAULT_PAYMENT_APP` quando o pacote está fora de `KnownWallets`. Os coletores de S1 a S9 existem (ADR-021).
-- **App isca (SPEC-020; SPEC-021 concluída):** o `decoy-app` tem as cinco variantes da seção 11 (`nfcOnly`, `hce`, `hceDisabled`, `full` e `lookalike`), cada uma com sufixo, nome, cor e artefato no CI próprios, sem `INTERNET` e sem fazer nada de verdade (ADR-024). Para o S9 marcar a `lookalike` ("Banco Tap Guard Teste"), o build de debug do `app` soma ao S9 o banco fictício "Tap Guard Teste" (`TestBanks` em `app/src/debug`; vazio em `app/src/release`); o S1 não o usa, e um passo do CI prova que o APK de release não o contém (ADR-020). O detekt do `app` passou a ler todas as pastas `src/*/kotlin`, e o `check` roda também o `lintRelease` (ADR-023). A SPEC-022 confere tudo em aparelho.
-- **Teste ponta a ponta (SPEC-022 BATCH-01, em andamento):**
-  - os primeiros testes instrumentados (`app/src/androidTest`): o `ScanDevice` real acha as cinco iscas instaladas por `adb install` e confere sinais, nível, score e instalador;
-  - o script `.github/scripts/ponta-a-ponta.sh` monta, instala e roda;
-  - o job "Ponta a ponta" do CI roda nas APIs 26, 31 e 34, mas ainda não é obrigatório;
-  - conferido localmente no emulador da API 37: instalador `null`;
-  - BATCH-02: casos 2 e 3 do HCE, S4 da `full`, A54 e roteiro manual.
+- **App isca (SPEC-020; SPEC-021 concluída):** o `decoy-app` tem as cinco variantes da seção 11 (`nfcOnly`, `hce`, `hceDisabled`, `full` e `lookalike`), cada uma com sufixo, nome, cor e artefato no CI próprios, sem `INTERNET` e sem fazer nada de verdade (ADR-024). Para o S9 marcar a `lookalike` ("Banco Tap Guard Teste"), o build de debug do `app` soma ao S9 o banco fictício "Tap Guard Teste" (`TestBanks` em `app/src/debug`; vazio em `app/src/release`); o S1 não o usa, e um passo do CI prova que o APK de release não o contém (ADR-020). O detekt do `app` passou a ler todas as pastas `src/*/kotlin`, e o `check` roda também o `lintRelease` (ADR-023). A SPEC-022 conferiu em aparelho.
+- **Teste ponta a ponta (SPEC-022 concluída; fecha a Etapa 2):**
+  - **Testes instrumentados** (`app/src/androidTest`):
+    - o `ScanDevice` real acha as cinco iscas instaladas por `adb install` e confere sinais, nível, score e instalador (`null` em todas as APIs);
+    - os casos de HCE desligado (manifesto, tempo de execução e app inteiro) e o S4 da `full` pela chave, com o estado devolvido;
+    - testes só de aparelho: bancos e carteiras da loja verdes, rótulos reais e tempo.
+  - **Script:** `.github/scripts/ponta-a-ponta.sh` monta, instala e roda.
+  - **CI:** o job "Ponta a ponta" roda nas APIs 26, 31 e 34, mas ainda não é obrigatório.
+  - **A54 (Android 17):** tudo verde. A primeira varredura levou 1,1 s com 109 apps, e o Play Protect não sinalizou as iscas.
+  - **Roteiro manual** no runbook. A matriz e as divergências estão no plano da SPEC-022.
 - **Motor de score (SPEC-017):** `WeightedRiskScorer` soma os pesos de `RiskScoreConfig` (único arquivo de configuração), limita a 100 e aplica as regras 2 a 4; a regra 2 só troca o nível. A regra dos apps de clonagem fica no coletor de S1, na SPEC-019 (#73), antes da SPEC-018 (ADR-022).
 - **Runtime version:** Android 8.0 (API 26) ou superior; compileSdk 37 e targetSdk 36 (separados desde a SPEC-003, ADR-013). Kotlin 2.4.21, AGP 9.3.3 (Kotlin embutido nos módulos Android), JDK 21 (toolchain, daemon do Gradle e CI).
 
@@ -82,4 +85,4 @@ Ver `project-reference.md` §8. Versões: só em `gradle/libs.versions.toml`. J�
 - Licença do código.
 - Lista inicial de bancos e carteiras na versão 1.0: decidida no ADR-020 (SPEC-015), com 6 carteiras e 29 apps de 14 instituições.
 - Publicar na Play Store já na 1.0 ou só depois de validar com usuários.
-- API do pagamento padrão no Android 15+ (papel de carteira): decidida no ADR-021 (SPEC-016). `isDefaultServiceForCategory` responde pelo papel de carteira da API 35 em diante; conferência em aparelho na SPEC-022.
+- API do pagamento padrão no Android 15+ (papel de carteira): decidida no ADR-021 (SPEC-016). `isDefaultServiceForCategory` responde pelo papel de carteira da API 35 em diante; conferido no A54 (Android 17) na SPEC-022: o dono do papel é um pacote de sistema, fora do inventário.

@@ -357,6 +357,23 @@ Os testes não usam malware real. O alvo é um app isca próprio, inofensivo, qu
 | Ponta a ponta | Instalar a isca, rodar a varredura, conferir nível e notificação | Emulador no CI e aparelho físico |
 | Manual | Leitura de cartão real por aproximação | Aparelho físico com NFC |
 
+**Teste ponta a ponta do núcleo (SPEC-022, concluída em 2026-12-06)**
+
+- **Testes instrumentados no `app` (build de debug):** o `ScanDevice` real acha cada isca instalada por `adb install` e confere sinais, nível, score e instalador. Também cobrem:
+  - os casos de serviço de HCE desligado (no manifesto, em tempo de execução e com o app inteiro desligado);
+  - o S4 da `full` pela chave de acessibilidade, devolvida no fim.
+
+  Eles rodam no job "Ponta a ponta" do CI, nos emuladores das APIs 26, 31 e 34, sem NFC, e no aparelho.
+- **No aparelho** (Samsung Galaxy A54, Android 17), testes próprios e um roteiro manual no runbook:
+  - bancos e carteiras da loja ficaram verdes;
+  - os rótulos reais dos bancos instalados casam com a lista do S9;
+  - a primeira varredura levou 1,1 s com 109 apps;
+  - o sistema NFC registra o serviço da `hce`, o NFC desligado não quebra a varredura, e o Play Protect não sinalizou as iscas.
+
+  A `full` nunca é instalada em aparelho pessoal.
+- **A notificação** fica para a vigia (Etapa 5).
+- **Não conferidos, com o motivo:** 300 apps em aparelho, Android 8, 12 e 14 com NFC e a tela de acessibilidade da `full`. A matriz completa está no plano da SPEC-022.
+
 **Casos fixos do motor de score**
 
 - Os cinco exemplos da seção 5 viram testes unitários com o resultado esperado.
