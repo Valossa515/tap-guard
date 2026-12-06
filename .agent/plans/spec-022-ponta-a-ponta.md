@@ -307,7 +307,7 @@ A conferência por mutação está em `spec-022-ponta-a-ponta-tests.md` › Resu
 | `upload_apk_enable` | não lido no início; `0` com a opção acima desligada | `1` |
 | `package_verifier_user_consent` | `1` | `1` (não mudou ao desligar a opção) |
 | "Verificar apps via USB" (tela) | desmarcado e acinzentado (não muda) | — |
-| `verifier_verify_adb_installs` | `null` | **`0`** (ver abaixo) |
+| `verifier_verify_adb_installs` | `null` | `0` no fim do roteiro; apagada com `settings delete` por decisão do usuário e conferida **`null`** |
 | NFC | ligado | ligado |
 | Lista de acessibilidade | vazia (`null`) | vazia (`null`) |
 | Pacotes `tapguard` | 0 | 0 |
@@ -323,7 +323,7 @@ Nenhuma conferência de detecção divergiu do Robolectric. As notas abaixo apon
 | O shell não desliga componente de app que não é `testOnly` (`SecurityException: Shell cannot change component state … to 2`, API 37), e a BR-004, o AC-004 e o C-04 diziam `pm disable`. O teste usa a permissão do shell adotada (API 29+), por decisão do usuário; a API 26 fica sem o C-04 | SPEC-022: BR-004, AC-004 e o C-04 da matriz (emenda da spec) |
 | Mutação 11: sem `MATCH_DISABLED_COMPONENTS`, o caso 3 (app desligado por `disable-user`) também perde o S3. O flag também segura o app desligado inteiro. Confirma o ADR-018 | Nota no ADR-018 (feita) |
 | `package_verifier_user_consent` não acompanha "Melhorar a detecção…" no Play Protect atual; `upload_apk_enable` acompanha. O passo 2 do runbook usava a primeira como apoio | Runbook, passo 2 (feito) |
-| `verifier_verify_adb_installs` passou de `null` a `0` durante o roteiro. Ninguém o escreveu por `adb`; ele mudou ao mexer no Play Protect | Decisão do usuário sobre devolvê-lo a `null`; runbook (cuidados) |
+| `verifier_verify_adb_installs` passou de `null` a `0` durante o roteiro. Ninguém o escreveu por `adb`; ele mudou ao mexer no Play Protect. Devolvido a `null` com `settings delete` (decisão do usuário) | Runbook: cuidados, passo 12 e solução de problemas (feito) |
 | O dono do papel de carteira, e do serviço de pagamento preferido, é um pacote de sistema diferente do pacote da carteira na `KnownWallets`. Sem efeito na varredura (app de sistema fica fora), mas a troca do padrão (vigia) vai ver esse pacote | ADR-021 (ressalvas para a SPEC-052) |
 | A `lookalike` contra o release, o Smart Switch, o serviço malformado, o leitor de AID, a notificação, a falha do provedor, a proteção reforçada, o C-08 e Android 8, 12 e 14 com NFC | Continuam não conferidos (matriz) |
 

@@ -166,7 +166,8 @@ Roteiro do que não se automatiza e dos testes que só rodam no aparelho (C-xx: 
 - nunca enviar uma isca para análise do Play Protect;
 - **nunca instalar a `full`**;
 - não trocar o pagamento padrão;
-- devolver o Play Protect, o "Verificar apps por USB", o NFC e a lista de acessibilidade como estavam.
+- devolver o Play Protect, o "Verificar apps por USB", o NFC e a lista de acessibilidade como estavam;
+- `settings get global verifier_verify_adb_installs` no início e no fim: a chave pode mudar sozinha quando se mexe no Play Protect (no A54, passou de `null` a `0`). Se ela estava `null` no início, o roteiro termina com `settings delete global verifier_verify_adb_installs` e confere que voltou a `null`.
 
 O estado pessoal anotado no passo 2 (lista de acessibilidade, carteira, apps) fica **fora do repositório**. Daqui vão só o estado igual ou diferente, contagens e tempos.
 
@@ -191,7 +192,7 @@ O estado pessoal anotado no passo 2 (lista de acessibilidade, carteira, apps) fi
 | 9 | Só leitura (C-17): `cmd role get-role-holders android.app.role.WALLET` e `settings get secure nfc_payment_default_component`. **Não trocar o padrão** | Dono e padrão anotados fora do repositório; aqui, só se é app de sistema ou de usuário e se está na `KnownWallets` | Pacote de sistema, fora do inventário e fora da `KnownWallets`; nada trocado |
 | 10 | NFC desligado (C-18): desligar na tela, rodar `INSTALAR=0 … rodar hce DecoyScanTest#hceIsRedWithS1S2AndS3AndNeverS7` e religar | A varredura termina, com S3 e sem S7 | `mState=off`: verde, S1 S2 S3 S6, sem S7; NFC religado |
 | 11 | `$ADB uninstall` das quatro iscas; `pm list packages \| grep tapguard` | Nenhum pacote `tapguard` (o Gradle já tira o Tap Guard de debug e o APK de teste) | Nenhum; 104 apps de usuário e 557 pacotes |
-| 12 | Religar "Melhorar a detecção…" e devolver o Play Protect e o "Verificar apps por USB" ao passo 2 | Igual ao passo 2 | Religados na tela; `upload_apk_enable` = 1. `verifier_verify_adb_installs` passou de `null` a `0` sem comando nosso |
+| 12 | Religar "Melhorar a detecção…" e devolver o Play Protect e o "Verificar apps por USB" ao passo 2. Se `verifier_verify_adb_installs` era `null` no passo 2 e mudou, `settings delete global verifier_verify_adb_installs` e conferir `null` | Igual ao passo 2 | Religados na tela; `upload_apk_enable` = 1. `verifier_verify_adb_installs` passou de `null` a `0` sem comando nosso; apagada com `settings delete` (decisão do usuário) e conferida `null` |
 | 13 | Comparar a lista de acessibilidade e o NFC com o passo 2 | Iguais | Lista vazia nos dois; NFC ligado |
 | 14 | Registrar aqui e no plano; divergência com o ADR e a spec a rever | — | Plano da SPEC-022 › Execução do BATCH-02 |
 
@@ -251,6 +252,8 @@ Problemas previstos na especificação (seção 13):
 - **`HceCasesTest` ou `FullAccessibilityScanTest` falha com "não voltou ao estado de antes" / "não voltou ao valor de antes"** -> a devolução no `finally` falhou, e o aparelho ficou mudado. Devolva à mão: `adb shell pm default-state io.github.valossa515.tapguard.decoy.hce` (ou `pm enable`), ou devolva a chave como em "Acessibilidade da `full` (S4)".
 - **`SecurityException: Shell cannot change component state … to 2` com `pm disable <pacote>/<serviço>`** -> o shell só muda o estado de um componente de app `testOnly`, e a isca não é. O caso 2 da #17 usa `setComponentEnabledSetting` com a permissão do shell adotada (`adoptShellPermissionIdentity`), que só existe a partir da API 29; abaixo disso, ele aparece como ignorado. O app inteiro (`pm disable-user`) o shell desliga.
 - **`DeviceScanTest` ignorado com "Nenhum banco…"** -> no aparelho não há banco ou carteira da lista instalado pela loja. Ele só tem sentido num aparelho com os apps reais; no emulador, só o teste de tempo roda.
+- **`verifier_verify_adb_installs` mudou durante o roteiro** -> o Play Protect a reescreve quando se mexe nas opções dele (no A54, de `null` a `0`). Se ela estava `null` no início, apague-a no fim (`adb shell settings delete global verifier_verify_adb_installs`) e confira `null`.
+- **A depuração sem fio caiu (`adb devices` vazio)** -> `adb mdns services` mostra o endereço do aparelho; `adb connect <ip>:<porta>`. O serial muda para o endereço: confira o aparelho por `getprop ro.serialno` antes de seguir.
 - **Uma entrada falsa em `enabled_accessibility_services` some** -> o sistema tira da chave, na hora, um serviço que não existe. Para testar a chave já preenchida, use um serviço instalado de verdade.
 - **`more than one device/emulator` no `adb install` ou o Gradle rodando em dois aparelhos** -> use `ANDROID_SERIAL=<serial>` antes do script: vale para o `adb` e para o `connectedDebugAndroidTest`.
 - **`INSTALL_FAILED_UPDATE_INCOMPATIBLE` no `rodar`** -> há uma isca assinada por outra chave de debug (de outra máquina ou do artefato do CI). Desinstale a isca e rode de novo.
