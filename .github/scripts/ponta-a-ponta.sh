@@ -9,7 +9,6 @@
 # do aparelho. No Windows, ADB aponta para o adb.exe do Android SDK; com mais de um aparelho conectado,
 # ANDROID_SERIAL escolhe qual (vale para o adb e para o Gradle).
 #
-#
 # Sem o argumento testes, o DeviceScanTest (bancos, rotulos reais e tempo com os apps do aparelho) fica
 # de fora: e assim que o CI roda. Com ele, rodam so as classes ou Classe#metodo dados, separados por
 # virgula (nome sem ponto: pacote io.github.valossa515.tapguard.scan). INSTALAR=0 pula o adb install:
