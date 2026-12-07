@@ -44,7 +44,9 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":core-domain"))
+    // api: ScanSummary (core-domain) e Flow (corrotinas) aparecem na API pública do ScanSummaryRepository.
+    api(project(":core-domain"))
+    api(libs.kotlinx.coroutines.core)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
     implementation(libs.datastore.preferences)
