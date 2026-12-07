@@ -180,7 +180,7 @@ Total ~1.500 (530 de código + 775 de testes + 194 de margem). Cada batch compil
 ## Tarefas
 
 1. [x] BATCH-01 — `ScanSummary`, porta, consulta, implementação, `@Binds`, `api`; `ScanSummaryTest`, `RoomScanRepositoryTest`, `DataModuleTest`; `LastScanLabel` + `LastScanLabelTest`; correção do `SKILLS.md`; ADR-025.
-2. [ ] BATCH-02 — `HomeUiState`, `HomeViewModel`, `ZoneId`, catálogo; `HomeViewModelTest`.
+2. [x] BATCH-02 — `HomeUiState`, `HomeViewModel`, `ZoneId`, catálogo; `HomeViewModelTest`.
    - **Nova observação depois de falha** (anotado pelo usuário em 2026-12-07, depois do BATCH-01):
      - Quando o fluxo de `observeLatest()` falha, ele termina. Exemplo: a `IllegalArgumentException` de uma linha incoerente (caso 7 do `RoomScanRepositoryTest`).
      - O `HomeViewModel` precisa voltar a observar depois da falha, para que um "Verificar agora" bem-sucedido atualize a tela sem reabrir o app.
@@ -212,6 +212,25 @@ Total ~1.500 (530 de código + 775 de testes + 194 de margem). Cada batch compil
 - **Divergências do contrato** (nenhuma de comportamento):
   - `observeLatest` ficou em três linhas encadeadas, porque o ktlint (`function-signature`) e o detekt (`MaxLineLength` 120) discordavam da forma numa linha;
   - `toScanSummary` usa `checkNotNull(finishedAt)` para o campo anulável do schema. Não dispara, porque a consulta filtra as linhas sem fim (mutação M8).
+
+## Conferência do BATCH-02 — 2026-12-07
+
+- **Entrou:**
+  - `lifecycle-viewmodel-compose` e `lifecycle-runtime-compose` 2.11.1 e `hilt-lifecycle-viewmodel-compose` 1.4.0 no catálogo e no `app`;
+  - o `ZoneId` sem escopo no `ClockModule`;
+  - `HomeUiState` e `HomeSummary`;
+  - `HomeViewModel`.
+- **Testes:** `HomeViewModelTest`, 17 casos. Nenhum só no CI.
+- **Mutações:** as 18 caíram (M1 a M4 são as pedidas pelo usuário), com controle antes e resultados novos exigidos (plano de testes).
+- **Tamanho real:** 590 linhas adicionadas e 1 removida (215 de código e 375 de testes, sem Markdown nem artefatos do SDD), contra ~440 estimadas (150 + 230 + 58 de margem).
+  - É 34% acima e **passa do limite de 500 por batch**.
+  - O teste tem 375 linhas contra 230 estimadas: são 17 casos (o contrato tinha 15; entraram a nota do usuário e a exceção fora da lista), os dois falsos escritos à mão (cerca de 50 linhas) e os esperados escritos à mão.
+  - O ViewModel tem 157 linhas contra 100 estimadas: KDoc das regras e uma função extraída por causa do ktlint.
+  - Dividir o batch deixaria o ViewModel sem testes num PR, então ficou um batch só, registrado como divergência.
+- **Divergências do plano:**
+  - **Nova assinatura da leitura no fim de cada varredura, e não no toque** (emendas 1.2 do contrato e do aceite, AC-016). Segue a nota do usuário: com a linha incoerente ainda como a última, assinar no toque falharia de novo antes de a varredura gravar a linha boa. O toque continua tirando a tela do erro, porque inicia a varredura. Com a leitura sã, a nova assinatura emite o mesmo resumo, e o `StateFlow` não muda.
+  - **Dois cenários a mais no `HomeViewModelTest`:** a leitura falha e a varredura seguinte traz o conteúdo (nota do usuário); a exceção fora da lista não vira erro.
+  - **Para o BATCH-03:** com a leitura falhando durante uma varredura, o estado é `Error(null)` sem indicador (tabela do documento de arquitetura). O "Verificar agora" fica ativo, mas o ViewModel ignora o toque até a varredura terminar.
 
 ## Documentação
 

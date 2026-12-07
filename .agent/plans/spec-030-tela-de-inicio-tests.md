@@ -108,3 +108,92 @@ Um app de cada nível ("um" e não "vários") faz um limiar errado (`> 1`) falha
 **Nenhuma sobreviveu.** O caso das 01:30 UTC pega a hora no fuso (M9) e o "ontem" (M11). O "hoje" em UTC (M10) é pego pelo caso inverso (agora 01:30Z do dia seguinte), porque às 01:30 UTC o dia de hoje é o mesmo nos dois fusos.
 
 **Não mutado, com o motivo:** a nova emissão depois de um `save` depende do rastreamento de tabelas do Room, não de uma regra do código da spec. Tirar o `Flow` exigiria trocar a implementação inteira, e não uma linha. O caso fica como prova de comportamento.
+
+## BATCH-02 — HomeViewModel
+
+### Escopo
+
+`HomeViewModel`: os estados, a varredura ao abrir e pelo botão, as falhas e a nova assinatura da leitura, e a data. Ficam de fora (`excluded`): `HomeUiState` e `HomeSummary` (dados), `ClockModule.provideZoneId` (uma linha) e o grafo do `@HiltViewModel`, que o Dagger valida na compilação.
+
+### Infraestrutura
+
+- JUnit 4. `Dispatchers.setMain(StandardTestDispatcher())` no `@Before` e `resetMain` no `@After`. O `runTest` usa o agendador do `Main`.
+- **`ScanDevice` falso:**
+  - guarda os gatilhos de cada chamada;
+  - fica preso num `CompletableDeferred` até o teste liberar a varredura em andamento;
+  - pode lançar uma exceção escolhida;
+  - no fim, roda uma ação, que simula a gravação de uma linha nova.
+- **`ScanSummaryRepository` falso:**
+  - um `MutableStateFlow<Result<ScanSummary?>?>` em que `null` quer dizer "o banco ainda não respondeu";
+  - cada `observeLatest()` é uma assinatura nova, que relança a falha da linha atual.
+
+  É o comportamento do Room: a linha incoerente continua a última até outra gravação, e um fluxo que falhou não emite mais.
+- **Relógio e fuso:** `Clock.fixed(2026-12-07T15:00Z)` (12:00 em São Paulo) e um `Provider` que devolve um fuso trocável, começando em `America/Sao_Paulo`.
+- **Leitura dos estados:** um coletor em `backgroundScope` (`UnconfinedTestDispatcher`) mantém o `WhileSubscribed` ativo, e os estados são lidos em `uiState.value` depois de `runCurrent()`. Sem Turbine, porque o `StateFlow` junta emissões seguidas.
+- **Valores escritos à mão:** os `HomeSummary` esperados (nível, contagens, `LastScanLabel` com a hora de São Paulo). Nenhum teste chama `lastScanLabel` nem `worstLevel` para montar o esperado.
+
+### Unitários — `HomeViewModelTest`
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | Banco ainda sem resposta | `Loading` | AC-011 |
+| 2 | Sem varredura salva; a de abertura grava uma | `Empty(true)` → `Content(h, false)` | AC-012 |
+| 3 | Com varredura salva; a de abertura grava outra | `Content(h1, true)` → `Content(h2, false)` | AC-013 |
+| 4 | Criação do ViewModel, sem coletor | Uma chamada, `APP_OPEN` | AC-007 |
+| 5 | Coletor cancelado e outro assinado depois de 10 s (rotação, volta do segundo plano) | Nenhuma nova varredura | AC-008 |
+| 6 | "Verificar agora" depois da abertura | `[APP_OPEN, MANUAL]` | AC-009 |
+| 7 | Toque durante a abertura e segundo toque durante a `MANUAL` | `[APP_OPEN, MANUAL]` | AC-010 |
+| 8 | Varredura falha com resultado salvo | `Error(h)`: o último resultado continua | AC-015 |
+| 9 | Cada tipo esperado: `SecurityException`, `SQLiteException` (filha da `android.database.SQLException`), `IllegalStateException`, `IllegalArgumentException` | `Error(h)` para cada um | AC-015 |
+| 10 | Varredura falha sem resultado salvo | `Error(null)` | AC-016 |
+| 11 | Leitura falha | `Error(null)`, inclusive durante a varredura | AC-016 |
+| 12 | **Leitura falha, depois uma varredura dá certo** (nota do plano) | `Error(null)` → `Content(h2, false)` sem um novo ViewModel | AC-016 |
+| 13 | `CancellationException` solta na varredura e na leitura | Nunca `Error` | AC-016 |
+| 14 | Exceção fora da lista (`UnsupportedOperationException`) | Não vira `Error`; sai como exceção não tratada | AC-016 |
+| 15 | Nível e contagens | `HomeSummary(RED, 1, 2, 3, …)` vindo do resumo | AC-003 |
+| 16 | Data com relógio e fuso injetados: 01:30Z com agora 15:00Z | `Yesterday("22:30")` em São Paulo | AC-017 |
+| 17 | Fuso trocado para UTC entre dois estados | O estado seguinte usa `Today("01:30")` | AC-017 |
+
+### Resultados do BATCH-02 — 2026-12-07
+
+- **`HomeViewModelTest`:** 17 testes; todos passaram, com XML novo (14:32 UTC). Nenhum teste só no CI.
+- **`SQLiteException` no JVM puro:** a classe da `android.jar` de teste pode ser construída, então o caso de cada tipo esperado não precisa de Robolectric.
+- **Exceção fora da lista:** o `runTest` relança a exceção não tratada do `viewModelScope`, que roda no `Main` de teste. O caso 14 confere isso com `assertThrows` em volta do `runTest` e, dentro dele, que o estado não virou `Error`.
+
+### Conferência por mutação do BATCH-02 (nenhuma commitada)
+
+**Como rodou:** script no scratchpad, fora do repositório, com o mesmo protocolo do BATCH-01. A cada rodada:
+- apaga `app/build/test-results/testDebugUnitTest`;
+- roda só o `HomeViewModelTest`;
+- exige um XML mais novo que o início da rodada (sem ele, a rodada é inválida);
+- conta só `failure`/`error`;
+- devolve o `HomeViewModel.kt` num `finally`.
+
+**Controle antes, sem mutação:** 17 testes, nenhuma falha. **Depois:** `git status` só com as docs do batch, que estavam sendo escritas.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M1 | **Cancelamento vira erro** (sem `this !is CancellationException`) | Pega | cancelamento nunca vira erro |
+| M2 | **Segundo toque chama a varredura** (sem o teste do `Job` ativo) | Pega | toques durante a varredura ignorados |
+| M3 | **Erro apaga o resultado salvo** (`Error(previous = null)`) | Pega | falha mantém o resultado; cada tipo esperado |
+| M4 | **Observação não volta depois da falha** (sem o `readAttempts.update`) | Pega | leitura falha e a varredura seguinte traz o conteúdo |
+| M5 | `.catch` da leitura trata qualquer exceção | Pega | cancelamento (leitura) |
+| M6 | `onFailure` da varredura trata qualquer exceção | Pega | exceção fora da lista; cancelamento |
+| M7 | `SQLException` fora da lista | Pega | cada tipo esperado |
+| M8 | `SecurityException` fora da lista | Pega | cada tipo; falha mantém o resultado |
+| M9 | `IllegalStateException` fora da lista | Pega | cada tipo; falha sem resultado salvo |
+| M10 | `IllegalArgumentException` fora da lista | Pega | cada tipo; as duas falhas de leitura |
+| M11 | Abertura varre como `MANUAL` | Pega | 5 testes de gatilho e de estado |
+| M12 | Botão varre como `APP_OPEN` | Pega | botão; toques ignorados |
+| M13 | Fuso lido uma vez na criação | Pega | fuso trocado vale no estado seguinte |
+| M14 | Relógio ignorado na data (`now = finishedAt`) | Pega | relógio e fuso injetados; fuso trocado |
+| M15 | Indicador de varredura nunca ligado | Pega | 5 testes de estado |
+| M16 | Nível fixo em verde | Pega | nível e contagens; 3 de estado |
+| M17 | Vermelho e amarelo trocados | Pega | nível e contagens; 3 de estado |
+| M18 | Falha da leitura vira `Loading` | Pega | as duas falhas de leitura |
+
+**Nenhuma sobreviveu.** As quatro pedidas pelo usuário são M1 a M4.
+
+**Não mutados, com o motivo:**
+- `WhileSubscribed(5_000)`: o tempo só muda quando o fluxo de cima para. O caso 5 cobre o que importa: a varredura não roda de novo ao assinar outra vez.
+- O `@OptIn`: não tem efeito em tempo de execução.
