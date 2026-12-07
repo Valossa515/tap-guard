@@ -617,7 +617,7 @@
 
 ## ADR-025 — Tela de início: resumo da varredura no domínio, observação no `core-data` e estado num ViewModel
 - **Date:** 2026-12-07
-- **Status:** Aceita (SPEC-030, quatro batches). BATCH-01 implementado: `ScanSummary`, `ScanSummaryRepository`, `api` do `core-data` e `lastScanLabel`. BATCH-02 a BATCH-04 planejados: ViewModel, tela e ligação.
+- **Status:** Aceita (SPEC-030, quatro batches). BATCH-01 implementado: `ScanSummary`, `ScanSummaryRepository`, `api` do `core-data` e `lastScanLabel`. BATCH-02 implementado: `HomeUiState`, `HomeViewModel`, fuso no `ClockModule` e as bibliotecas do ViewModel. BATCH-03 e BATCH-04 planejados: tela e ligação.
 - **Context:**
   - A SPEC-030 (#18) é a primeira tela que mostra varredura: o semáforo da T2 com o pior nível e as contagens (RF-104), e a varredura ao abrir e pelo botão (RF-109).
   - O resultado tem de se atualizar com a T2 aberta, porque a vigia (SPEC-051) e os apps confiáveis (SPEC-033) vão gravar varreduras novas.
@@ -628,7 +628,16 @@
   - **Consulta:** `ScanRunDao.observeLatestFinished()` (`WHERE finishedAt IS NOT NULL ORDER BY id DESC LIMIT 1`), pela ordem de gravação, como a retenção. Uma linha sem fim não é uma verificação. O `RoomScanRepository` implementa as duas portas; verde = `totalApps - redCount - yellowCount`. Uma linha incoerente faz o `ScanSummary` lançar dentro do fluxo. Sem índice novo, `1.json` igual.
   - **`api` no `core-data`:** `core-domain` e `kotlinx-coroutines-core` passam a `api`, porque `Flow` e `ScanSummary` estão na API pública (regra "`api` ou `implementation`" da skill). Room e DataStore continuam `implementation`.
   - **Data da última verificação** (`lastScanLabel`, `app/ui/home`, função pura): hoje, ontem ou a data completa, comparando os dias no fuso do aparelho; hora de 24 h. Mais tarde no mesmo dia (relógio atrasado) é hoje; um dia futuro é a data completa. Apresentação, não regra de risco.
-  - **Planejado para os batches seguintes** (plano e documento de arquitetura da SPEC-030): `HomeViewModel` com `StateFlow` de um estado selado; varredura `APP_OPEN` uma vez por ViewModel e `MANUAL` pelo botão, uma por vez; erro por resultado selado com um predicado de exceções esperadas só no `app` (`SecurityException`, `android.database.SQLException`, `IllegalStateException` que não é cancelamento, `IllegalArgumentException`), com a `CancellationException` sempre relançada; fuso por `Provider<ZoneId>` lido a cada estado; `hilt-lifecycle-viewmodel-compose` 1.4.0 e `lifecycle-*-compose` 2.11.1; sem Turbine; navegação testada sem Hilt pelo parâmetro `homeScreen`.
+  - **`HomeViewModel` (BATCH-02, `app/ui/home`):**
+    - `@HiltViewModel` com `StateFlow<HomeUiState>`: `Loading`, `Empty(isScanning)`, `Content(summary, isScanning)` e `Error(previous)`.
+    - Varredura `APP_OPEN` no `init`, uma vez por ViewModel, e `MANUAL` por `onScanNowClick()`. O `Job` ativo faz um segundo toque ser ignorado.
+    - **Só as falhas conhecidas viram erro** (`Throwable.isExpectedFailure()`, privado, num `runCatching` da varredura e no `.catch` da leitura): `SecurityException`, `android.database.SQLException`, `IllegalStateException` e `IllegalArgumentException`. A `CancellationException` é testada primeiro e sempre relançada, e qualquer outra exceção também. É a única captura da spec.
+    - A falha da varredura mantém o último resultado (`Error(h)`); a da leitura, não (`Error(null)`).
+    - **Nova assinatura da leitura no fim de cada varredura** (nota do usuário depois do BATCH-01): o fluxo do Room termina quando falha, por exemplo com a `IllegalArgumentException` de uma linha incoerente. Por isso, ao fim de toda varredura, o `readAttempts` muda e o `flatMapLatest` assina de novo. Assinar no toque, como dizia o plano, falharia de novo antes de a varredura gravar a linha boa. Com a leitura sã, a nova assinatura emite o mesmo resumo, e o `StateFlow` não muda.
+    - A data vem de `lastScanLabel` com o `Clock` e o `Provider<ZoneId>` do `ClockModule`, lido a cada estado.
+    - `WhileSubscribed(5_000)`; `@OptIn(ExperimentalCoroutinesApi::class)` só no `flatMapLatest`; sem log.
+  - **Bibliotecas (BATCH-02):** `lifecycle-viewmodel-compose` e `lifecycle-runtime-compose` 2.11.1 e `hilt-lifecycle-viewmodel-compose` 1.4.0, no lugar do `hilt-navigation-compose`, cujo `hiltViewModel()` é `@Deprecated`. Sem Turbine: os testes leem `uiState.value` em pontos controlados.
+  - **Planejado para os batches seguintes** (plano e documento de arquitetura da SPEC-030): o `HomeContent` sem estado e a `HomeScreen` com `hiltViewModel()`; navegação testada sem Hilt pelo parâmetro `homeScreen`.
 - **Alternatives:**
   - porta no `core-domain` com corrotinas (recusada pelo usuário: o domínio fica sem dependências);
   - leitura `suspend` relida depois de cada varredura (recusada pelo usuário: a T2 não veria o que a vigia e os confiáveis mudassem);
@@ -637,6 +646,7 @@
   - última varredura por `startedAt` (recusada: ADR-023).
 - **Consequences:**
   - O `core-data` ganha a primeira interface própria, ligada no `RepositoryModule`. O `app` passa a ver `Flow` e `ScanSummary` também pelo `core-data`.
+  - **Conferência por mutação do BATCH-02** (nenhuma commitada): as 18 mutações do `HomeViewModel` caíram. Entre elas: cancelamento virando erro, segundo toque chamando a varredura, erro apagando o resultado salvo, observação sem voltar depois da falha, cada tipo fora da lista, predicados que tratam qualquer exceção, gatilhos trocados, fuso lido uma vez e relógio ignorado.
   - **Conferência por mutação do BATCH-01** (nenhuma commitada; controle antes, resultados novos exigidos): as 14 mutações caíram (13 da conferência e uma do review). Entre elas: amarelo antes do vermelho, limiar `> 1` no vermelho e no amarelo, `require` sem o vermelho, verde sem descontar os amarelos, contagens trocadas, última por `startedAt`, linha sem fim contando, hora e "hoje" em UTC, ontem trocado por anteontem, hora de 12 h mais tarde no mesmo dia como data completa e verde limitado a zero (que engoliria uma linha incoerente). Detalhe em `spec-030-tela-de-inicio-tests.md`.
 
 ## Pending decisions (especificação, seção 13)
