@@ -181,6 +181,12 @@ Total ~1.500 (530 de código + 775 de testes + 194 de margem). Cada batch compil
 
 1. [x] BATCH-01 — `ScanSummary`, porta, consulta, implementação, `@Binds`, `api`; `ScanSummaryTest`, `RoomScanRepositoryTest`, `DataModuleTest`; `LastScanLabel` + `LastScanLabelTest`; correção do `SKILLS.md`; ADR-025.
 2. [ ] BATCH-02 — `HomeUiState`, `HomeViewModel`, `ZoneId`, catálogo; `HomeViewModelTest`.
+   - **Nova observação depois de falha** (anotado pelo usuário em 2026-12-07, depois do BATCH-01):
+     - Quando o fluxo de `observeLatest()` falha, ele termina. Exemplo: a `IllegalArgumentException` de uma linha incoerente (caso 7 do `RoomScanRepositoryTest`).
+     - O `HomeViewModel` precisa voltar a observar depois da falha, para que um "Verificar agora" bem-sucedido atualize a tela sem reabrir o app.
+     - A falha mostra o estado de erro, e a nova coleta começa quando uma varredura termina. Uma falha não pode deixar a tela parada no erro com o banco já certo.
+     - A `CancellationException` continua sempre relançada e não dispara nova observação.
+     - **Teste no `HomeViewModelTest`:** o fluxo falso falha e a tela mostra erro; uma nova varredura dá certo e o fluxo passa a emitir um resumo válido; a tela volta ao conteúdo com esse resumo.
 3. [ ] BATCH-03 — `HomeNavigation`, `HomeContent`, `toUi()`, strings; `HomeContentTest`, `RiskLevelUiTest`.
 4. [ ] BATCH-04 — `HomeScreen`, `TapGuardNavHost`, `MainActivity`, `androidTest`; `TapGuardNavHostTest`, `HomeScreenTest` instrumentado; documentação; `./gradlew build` e validação do SDD.
 
@@ -229,6 +235,7 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A consulta 
 - **Data parada até a próxima mudança de estado:** na troca de fuso e na virada da meia-noite (resposta 2).
 - **API 26 no CI:** a espera de 60 s cobre o emulador lento. Se ele estourar, o tempo vai ao relatório e a espera é revista no PR.
 - **C-10 na SPEC-031:** o APK de release precisa ser assinado para instalar.
+- **Fluxo de observação termina na falha:** sem uma nova observação, um erro de leitura deixaria a T2 no erro até reabrir o app. Tratado no BATCH-02 (tarefa 2).
 
 ## Critérios de aceite (resumo; detalhe em `spec-030-tela-de-inicio.acceptance.toon`)
 
