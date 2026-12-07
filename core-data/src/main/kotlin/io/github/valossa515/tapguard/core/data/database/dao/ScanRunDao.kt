@@ -22,6 +22,13 @@ abstract class ScanRunDao {
     abstract fun observeAll(): Flow<List<ScanRunEntity>>
 
     /**
+     * A varredura terminada de maior `id`, a mesma ordem de gravação da retenção (não depende do
+     * relógio); `null` sem nenhuma. Uma linha sem `finishedAt` não conta como verificação feita.
+     */
+    @Query("SELECT * FROM scan_run WHERE finishedAt IS NOT NULL ORDER BY id DESC LIMIT 1")
+    abstract fun observeLatestFinished(): Flow<ScanRunEntity?>
+
+    /**
      * Mantém as [keep] varreduras de maior `id` e apaga as demais. O `id` autoincremento segue a
      * ordem de gravação, então a retenção não depende do relógio do aparelho. Os `app_snapshot` das
      * varreduras apagadas caem pela cascata da chave estrangeira. [keep] menor que 1 lança

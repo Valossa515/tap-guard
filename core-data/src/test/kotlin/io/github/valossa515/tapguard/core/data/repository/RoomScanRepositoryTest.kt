@@ -10,12 +10,21 @@ import io.github.valossa515.tapguard.core.domain.aRiskResult
 import io.github.valossa515.tapguard.core.domain.anInstalledApp
 import io.github.valossa515.tapguard.core.domain.risk.RiskLevel
 import io.github.valossa515.tapguard.core.domain.scan.ScanReport
+import io.github.valossa515.tapguard.core.domain.scan.ScanSummary
 import io.github.valossa515.tapguard.core.domain.scan.ScanTrigger
 import io.github.valossa515.tapguard.core.domain.scan.ScannedApp
 import io.github.valossa515.tapguard.core.domain.signal.Signal
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -197,6 +206,118 @@ class RoomScanRepositoryTest {
             assertEquals(10, countRows("app_snapshot"))
         }
 
+    @Test
+    fun `latest summary is null without any scan`() =
+        runTest {
+            assertNull(repository.observeLatest().first())
+        }
+
+    @Test
+    fun `latest summary counts each level and a trusted app counts as green`() =
+        runTest {
+            val apps =
+                listOf(
+                    scanned("com.example.trusted", RiskLevel.GREEN, score = 65),
+                    scanned("com.example.green", RiskLevel.GREEN),
+                    scanned("com.example.red", RiskLevel.RED, score = 65),
+                    scanned("com.example.yellow1", RiskLevel.YELLOW, score = 30),
+                    scanned("com.example.yellow2", RiskLevel.YELLOW, score = 59),
+                    scanned("com.example.yellow3", RiskLevel.YELLOW, score = 45),
+                )
+
+            repository.save(report(apps = apps))
+
+            assertEquals(
+                ScanSummary(
+                    finishedAt = Instant.ofEpochMilli(FINISHED_AT_MILLIS),
+                    greenCount = 2,
+                    yellowCount = 3,
+                    redCount = 1,
+                ),
+                repository.observeLatest().first(),
+            )
+        }
+
+    @Test
+    fun `latest summary is the highest id even when its clock is earlier`() =
+        runTest {
+            repository.save(report(apps = emptyList(), startedAt = 9_000, finishedAt = 9_500))
+            repository.save(report(apps = emptyList(), startedAt = 1_000, finishedAt = 1_500))
+
+            assertEquals(Instant.ofEpochMilli(1_500), repository.observeLatest().first()?.finishedAt)
+        }
+
+    @Test
+    fun `scan run without finishedAt is not a finished scan`() =
+        runTest {
+            repository.save(report(apps = emptyList()))
+            val unfinished =
+                ScanRunEntity(
+                    startedAt = 2_000,
+                    finishedAt = null,
+                    trigger = "MANUAL",
+                    totalApps = 0,
+                    redCount = 0,
+                    yellowCount = 0,
+                )
+            database.scanRunDao().insert(unfinished)
+
+            assertEquals(Instant.ofEpochMilli(FINISHED_AT_MILLIS), repository.observeLatest().first()?.finishedAt)
+        }
+
+    @Test
+    fun `incoherent counts make the latest summary flow fail with IllegalArgumentException`() =
+        runTest {
+            val incoherent =
+                ScanRunEntity(
+                    startedAt = 2_000,
+                    finishedAt = 2_500,
+                    trigger = "MANUAL",
+                    totalApps = 1,
+                    redCount = 2,
+                    yellowCount = 0,
+                )
+            database.scanRunDao().insert(incoherent)
+
+            val result = runCatching { repository.observeLatest().first() }
+
+            assertTrue(
+                "esperava IllegalArgumentException: $result",
+                result.exceptionOrNull() is IllegalArgumentException,
+            )
+        }
+
+    @Test
+    fun `latest summary is emitted again after a save`() =
+        runTest {
+            val firstEmission = CompletableDeferred<Unit>()
+            val emissions =
+                async(Dispatchers.Default) {
+                    repository
+                        .observeLatest()
+                        .onEach { firstEmission.complete(Unit) }
+                        .take(2)
+                        .toList()
+                }
+            firstEmission.await()
+
+            repository.save(report(apps = listOf(scanned("com.example.red", RiskLevel.RED))))
+
+            val expected =
+                ScanSummary(Instant.ofEpochMilli(FINISHED_AT_MILLIS), greenCount = 0, yellowCount = 0, redCount = 1)
+            assertEquals(listOf(null, expected), emissions.await())
+        }
+
+    @Test
+    fun `latest summary after retention is the last saved scan`() =
+        runTest {
+            (1..11).forEach { n ->
+                repository.save(report(apps = emptyList(), startedAt = n * 1_000L, finishedAt = n * 1_000L + 1))
+            }
+
+            assertEquals(Instant.ofEpochMilli(11_001), repository.observeLatest().first()?.finishedAt)
+        }
+
     private fun onlyScanId(): Long = scanIds().single()
 
     private fun scanIds(): List<Long> {
@@ -221,10 +342,12 @@ class RoomScanRepositoryTest {
     private fun report(
         trigger: ScanTrigger = ScanTrigger.MANUAL,
         apps: List<ScannedApp>,
+        startedAt: Long = STARTED_AT_MILLIS,
+        finishedAt: Long = FINISHED_AT_MILLIS,
     ) = ScanReport(
         trigger = trigger,
-        startedAt = Instant.ofEpochMilli(STARTED_AT_MILLIS),
-        finishedAt = Instant.ofEpochMilli(FINISHED_AT_MILLIS),
+        startedAt = Instant.ofEpochMilli(startedAt),
+        finishedAt = Instant.ofEpochMilli(finishedAt),
         apps = apps,
     )
 

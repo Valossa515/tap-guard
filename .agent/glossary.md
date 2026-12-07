@@ -14,6 +14,9 @@
 | **RiskScoreConfig** | Único arquivo de configuração do motor: pesos, tetos (100, 29, 59) e faixas (`internal`) | §5, SPEC-017 |
 | **ScannedApp** | Um app avaliado numa varredura: o `InstalledApp` e o seu `RiskResult` | SPEC-010 |
 | **ScanReport** | Resultado de uma varredura (`ScanDevice`): gatilho, início, fim e apps avaliados | §7, SPEC-010 |
+| **ScanSummary** | Resumo de uma varredura terminada para a tela de início: quando terminou, quantos apps em cada nível e o pior nível encontrado (vermelho, senão amarelo, senão verde) | SPEC-030, ADR-025 |
+| **ScanSummaryRepository** | Porta do `core-data` que observa o resumo da última varredura terminada, pela ordem de gravação | SPEC-030, ADR-025 |
+| **Semáforo do aparelho** | O pior nível da última varredura na T2, com cor, ícone e a frase da §10, mais a contagem por nível (RF-104) | §10, SPEC-030 |
 | **CardReadResult** | Resultado da leitura do cartão (`CardReader`): `Success`, `UnsupportedCard` ou `ReadInterrupted` | §7, SPEC-010 |
 | **LastFourDigits** | Os quatro últimos dígitos do cartão, único dado numérico do cartão que sai do `core-nfc` | RF-203, ADR-008, SPEC-010 |
 | **NfcTagHandle** | Marcador opaco do cartão aproximado entregue ao `CardReader`; o `core-nfc` embrulha a `Tag` do Android | §7, SPEC-010 |

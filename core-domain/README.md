@@ -13,7 +13,7 @@ Raiz: `io.github.valossa515.tapguard.core.domain`.
 | `inventory` | `InstalledApp`, `AppInventory` |
 | `signal` | `Signal`, `toBitMask()` e `signalsFromBitMask()` (`SignalBitMask.kt`), `SignalCollector` |
 | `risk` | `RiskLevel`, `RiskResult`, `ScoringContext`, `RiskScorer`, `WeightedRiskScorer` (SPEC-017), `RiskScoreConfig` (`internal`, SPEC-017) |
-| `scan` | `ScanTrigger`, `ScannedApp`, `ScanReport`, `ScanDevice` |
+| `scan` | `ScanTrigger`, `ScannedApp`, `ScanReport`, `ScanDevice`, `ScanSummary` (SPEC-030) |
 | `card` | `NfcTagHandle`, `LastFourDigits`, `CardReadResult`, `CardReader` |
 | raiz | `unmodifiableCopy()` (`internal`) |
 
@@ -27,6 +27,7 @@ As cinco interfaces seguem as assinaturas da seção 7 da especificação.
 - **`RiskResult`:** score de 0 a 100, nível e sinais. O nível não é conferido contra o score (regra 2: app confiável fica verde com qualquer score).
 - **`ScoringContext`:** os pacotes marcados como confiáveis pelo usuário.
 - **`ScanReport`:** gatilho (`ScanTrigger`), início, fim (não anterior ao início) e os apps avaliados (`ScannedApp`).
+- **`ScanSummary`** (SPEC-030, ADR-025): fim da varredura e quantos apps ficaram em cada nível (um app confiável já conta como verde). Contagem negativa lança `IllegalArgumentException`. `worstLevel` é o pior nível encontrado: vermelho se houver algum vermelho, senão amarelo se houver algum amarelo, senão verde (inclusive sem apps). É a regra do semáforo da T2; a leitura da última varredura fica no `core-data`, porque este módulo não depende de corrotinas.
 - **`CardReadResult`:** `Success` (nome da aplicação, `LastFourDigits` e validade), `UnsupportedCard` ou `ReadInterrupted`. Não há campo para o número completo do cartão. `LastFourDigits` só aceita quatro dígitos ASCII. O `toString()` dos dois não mostra nenhum dado do cartão.
 - **`NfcTagHandle`:** marcador opaco do cartão aproximado. O `core-nfc` embrulha a `Tag` do Android; este módulo não a conhece.
 

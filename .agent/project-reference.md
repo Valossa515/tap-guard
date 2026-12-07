@@ -78,6 +78,7 @@ Interfaces no `core-domain` desde a SPEC-010; as implementações são das specs
 | `ScanDevice` | `core-domain` (`scan`) / `core-detection` (`DefaultScanDevice`, SPEC-018 BATCH-03) | `suspend operator fun invoke(trigger: ScanTrigger): ScanReport` — orquestra a varredura: inventário, confiáveis, coletores em sequência e motor no dispatcher injetado, fim limitado ao início, gravação uma vez (ADR-023) |
 | `TrustedAppRepository` | `core-domain` (`risk`) / `core-data` (`RoomTrustedAppRepository`, SPEC-018 BATCH-02) | `suspend fun trustedPackages(): Set<String>` — pacotes de `user_decision` com `decision = 'TRUSTED'` (regra 2); marcar e desfazer na SPEC-033 |
 | `ScanRepository` | `core-domain` (`scan`) / `core-data` (`RoomScanRepository`, SPEC-018 BATCH-01) | `suspend fun save(report: ScanReport)` — grava `scan_run` e os `app_snapshot` e aplica a retenção numa transação (ADR-023) |
+| `ScanSummaryRepository` | `core-data` (`repository`; porta do próprio `core-data`, não do domínio) / `RoomScanRepository` (SPEC-030 BATCH-01) | `fun observeLatest(): Flow<ScanSummary?>` — resumo da última varredura terminada pelo maior `id`, emitido de novo a cada gravação (ADR-025) |
 | `CardReader` | `core-domain` (`card`) / `core-nfc` (impl., SPEC-041) | `suspend fun read(tag: NfcTagHandle): CardReadResult` — leitura do cartão |
 
 ### Modelos do domínio (SPEC-010)
@@ -95,6 +96,7 @@ Imutáveis: data classes só com `val`. Os modelos com coleção (`InstalledApp`
 | `ScanTrigger` | `scan` | `MANUAL`, `APP_OPEN`, `PERIODIC` |
 | `ScannedApp` | `scan` | `app: InstalledApp`, `risk: RiskResult` |
 | `ScanReport` | `scan` | `trigger`, `startedAt`, `finishedAt` (não anterior a `startedAt`), `apps: List<ScannedApp>`; sem id e sem contagens |
+| `ScanSummary` | `scan` | `finishedAt`, `greenCount`, `yellowCount`, `redCount` (negativo lança `IllegalArgumentException`) e `worstLevel` (vermelho se algum vermelho, senão amarelo se algum amarelo, senão verde); SPEC-030, ADR-025 |
 | `NfcTagHandle` | `card` | Interface sem membros: o `core-nfc` embrulha a `Tag` do Android (SPEC-041) |
 | `LastFourDigits` | `card` | Value class: exatamente quatro dígitos ASCII; `toString()` mascarado |
 | `CardReadResult` | `card` | `Success(applicationLabel, lastFourDigits: LastFourDigits, expiry: YearMonth)` com `toString()` mascarado, `UnsupportedCard`, `ReadInterrupted`. Sem campo para o número completo |

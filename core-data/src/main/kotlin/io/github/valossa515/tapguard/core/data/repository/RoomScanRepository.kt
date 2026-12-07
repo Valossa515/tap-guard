@@ -9,8 +9,12 @@ import io.github.valossa515.tapguard.core.data.database.entity.ScanRunEntity
 import io.github.valossa515.tapguard.core.domain.risk.RiskLevel
 import io.github.valossa515.tapguard.core.domain.scan.ScanReport
 import io.github.valossa515.tapguard.core.domain.scan.ScanRepository
+import io.github.valossa515.tapguard.core.domain.scan.ScanSummary
 import io.github.valossa515.tapguard.core.domain.scan.ScannedApp
 import io.github.valossa515.tapguard.core.domain.signal.toBitMask
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.time.Instant
 import javax.inject.Inject
 
 /**
@@ -22,6 +26,10 @@ import javax.inject.Inject
  * `scan_run.finishedAt` sempre é preenchido, porque a linha só é gravada no fim da varredura.
  * `redCount` e `yellowCount` contam pelo nível final: um app confiável conta como verde. Permissões,
  * serviços e o pagamento padrão não são gravados.
+ *
+ * Também é o [ScanSummaryRepository]: o resumo da última varredura terminada pelo maior `id`, com
+ * os verdes calculados como `totalApps - redCount - yellowCount`. Uma linha com contagens
+ * incoerentes faz o [ScanSummary] lançar [IllegalArgumentException] dentro do fluxo.
  */
 class RoomScanRepository
     @Inject
@@ -29,7 +37,8 @@ class RoomScanRepository
         private val database: TapGuardDatabase,
         private val scanRunDao: ScanRunDao,
         private val appSnapshotDao: AppSnapshotDao,
-    ) : ScanRepository {
+    ) : ScanRepository,
+        ScanSummaryRepository {
         override suspend fun save(report: ScanReport) {
             database.withTransaction {
                 val scanId = scanRunDao.insert(report.toScanRunEntity())
@@ -37,6 +46,11 @@ class RoomScanRepository
                 scanRunDao.deleteOlderThanLatest(RETAINED_SCANS)
             }
         }
+
+        override fun observeLatest(): Flow<ScanSummary?> =
+            scanRunDao
+                .observeLatestFinished()
+                .map { it?.toScanSummary() }
 
         private fun ScanReport.toScanRunEntity(): ScanRunEntity =
             ScanRunEntity(
@@ -60,6 +74,14 @@ class RoomScanRepository
                 signals = risk.signals.toBitMask(),
                 score = risk.score,
                 level = risk.level.name,
+            )
+
+        private fun ScanRunEntity.toScanSummary(): ScanSummary =
+            ScanSummary(
+                finishedAt = Instant.ofEpochMilli(checkNotNull(finishedAt)),
+                greenCount = totalApps - redCount - yellowCount,
+                yellowCount = yellowCount,
+                redCount = redCount,
             )
 
         private companion object {
