@@ -615,6 +615,30 @@
   - **A54:** `nfcOnly`, `hce`, `hceDisabled` e `lookalike` foram instaladas e varridas. Depois, o Play Protect não sinalizou nenhuma e não removeu nenhuma; o aviso na hora não foi observado (C-24).
   - **`full`:** nunca no A54. A tela de acessibilidade dela no emulador da API 34 (C-08) ficou não conferida, por falta da imagem.
 
+## ADR-025 — Tela de início: resumo da varredura no domínio, observação no `core-data` e estado num ViewModel
+- **Date:** 2026-12-07
+- **Status:** Aceita (SPEC-030, quatro batches). BATCH-01 implementado: `ScanSummary`, `ScanSummaryRepository`, `api` do `core-data` e `lastScanLabel`. BATCH-02 a BATCH-04 planejados: ViewModel, tela e ligação.
+- **Context:**
+  - A SPEC-030 (#18) é a primeira tela que mostra varredura: o semáforo da T2 com o pior nível e as contagens (RF-104), e a varredura ao abrir e pelo botão (RF-109).
+  - O resultado tem de se atualizar com a T2 aberta, porque a vigia (SPEC-051) e os apps confiáveis (SPEC-033) vão gravar varreduras novas.
+  - O `core-domain` não depende de nada; o `core-detection` vai virar SDK (ADR-016) e não conhece o `core-data`; o ADR-023 manda ler a última varredura pelo `id`.
+- **Decision:**
+  - **`ScanSummary` no `core-domain`** (`scan`): `finishedAt` e as contagens de verde, amarelo e vermelho; contagem negativa lança `IllegalArgumentException` com mensagem fixa; `worstLevel` dá vermelho se houver algum vermelho, senão amarelo se houver algum amarelo, senão verde (zero apps é verde). É a única regra de nível da tela. O domínio continua sem dependência.
+  - **Porta de observação `ScanSummaryRepository` no `core-data`** (`repository`, decisão do usuário): `fun observeLatest(): Flow<ScanSummary?>`, separada do `ScanRepository`. O `core-data` já tem `Flow` pelo Room e não depende do `core-detection`. No `core-detection`, o módulo do Room teria de depender do SDK, ou o `app` precisaria de um adaptador só de repasse. Quem usa o `DefaultScanDevice` como SDK não implementa uma leitura.
+  - **Consulta:** `ScanRunDao.observeLatestFinished()` (`WHERE finishedAt IS NOT NULL ORDER BY id DESC LIMIT 1`), pela ordem de gravação, como a retenção. Uma linha sem fim não é uma verificação. O `RoomScanRepository` implementa as duas portas; verde = `totalApps - redCount - yellowCount`. Uma linha incoerente faz o `ScanSummary` lançar dentro do fluxo. Sem índice novo, `1.json` igual.
+  - **`api` no `core-data`:** `core-domain` e `kotlinx-coroutines-core` passam a `api`, porque `Flow` e `ScanSummary` estão na API pública (regra "`api` ou `implementation`" da skill). Room e DataStore continuam `implementation`.
+  - **Data da última verificação** (`lastScanLabel`, `app/ui/home`, função pura): hoje, ontem ou a data completa, comparando os dias no fuso do aparelho; hora de 24 h. Mais tarde no mesmo dia (relógio atrasado) é hoje; um dia futuro é a data completa. Apresentação, não regra de risco.
+  - **Planejado para os batches seguintes** (plano e documento de arquitetura da SPEC-030): `HomeViewModel` com `StateFlow` de um estado selado; varredura `APP_OPEN` uma vez por ViewModel e `MANUAL` pelo botão, uma por vez; erro por resultado selado com um predicado de exceções esperadas só no `app` (`SecurityException`, `android.database.SQLException`, `IllegalStateException` que não é cancelamento, `IllegalArgumentException`), com a `CancellationException` sempre relançada; fuso por `Provider<ZoneId>` lido a cada estado; `hilt-lifecycle-viewmodel-compose` 1.4.0 e `lifecycle-*-compose` 2.11.1; sem Turbine; navegação testada sem Hilt pelo parâmetro `homeScreen`.
+- **Alternatives:**
+  - porta no `core-domain` com corrotinas (recusada pelo usuário: o domínio fica sem dependências);
+  - leitura `suspend` relida depois de cada varredura (recusada pelo usuário: a T2 não veria o que a vigia e os confiáveis mudassem);
+  - porta no `core-detection` (recusada: o `core-data` dependeria do SDK);
+  - a leitura dentro do `ScanRepository` (recusada: o SDK implementaria uma leitura sem uso, e o falso do `DefaultScanDeviceTest` mudaria);
+  - última varredura por `startedAt` (recusada: ADR-023).
+- **Consequences:**
+  - O `core-data` ganha a primeira interface própria, ligada no `RepositoryModule`. O `app` passa a ver `Flow` e `ScanSummary` também pelo `core-data`.
+  - **Conferência por mutação do BATCH-01** (nenhuma commitada; controle antes, resultados novos exigidos): as 14 mutações caíram (13 da conferência e uma do review). Entre elas: amarelo antes do vermelho, limiar `> 1` no vermelho e no amarelo, `require` sem o vermelho, verde sem descontar os amarelos, contagens trocadas, última por `startedAt`, linha sem fim contando, hora e "hoje" em UTC, ontem trocado por anteontem, hora de 12 h mais tarde no mesmo dia como data completa e verde limitado a zero (que engoliria uma linha incoerente). Detalhe em `spec-030-tela-de-inicio-tests.md`.
+
 ## Pending decisions (especificação, seção 13)
 - Nome de exibição em português. (Identificador do pacote: decidido no ADR-011.)
 - Licença do código.

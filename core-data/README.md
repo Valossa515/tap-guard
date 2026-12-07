@@ -2,11 +2,11 @@
 
 Biblioteca Android com o banco local (Room), as preferências (DataStore), os repositórios e o histórico de varreduras, decisões e alertas.
 
-> **Estado (SPEC-018, concluída):** banco Room versão 1 com as quatro tabelas da seção 9, preferências com os padrões, o módulo do Hilt (SPEC-004), o repositório de varreduras com a retenção (`RoomScanRepository`, BATCH-01), a leitura dos apps confiáveis (`RoomTrustedAppRepository`) e as preferências que voltam aos padrões com o arquivo ilegível (BATCH-02). Os dois repositórios chegam ao `DefaultScanDevice` pelo Hilt do `app` (BATCH-04).
+> **Estado (SPEC-018, concluída):** banco Room versão 1 com as quatro tabelas da seção 9, preferências com os padrões, o módulo do Hilt (SPEC-004), o repositório de varreduras com a retenção (`RoomScanRepository`, BATCH-01), a leitura dos apps confiáveis (`RoomTrustedAppRepository`) e as preferências que voltam aos padrões com o arquivo ilegível (BATCH-02). Os dois repositórios chegam ao `DefaultScanDevice` pelo Hilt do `app` (BATCH-04). **SPEC-030 BATCH-01:** a leitura observada do resumo da última varredura (`ScanSummaryRepository`, implementada pelo `RoomScanRepository`), para a tela de início.
 
 ## Dependências
 
-- **Módulos:** `core-domain` (e o `testFixtures` dele nos testes).
+- **Módulos:** `core-domain` como `api` desde a SPEC-030 (e o `testFixtures` dele nos testes). `kotlinx-coroutines-core` 1.11.0 também é `api`: `ScanSummary` e `Flow` aparecem na interface pública do `ScanSummaryRepository` (ADR-025).
 - **Plugins:** `com.android.library` (Kotlin embutido do AGP 9), `com.google.devtools.ksp`, `com.google.dagger.hilt.android`, `androidx.room`, ktlint e detekt.
 - **Bibliotecas:** Room 2.8.5 (`room-runtime`, `room-compiler` por KSP), DataStore Preferences 1.3.0, Hilt 2.60.1 (`hilt-android`, `hilt-compiler` por KSP). Sem kapt.
 - **Testes:** JUnit 4, Robolectric 4.18, `androidx.test:core`, `room-testing` 2.8.5, `kotlinx-coroutines-test` 1.11.0, `hilt-android-testing` 2.60.1.
@@ -19,9 +19,9 @@ Biblioteca Android com o banco local (Room), as preferências (DataStore), os re
 | `database` | `TapGuardDatabase` (versão 1, arquivo `tapguard.db`) |
 | `database.entity` | `ScanRunEntity`, `AppSnapshotEntity`, `UserDecisionEntity`, `AlertEventEntity` |
 | `database.dao` | `ScanRunDao`, `AppSnapshotDao`, `UserDecisionDao`, `AlertEventDao` (inserir e ler; o `ScanRunDao` também aplica a retenção) |
-| `repository` | `RoomScanRepository` (porta `ScanRepository`) e `RoomTrustedAppRepository` (porta `TrustedAppRepository`), do `core-domain` |
+| `repository` | `RoomScanRepository` (portas `ScanRepository`, do `core-domain`, e `ScanSummaryRepository`, deste módulo) e `RoomTrustedAppRepository` (porta `TrustedAppRepository`, do `core-domain`); a interface `ScanSummaryRepository` (SPEC-030) |
 | `settings` | `SettingsDataSource` (DataStore `settings`) |
-| `di` | `DataModule` (Hilt, `SingletonComponent`): banco e DataStore únicos, e cada DAO; `RepositoryModule` (`@Binds`): `ScanRepository` → `RoomScanRepository` e `TrustedAppRepository` → `RoomTrustedAppRepository` |
+| `di` | `DataModule` (Hilt, `SingletonComponent`): banco e DataStore únicos, e cada DAO; `RepositoryModule` (`@Binds`): `ScanRepository` e `ScanSummaryRepository` → `RoomScanRepository`, `TrustedAppRepository` → `RoomTrustedAppRepository` |
 
 ## Banco (especificação, seção 9)
 
@@ -51,6 +51,10 @@ Colunas com os nomes da especificação (camelCase). Datas em milissegundos; enu
 
 Uma falha em qualquer passo desfaz os três e propaga a exceção. Permissões, serviços e o pagamento padrão não são gravados (`lastDefaultPaymentComponent` é da SPEC-052). Sem índice novo: a subconsulta usa a chave primária, e a cascata usa o índice da chave composta. Alertas por 90 dias: SPEC-053.
 
+## Resumo da última varredura (SPEC-030, ADR-025)
+
+`ScanSummaryRepository.observeLatest()` emite o `ScanSummary` da última varredura terminada pela ordem de gravação (`ScanRunDao.observeLatestFinished()`: `WHERE finishedAt IS NOT NULL ORDER BY id DESC LIMIT 1`, a mesma ordem da retenção), `null` sem nenhuma, e emite de novo a cada gravação. Verdes = `totalApps - redCount - yellowCount` (um app confiável já conta como verde). Uma linha incoerente faz o `ScanSummary` lançar `IllegalArgumentException` dentro do fluxo; um erro do banco também sai pelo fluxo. A interface mora aqui, e não no `core-domain`, porque o domínio não depende de corrotinas; nem no `core-detection`, que não conhece este módulo. A captura de erro fica no `app`.
+
 ## Apps confiáveis (SPEC-018, ADR-023)
 
 `RoomTrustedAppRepository.trustedPackages()` devolve, num conjunto que não pode ser alterado, os pacotes de `user_decision` com `decision = 'TRUSTED'` (`UserDecisionDao.getTrustedPackageNames()`). A comparação é exata: `trusted` em minúsculas não conta. Só leitura; marcar e desfazer entram na SPEC-033.
@@ -75,11 +79,11 @@ Arquivo ilegível ou corrompido (`IOException`, inclusive a `CorruptionException
 ## Testes
 
 - DAOs em banco em memória (Robolectric), com chave duplicada e snapshot órfão recusados e a cascata; retenção do `ScanRunDao` por `id` (12 → 10, relógio atrasado, menos de 10, cascata, `keep` 0 e -1 recusados).
-- `RoomScanRepositoryTest` (Room em memória): colunas de `scan_run` e `app_snapshot` com máscaras escritas à mão, contagens com app confiável, relatório vazio, retenção pelo `save` e rollback com pacote repetido (as 10 antigas continuam).
+- `RoomScanRepositoryTest` (Room em memória): colunas de `scan_run` e `app_snapshot` com máscaras escritas à mão, contagens com app confiável, relatório vazio, retenção pelo `save` e rollback com pacote repetido (as 10 antigas continuam). Desde a SPEC-030, o `observeLatest`: `null` sem varredura, contagens com app confiável, a de maior `id` com o relógio atrasado, linha sem `finishedAt` ignorada, nova emissão depois de um `save` e a última depois da retenção.
 - Migração inicial: `MigrationTestHelper` com arquivo e driver (`AndroidSQLiteDriver`) cria e valida a versão 1.
 - `SettingsDataSourceTest` em JUnit 4 puro com DataStore real. **No Windows**, os dois testes que gravam mais de uma vez são ignorados (`Assume`), porque a JVM do Windows não consegue renomear o arquivo temporário do DataStore por cima do existente. Eles rodam no CI (Linux). Os três testes de leitura do BATCH-02 (arquivo corrompido, pasta no lugar do arquivo, outra exceção relançada) só leem e rodam também no Windows.
 - `RoomTrustedAppRepositoryTest` (Room em memória): só os pacotes `TRUSTED`, com `trusted` em minúsculas ignorado; tabela vazia.
-- Grafo do Hilt (`DataModuleTest`, `HiltTestApplication`): banco, DAOs, DataStore, `ScanRepository` e `TrustedAppRepository`, com singletons.
+- Grafo do Hilt (`DataModuleTest`, `HiltTestApplication`): banco, DAOs, DataStore, `ScanRepository`, `ScanSummaryRepository` (SPEC-030) e `TrustedAppRepository`, com singletons.
 
 ## Comandos
 
