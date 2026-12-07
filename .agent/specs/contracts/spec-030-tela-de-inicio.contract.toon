@@ -1,0 +1,189 @@
+# TOON v3.0 – Architecture Contract
+# .agent/specs/contracts/spec-030-tela-de-inicio.contract.toon
+# SPEC-030 (issue #18) – camadas = modelo do core-domain e porta de observacao do core-data e estado e tela e navegacao do app e testes e docs
+# Revisao do architect em 2026-12-07 sobre o plano v1.0 e as decisoes do usuario: porta ScanSummaryRepository no core-data; erro por resultado selado com predicado; Provider<ZoneId>; hilt-lifecycle-viewmodel-compose; sem Turbine; navegacao testada sem Hilt
+# Publicos novos: ScanSummary (core-domain); ScanSummaryRepository (core-data); HomeViewModel e HomeUiState e HomeSummary e HomeNavigation e LastScanLabel e HomeContent (app)
+# Sem @Suppress novo; sem mudanca de schema (1.json igual); sem permissao nova; core-domain sem dependencia nova
+# Estimativa pelos arquivos: cerca de 1500 linhas de codigo e testes com a margem (390 no BATCH-01 e 440 no BATCH-02 e 480 no BATCH-03 e 190 no BATCH-04; tabela no documento de arquitetura)
+# Esclarecimento aprovado pelo usuario em 2026-12-07 (sem mudar o resto): SQLException do predicado e android.database.SQLException (mae de android.database.sqlite.SQLiteException que o Room lanca) e nunca java.sql.SQLException; as capturas ficam so no app (HomeViewModel: runCatching da varredura e .catch da leitura); core-detection (DefaultScanDevice sem try e sem android.*) e core-data e core-domain nao capturam
+# Cada linha diz o batch
+
+contract:
+  feature-ref: FT-030
+  version: 1.0
+
+layers:
+  core-domain-model:
+    files[1]{path,action,description}:
+      core-domain/src/main/kotlin/io/github/valossa515/tapguard/core/domain/scan/ScanSummary.kt,create,BATCH-01: data class ScanSummary(finishedAt: Instant; greenCount: Int; yellowCount: Int; redCount: Int); init com require de cada contagem maior ou igual a zero e mensagem fixa Contagem negativa no resumo da varredura (sem repetir valores); val worstLevel: RiskLevel (RED se redCount maior que 0; senao YELLOW se yellowCount maior que 0; senao GREEN); KDoc com a regra e que um app confiavel ja conta como verde; sem dependencia nova no core-domain
+  core-data-persistence:
+    files[5]{path,action,description}:
+      core-data/src/main/kotlin/io/github/valossa515/tapguard/core/data/repository/ScanSummaryRepository.kt,create,BATCH-01: interface ScanSummaryRepository com fun observeLatest(): Flow<ScanSummary?>; KDoc: ultima varredura terminada pela ordem de gravacao (ADR-023); emite de novo a cada gravacao; erro do banco sai pelo fluxo; separada do ScanRepository para o SDK nao implementar leitura
+      core-data/src/main/kotlin/io/github/valossa515/tapguard/core/data/database/dao/ScanRunDao.kt,modify,BATCH-01: @Query("SELECT * FROM scan_run WHERE finishedAt IS NOT NULL ORDER BY id DESC LIMIT 1") abstract fun observeLatestFinished(): Flow<ScanRunEntity?> com KDoc (pelo id como a retencao; linha sem fim nao conta)
+      core-data/src/main/kotlin/io/github/valossa515/tapguard/core/data/repository/RoomScanRepository.kt,modify,BATCH-01: implementa tambem ScanSummaryRepository; observeLatest = scanRunDao.observeLatestFinished().map { it?.toScanSummary() }; toScanSummary privado com finishedAt Instant.ofEpochMilli e greenCount = totalApps - redCount - yellowCount; KDoc atualizado
+      core-data/src/main/kotlin/io/github/valossa515/tapguard/core/data/di/RepositoryModule.kt,modify,BATCH-01: @Binds abstract fun bindScanSummaryRepository(impl: RoomScanRepository): ScanSummaryRepository
+      core-data/build.gradle.kts,modify,BATCH-01: implementation(project(":core-domain")) vira api; api(libs.kotlinx.coroutines.core) com comentario (Flow e ScanSummary na API publica; regra api ou implementation da skill); Room e DataStore continuam implementation
+  app-state:
+    files[5]{path,action,description}:
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/LastScanLabel.kt,create,BATCH-01: sealed interface LastScanLabel com data class Today(time: String) e Yesterday(time: String) e OnDate(date: String; time: String); fun lastScanLabel(finishedAt: Instant; now: Instant; zone: ZoneId): LastScanLabel compara LocalDate no fuso (mesmo dia ou futuro no mesmo dia = Today; dia anterior = Yesterday; resto = OnDate); formatadores privados HH:mm e dd/MM/yyyy com Locale.ROOT
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeUiState.kt,create,BATCH-02: sealed interface HomeUiState com data object Loading e data class Empty(isScanning: Boolean) e Content(summary: HomeSummary; isScanning: Boolean) e Error(previous: HomeSummary?); data class HomeSummary(level: RiskLevel; redCount: Int; yellowCount: Int; greenCount: Int; lastScan: LastScanLabel)
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeViewModel.kt,create,BATCH-02: @HiltViewModel class HomeViewModel @Inject constructor(scanDevice: ScanDevice; summaries: ScanSummaryRepository; clock: Clock; zone: Provider<ZoneId>) : ViewModel; MutableStateFlow do enum privado ScanStatus (Idle Running Failed); readAttempts MutableStateFlow(0) com flatMapLatest (OptIn ExperimentalCoroutinesApi) para observeLatest mapeado para Read.Loaded e .catch que emite Read.Failed so quando isExpectedFailure e relanca o resto; uiState = combine(...).stateIn(viewModelScope; WhileSubscribed(5_000); Loading) pela tabela do documento de arquitetura com lastScanLabel(finishedAt; clock.instant(); zone.get()) a cada estado; init startScan(APP_OPEN); fun onScanNowClick() refaz a leitura se a ultima falhou e chama startScan(MANUAL); startScan ignora se scanJob ativo; runScan = runCatching { scanDevice(trigger) }.fold(Finished; Failed se isExpectedFailure senao throw); private fun Throwable.isExpectedFailure() = this !is CancellationException && (SecurityException ou android.database.SQLException importada de android.database e nunca java.sql ou IllegalStateException ou IllegalArgumentException); unico lugar com captura na spec; sem log; KDoc com abertura e uma por vez e erro
+      app/src/main/kotlin/io/github/valossa515/tapguard/di/ClockModule.kt,modify,BATCH-02: @Provides fun provideZoneId(): ZoneId = ZoneId.systemDefault() sem escopo; KDoc: o ViewModel le por Provider a cada estado para seguir a troca de fuso
+      gradle/libs.versions.toml,modify,BATCH-02: versoes lifecycle = 2.11.1 e hiltAndroidx = 1.4.0; bibliotecas androidx-lifecycle-viewmodel-compose e androidx-lifecycle-runtime-compose (version.ref lifecycle) e androidx-hilt-lifecycle-viewmodel-compose (version.ref hiltAndroidx)
+  app-ui:
+    files[6]{path,action,description}:
+      app/build.gradle.kts,modify,BATCH-02: implementation das tres bibliotecas novas; BATCH-04: androidTestImplementation(platform(libs.androidx.compose.bom)) e androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeNavigation.kt,create,BATCH-03: data class HomeNavigation(onTestCardClick: () -> Unit; onEmergencyClick: () -> Unit; onSettingsClick: () -> Unit; onSeeAppsClick: () -> Unit)
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeScreen.kt,modify,BATCH-03: HomeContent(uiState; onScanNowClick; navigation; modifier) sem estado com Column rolavel: titulo; por estado Loading (indicador sem semaforo) ou Empty (Ainda nao verificamos seu aparelho) ou Content (RiskLevelIndicator(summary.level.toUi()) e contagens e data e Ver apps) ou Error (mensagem e o anterior sem Ver apps); indicador Verificando seu aparelho com texto quando isScanning; Verificar agora com enabled = !isScanning; Testar meu cartao e Acho que cai em um golpe e Configuracoes sempre; contagens: vermelho e amarelo sempre (zero com a string propria) e verde so maior que zero; textos so por stringResource e pluralStringResource; BATCH-04: HomeScreen(navigation; modifier; viewModel: HomeViewModel = hiltViewModel()) com collectAsStateWithLifecycle e HomeContent
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/components/RiskLevelUi.kt,modify,BATCH-03: fun RiskLevel.toUi(): RiskLevelUi com when exaustivo; KDoc sem provisorio
+      app/src/main/res/values/strings.xml,modify,BATCH-03: home_first_time (Ainda nao verificamos seu aparelho) e home_scanning (Verificando seu aparelho…) e home_error e home_last_scan_today e home_last_scan_yesterday e home_last_scan_on_date e home_see_apps; plurals home_count_red e home_count_yellow e home_count_green (one e other) e home_count_red_zero e home_count_yellow_zero; textos exatos da tabela D7 do plano
+      app/src/main/kotlin/io/github/valossa515/tapguard/MainActivity.kt,modify,BATCH-04: @AndroidEntryPoint
+  app-navigation:
+    files[1]{path,action,description}:
+      app/src/main/kotlin/io/github/valossa515/tapguard/navigation/TapGuardNavHost.kt,modify,BATCH-04: parametro homeScreen: @Composable (HomeNavigation) -> Unit = { HomeScreen(navigation = it) } depois de navController; composable<HomeRoute> monta HomeNavigation com navigate para CardTestIntroRoute e EmergencyRoute e SettingsRoute e ScanResultRoute e chama homeScreen; Verificar agora deixa de navegar; KDoc: o unico hiltViewModel do app fica no padrao para os testes de navegacao rodarem sem Hilt e sem varredura
+  docs:
+    files[13]{path,action,description}:
+      .agent/SKILLS.md,modify,BATCH-01: Notification checks: SPEC-030 onwards vira SPEC-053; Persistence (ScanSummaryRepository no core-data e api); BATCH-02: ViewModel e erro selado e sem Turbine e versoes no Build; BATCH-04: Hilt so no instrumentado e homeScreen nos testes de navegacao
+      .agent/decisions.md,modify,BATCH-01: ADR-025 com as decisoes da spec e status por batch
+      core-domain/README.md,modify,BATCH-01: ScanSummary
+      core-data/README.md,modify,BATCH-01: ScanSummaryRepository e api
+      .agent/project-reference.md,modify,BATCH-01: ScanSummary e porta; BATCH-03: RiskLevelUi ligado; BATCH-04: T2
+      .agent/architecture.md,modify,BATCH-02: Scan Flow passo 7 e ViewModels; BATCH-04: navegacao
+      .agent/glossary.md,modify,BATCH-01: resumo da varredura e semaforo
+      .agent/context.md,modify,BATCH-04: T2 com varredura
+      app/README.md,modify,BATCH-04: estado e T2 e testes
+      .agent/runbook.md,modify,BATCH-04: HomeScreenTest no roteiro do A54
+      .agent/plans/spec-022-ponta-a-ponta.md,modify,BATCH-04: linha C-10 para SPEC-031 com o motivo e o APK de release sem assinatura
+      .agent/plans/spec-030-tela-de-inicio.md,modify,cada batch: tarefas e conferencia
+      .agent/plans/spec-030-tela-de-inicio-tests.md,create,BATCH-01: plano de testes (papel tester) e resultados; secoes dos batches seguintes
+
+migrations[0]:
+
+dependencies:
+  uses[12]:
+    ScanDevice e ScanTrigger e RiskLevel (core-domain; SPEC-010)
+    ScanRepository e RoomScanRepository e ScanRunDao e ScanRunEntity e RepositoryModule e DataModule (core-data; SPEC-004 e SPEC-018)
+    DetectionModule e ClockModule (app; SPEC-018)
+    RiskLevelIndicator e RiskLevelUi e TapGuardTheme (app; SPEC-003)
+    TapGuardNavHost e as rotas (app; SPEC-003)
+    HiltTestRunner e decoysArgument (app androidTest; SPEC-022)
+    junit4 e robolectric e androidx.test.core e kotlinx.coroutines.test e ui-test-junit4 e compose-bom (catalogo)
+    junit-jupiter (core-domain; catalogo)
+    anInstalledApp e aRiskResult (core-domain testFixtures)
+    kotlinx-coroutines-core 1.11.0 (catalogo; ja api do core-detection)
+    java.time Clock e Instant e ZoneId e LocalDate e DateTimeFormatter (JDK; API 26)
+    Hilt 2.60.1 e KSP (plugins ja aplicados)
+  introduces[3]:
+    androidx.lifecycle:lifecycle-viewmodel-compose 2.11.1 (app; viewModelScope e ViewModel com Compose)
+    androidx.lifecycle:lifecycle-runtime-compose 2.11.1 (app; collectAsStateWithLifecycle)
+    androidx.hilt:hilt-lifecycle-viewmodel-compose 1.4.0 (app; hiltViewModel nao deprecated)
+
+test-strategy:
+  unit-tests:
+    - target: ScanSummary
+      file: core-domain/src/test/kotlin/io/github/valossa515/tapguard/core/domain/scan/ScanSummaryTest.kt
+      type: junit5
+      batch: BATCH-01
+      scenarios[5]:
+        only-green-is-green-AC-001
+        yellow-without-red-is-yellow-AC-001
+        red-with-yellow-is-red-AC-001
+        zero-apps-is-green-AC-001
+        negative-count-in-each-field-rejected-AC-002
+    - target: lastScanLabel
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/home/LastScanLabelTest.kt
+      type: junit4
+      batch: BATCH-01
+      scenarios[7]:
+        same-day-is-today-with-24h-time-AC-017
+        previous-day-is-yesterday-AC-017
+        older-is-full-date-AC-017
+        future-same-day-is-today-AC-017
+        future-other-day-is-full-date-AC-017
+        utc-next-day-still-yesterday-in-sao-paulo-AC-017
+        evening-time-uses-24h-AC-017
+    - target: HomeViewModel
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/home/HomeViewModelTest.kt
+      type: junit4
+      batch: BATCH-02
+      scenarios[15]:
+        starts-loading-until-first-read-AC-011
+        no-saved-scan-is-empty-scanning-then-content-AC-012
+        saved-scan-is-content-scanning-then-new-content-AC-013
+        app-open-scan-runs-once-per-view-model-AC-007
+        recollecting-state-does-not-scan-again-AC-008
+        scan-now-runs-manual-scan-AC-009
+        tap-during-app-open-and-manual-scan-ignored-AC-010
+        expected-scan-failure-keeps-previous-AC-015
+        each-expected-type-becomes-error-AC-015
+        failure-without-previous-is-error-null-AC-016
+        read-failure-is-error-null-and-tap-resubscribes-AC-016
+        cancellation-never-becomes-error-AC-016
+        level-and-counts-come-from-summary-AC-003
+        label-uses-injected-clock-and-zone-AC-017
+        zone-change-applies-on-next-state-AC-017
+    - target: RiskLevel.toUi
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/components/RiskLevelUiTest.kt
+      type: junit4
+      batch: BATCH-03
+      scenarios[1]:
+        maps-each-level-one-to-one-AC-003
+  integration-tests:
+    - target: RoomScanRepository (ScanSummaryRepository)
+      file: core-data/src/test/kotlin/io/github/valossa515/tapguard/core/data/repository/RoomScanRepositoryTest.kt
+      type: robolectric-room-in-memory
+      batch: BATCH-01
+      scenarios[6]:
+        no-scan-emits-null-AC-005
+        latest-by-id-even-with-older-started-at-AC-005
+        row-without-finished-at-ignored-AC-005
+        green-is-total-minus-red-minus-yellow-and-trusted-is-green-AC-005
+        save-emits-again-AC-005
+        after-retention-still-latest-AC-005
+    - target: DataModule e RepositoryModule
+      file: core-data/src/test/kotlin/io/github/valossa515/tapguard/core/data/di/DataModuleTest.kt
+      type: robolectric-hilt
+      batch: BATCH-01
+      scenarios[1]:
+        graph-provides-scan-summary-repository-AC-005
+    - target: HomeContent
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/home/HomeContentTest.kt
+      type: robolectric-compose
+      batch: BATCH-03
+      scenarios[13]:
+        loading-has-no-light-and-shows-card-and-emergency-AC-011
+        empty-shows-first-time-message-AC-012
+        empty-scanning-shows-indicator-and-disabled-button-AC-012
+        content-shows-light-counts-and-date-AC-003
+        content-scanning-keeps-previous-with-indicator-AC-013
+        zero-red-and-yellow-phrases-and-no-green-line-AC-004
+        one-uses-singular-AC-004
+        disabled-button-click-does-nothing-AC-010
+        error-with-previous-shows-message-and-light-without-see-apps-AC-015
+        error-without-previous-shows-message-AC-016
+        clicks-call-navigation-and-see-apps-only-in-content-AC-018
+        light-has-icon-description-and-text-AC-020
+        content-in-night-mode-AC-014
+    - target: TapGuardNavHost
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/navigation/TapGuardNavHostTest.kt
+      type: robolectric-compose-no-hilt
+      batch: BATCH-04
+      scenarios[5]:
+        home-fake-goes-to-card-test-emergency-settings-AC-019
+        see-apps-goes-to-scan-result-AC-019
+        existing-edges-still-work-AC-019
+        back-on-home-finishes-activity-AC-019
+        no-view-model-nor-scan-in-navigation-test-AC-023
+    - target: HomeScreen com MainActivity e Hilt
+      file: app/src/androidTest/kotlin/io/github/valossa515/tapguard/ui/home/HomeScreenTest.kt
+      type: instrumented-hilt
+      batch: BATCH-04
+      scenarios[2]:
+        homeShowsContentFromAppOpenScanAndIsNotGreenWithDecoys-AC-021
+        seeAppsOpensScanResult-AC-021
+  excluded[5]{target,reason}:
+    HomeUiState e HomeSummary e HomeNavigation e LastScanLabel (tipos),Dados sem logica; cobertos pelos testes do ViewModel e da tela
+    ClockModule.provideZoneId,Uma linha (ZoneId.systemDefault); o uso por Provider e testado no ViewModel
+    HomeScreen com estado no Robolectric,So o instrumentado a cobre para nenhuma varredura rodar em teste de tela ou de navegacao
+    ScanRunDao.observeLatestFinished isolado,Testado pelo repositorio com Room em memoria (a consulta so tem sentido com o mapeamento)
+    Revisao (sem teste),Um so hiltViewModel no app (grep); predicado de erro com CancellationException primeiro; @OptIn so no flatMapLatest; AC-006 AC-022 AC-023 AC-024
