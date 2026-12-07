@@ -179,10 +179,33 @@ Total ~1.500 (530 de código + 775 de testes + 194 de margem). Cada batch compil
 
 ## Tarefas
 
-1. [ ] BATCH-01 — `ScanSummary`, porta, consulta, implementação, `@Binds`, `api`; `ScanSummaryTest`, `RoomScanRepositoryTest`, `DataModuleTest`; `LastScanLabel` + `LastScanLabelTest`; correção do `SKILLS.md`; ADR-025.
+1. [x] BATCH-01 — `ScanSummary`, porta, consulta, implementação, `@Binds`, `api`; `ScanSummaryTest`, `RoomScanRepositoryTest`, `DataModuleTest`; `LastScanLabel` + `LastScanLabelTest`; correção do `SKILLS.md`; ADR-025.
 2. [ ] BATCH-02 — `HomeUiState`, `HomeViewModel`, `ZoneId`, catálogo; `HomeViewModelTest`.
 3. [ ] BATCH-03 — `HomeNavigation`, `HomeContent`, `toUi()`, strings; `HomeContentTest`, `RiskLevelUiTest`.
 4. [ ] BATCH-04 — `HomeScreen`, `TapGuardNavHost`, `MainActivity`, `androidTest`; `TapGuardNavHostTest`, `HomeScreenTest` instrumentado; documentação; `./gradlew build` e validação do SDD.
+
+## Conferência do BATCH-01 — 2026-12-07
+
+- **Entrou:**
+  - `ScanSummary` (`core-domain`);
+  - `ScanSummaryRepository` e `ScanRunDao.observeLatestFinished()`;
+  - o `RoomScanRepository` com as duas portas;
+  - o `@Binds` e o `api` de `core-domain` e das corrotinas no `core-data`;
+  - `lastScanLabel` (`app`);
+  - a correção do `SKILLS.md` (notificações a partir da SPEC-053);
+  - o ADR-025 e a documentação do batch.
+- **Testes:**
+  - `ScanSummaryTest`: 7;
+  - `RoomScanRepositoryTest`: +7, total 14 (o 7º, a linha incoerente falhando no fluxo, veio do review: emenda 1.1 do contrato);
+  - `DataModuleTest`: +1, total 5;
+  - `LastScanLabelTest`: 8.
+
+  Nenhum teste só no CI.
+- **Mutações:** as 14 caíram (13 da conferência e uma do review), com controle antes e resultados novos exigidos (plano de testes).
+- **Tamanho real:** 413 linhas adicionadas e 5 removidas (139 de código e 274 de testes, sem Markdown nem artefatos do SDD), contra ~390 estimadas (116 + 220 + 55 de margem): 6% acima. O código passou pelos KDocs; os testes, pelos cenários de nova emissão e de retenção e pelo caso do review (+22). Abaixo de 500.
+- **Divergências do contrato** (nenhuma de comportamento):
+  - `observeLatest` ficou em três linhas encadeadas, porque o ktlint (`function-signature`) e o detekt (`MaxLineLength` 120) discordavam da forma numa linha;
+  - `toScanSummary` usa `checkNotNull(finishedAt)` para o campo anulável do schema. Não dispara, porque a consulta filtra as linhas sem fim (mutação M8).
 
 ## Documentação
 

@@ -6,11 +6,12 @@
 # Sem @Suppress novo; sem mudanca de schema (1.json igual); sem permissao nova; core-domain sem dependencia nova
 # Estimativa pelos arquivos: cerca de 1500 linhas de codigo e testes com a margem (390 no BATCH-01 e 440 no BATCH-02 e 480 no BATCH-03 e 190 no BATCH-04; tabela no documento de arquitetura)
 # Esclarecimento aprovado pelo usuario em 2026-12-07 (sem mudar o resto): SQLException do predicado e android.database.SQLException (mae de android.database.sqlite.SQLiteException que o Room lanca) e nunca java.sql.SQLException; as capturas ficam so no app (HomeViewModel: runCatching da varredura e .catch da leitura); core-detection (DefaultScanDevice sem try e sem android.*) e core-data e core-domain nao capturam
+# Emenda 1.1 (2026-12-07; review do BATCH-01): cenario incoherent-counts-fail-in-flow-AC-005 no RoomScanRepositoryTest (o KDoc promete IllegalArgumentException dentro do fluxo e o ViewModel do BATCH-02 depende disso; mutacao M14 verde limitado a zero cai nele)
 # Cada linha diz o batch
 
 contract:
   feature-ref: FT-030
-  version: 1.0
+  version: 1.1
 
 layers:
   core-domain-model:
@@ -133,13 +134,14 @@ test-strategy:
       file: core-data/src/test/kotlin/io/github/valossa515/tapguard/core/data/repository/RoomScanRepositoryTest.kt
       type: robolectric-room-in-memory
       batch: BATCH-01
-      scenarios[6]:
+      scenarios[7]:
         no-scan-emits-null-AC-005
         latest-by-id-even-with-older-started-at-AC-005
         row-without-finished-at-ignored-AC-005
         green-is-total-minus-red-minus-yellow-and-trusted-is-green-AC-005
         save-emits-again-AC-005
         after-retention-still-latest-AC-005
+        incoherent-counts-fail-in-flow-AC-005
     - target: DataModule e RepositoryModule
       file: core-data/src/test/kotlin/io/github/valossa515/tapguard/core/data/di/DataModuleTest.kt
       type: robolectric-hilt
