@@ -266,6 +266,28 @@ class RoomScanRepositoryTest {
         }
 
     @Test
+    fun `incoherent counts make the latest summary flow fail with IllegalArgumentException`() =
+        runTest {
+            val incoherent =
+                ScanRunEntity(
+                    startedAt = 2_000,
+                    finishedAt = 2_500,
+                    trigger = "MANUAL",
+                    totalApps = 1,
+                    redCount = 2,
+                    yellowCount = 0,
+                )
+            database.scanRunDao().insert(incoherent)
+
+            val result = runCatching { repository.observeLatest().first() }
+
+            assertTrue(
+                "esperava IllegalArgumentException: $result",
+                result.exceptionOrNull() is IllegalArgumentException,
+            )
+        }
+
+    @Test
     fun `latest summary is emitted again after a save`() =
         runTest {
             val firstEmission = CompletableDeferred<Unit>()
