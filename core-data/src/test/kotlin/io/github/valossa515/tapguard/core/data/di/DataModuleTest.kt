@@ -12,6 +12,7 @@ import io.github.valossa515.tapguard.core.data.database.dao.ScanRunDao
 import io.github.valossa515.tapguard.core.data.database.dao.UserDecisionDao
 import io.github.valossa515.tapguard.core.data.repository.RoomScanRepository
 import io.github.valossa515.tapguard.core.data.repository.RoomTrustedAppRepository
+import io.github.valossa515.tapguard.core.data.repository.ScanSummaryRepository
 import io.github.valossa515.tapguard.core.data.settings.SettingsDataSource
 import io.github.valossa515.tapguard.core.domain.risk.TrustedAppRepository
 import io.github.valossa515.tapguard.core.domain.scan.ScanRepository
@@ -61,6 +62,9 @@ class DataModuleTest {
     @Inject
     lateinit var trustedAppRepository: TrustedAppRepository
 
+    @Inject
+    lateinit var scanSummaryRepository: ScanSummaryRepository
+
     @Before
     fun setUp() = hilt.inject()
 
@@ -78,6 +82,11 @@ class DataModuleTest {
     @Test
     fun `scan repository is bound to the room implementation`() {
         assertTrue(scanRepository is RoomScanRepository)
+    }
+
+    @Test
+    fun `scan summary repository is bound to the room implementation`() {
+        assertTrue(scanSummaryRepository is RoomScanRepository)
     }
 
     @Test
