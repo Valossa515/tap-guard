@@ -211,7 +211,7 @@ Cada batch compila e passa no `./gradlew build` sozinho. O ViewModel e a tela fi
      - A falha mostra o estado de erro, e a nova coleta começa quando uma varredura termina. Uma falha não pode deixar a tela parada no erro com o banco já certo.
      - A `CancellationException` continua sempre relançada e não dispara nova observação.
      - **Teste no `HomeViewModelTest`:** o fluxo falso falha e a tela mostra erro; uma nova varredura dá certo e o fluxo passa a emitir um resumo válido; a tela volta ao conteúdo com esse resumo.
-3. [ ] BATCH-03 — `HomeNavigation`, `HomeContent` com os quatro estados e o espaço reservado do semáforo e das contagens, strings da estrutura; `HomeContentTest` da estrutura.
+3. [x] BATCH-03 — `HomeNavigation`, `HomeContent` com os quatro estados e o espaço reservado do semáforo e das contagens, strings da estrutura; `HomeContentTest` da estrutura.
 4. [ ] BATCH-04 — semáforo e contagens no espaço reservado, `toUi()`, `plurals`; `HomeContentTest` do semáforo e das contagens, `RiskLevelUiTest`.
 5. [ ] BATCH-05 — `HomeScreen`, `TapGuardNavHost`, `MainActivity`, `androidTest`; `TapGuardNavHostTest`, `HomeScreenTest` instrumentado; documentação; `./gradlew build` e validação do SDD.
 
@@ -262,6 +262,21 @@ Cada batch compila e passa no `./gradlew build` sozinho. O ViewModel e a tela fi
     - **Indicador preso:** se a varredura fosse cancelada sem o ViewModel ser destruído (um `withTimeout` futuro no `ScanDevice`, por exemplo), o estado ficava em "verificando" para sempre, e o teste de cancelamento esperava esse estado. Agora o estado sai de "verificando" num `finally`, sempre, e o cancelamento continua relançado sem disparar nova observação. O teste passou a esperar `isScanning = false` (emendas 1.3 do contrato e do aceite; mutação M19).
     - **Texto antigo:** a decisão D5 e o critério de aceite ainda diziam "leitura refeita no toque".
   - **Para o BATCH-03:** com a leitura falhando durante uma varredura, o estado é `Error(null)` sem indicador (tabela do documento de arquitetura). O "Verificar agora" fica ativo, mas o ViewModel ignora o toque até a varredura terminar.
+
+## Conferência do BATCH-03 — 2026-12-08
+
+- **Entrou:**
+  - os textos da estrutura em `strings.xml` (primeira vez, verificando, erro, as três formas da data e "Ver apps");
+  - `HomeNavigation`;
+  - `HomeContent` no `HomeScreen.kt`, com o espaço reservado `SummaryPlaceholder` para o semáforo e as contagens do BATCH-04. A `HomeScreen` com lambdas continua ligada no `TapGuardNavHost` até o BATCH-05.
+- **Testes:** `HomeContentTest`, 11 casos. Nenhum só no CI.
+- **Mutações:** as 14 caíram (M1 e M2 são as pedidas pelo usuário para este batch), com controle antes e resultados novos exigidos (plano de testes).
+- **Tamanho real:** 352 linhas adicionadas e 1 removida (154 de código e 198 de testes, sem Markdown nem artefatos do SDD), contra ~330 estimadas (145 + 150 + 38 de margem). É 7% acima e abaixo de 500.
+  - O código ficou perto da estimativa: 154 contra 145.
+  - Os testes vieram 32% acima (198 contra 150), por causa das funções auxiliares (`show`, `click`, `assertExists`, `assertDoesNotExist`, `assertProgressCount`) e do corpo em bloco que o ktlint e o detekt exigiram. A margem absorveu quase tudo.
+- **Divergências do plano:** nenhuma além da emenda dos cinco batches.
+  - O indicador de progresso do `Loading` não tem texto. O AC-011 pede só "sem semáforo" e o cartão e a emergência; o texto "Verificando seu aparelho…" é do indicador de varredura (AC-020).
+  - Presença conferida com `assertExists`, e não `assertIsDisplayed`, porque a coluna rola e a tela padrão do Robolectric pode deixar o fim para baixo.
 
 ## Documentação
 
