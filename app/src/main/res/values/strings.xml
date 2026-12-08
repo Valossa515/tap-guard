@@ -26,6 +26,15 @@
     <string name="home_test_card">Testar meu cartão</string>
     <string name="home_emergency">Acho que caí em um golpe</string>
 
+    <!-- Estados da T2 (SPEC-030): a primeira vez é a frase exata da especificação (seção 10). -->
+    <string name="home_first_time">Ainda não verificamos seu aparelho</string>
+    <string name="home_scanning">Verificando seu aparelho…</string>
+    <string name="home_error">Não conseguimos verificar seu aparelho agora. Tente de novo.</string>
+    <string name="home_last_scan_today">Última verificação: hoje às %1$s</string>
+    <string name="home_last_scan_yesterday">Última verificação: ontem às %1$s</string>
+    <string name="home_last_scan_on_date">Última verificação: em %1$s às %2$s</string>
+    <string name="home_see_apps">Ver apps</string>
+
     <!-- Provisórios: rótulos e itens que existem só para a navegação desta etapa. -->
     <string name="home_settings">Configurações</string>
     <string name="onboarding_continue">Começar</string>
