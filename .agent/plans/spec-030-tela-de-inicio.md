@@ -213,6 +213,11 @@ Cada batch compila e passa no `./gradlew build` sozinho. O ViewModel e a tela fi
      - **Teste no `HomeViewModelTest`:** o fluxo falso falha e a tela mostra erro; uma nova varredura dá certo e o fluxo passa a emitir um resumo válido; a tela volta ao conteúdo com esse resumo.
 3. [x] BATCH-03 — `HomeNavigation`, `HomeContent` com os quatro estados e o espaço reservado do semáforo e das contagens, strings da estrutura; `HomeContentTest` da estrutura.
 4. [ ] BATCH-04 — semáforo e contagens no espaço reservado, `toUi()`, `plurals`; `HomeContentTest` do semáforo e das contagens, `RiskLevelUiTest`.
+   - **Descrição do progresso do carregamento** (anotado pelo usuário em 2026-12-08, depois do review do BATCH-03):
+     - O indicador do estado `Loading` ganha uma descrição para o leitor de tela, por exemplo "Carregando", num recurso de `strings.xml`. Hoje ele não tem texto nem descrição, e o leitor de tela só anuncia "em andamento".
+     - **Teste no `HomeContentTest`:** em `Loading`, o progresso tem a descrição.
+     - **Mutação:** tirar a descrição tem de derrubar esse teste.
+     - Entra como emenda do contrato e do aceite (AC-011 ou AC-020) no BATCH-04.
 5. [ ] BATCH-05 — `HomeScreen`, `TapGuardNavHost`, `MainActivity`, `androidTest`; `TapGuardNavHostTest`, `HomeScreenTest` instrumentado; documentação; `./gradlew build` e validação do SDD.
 
 ## Conferência do BATCH-01 — 2026-12-07
