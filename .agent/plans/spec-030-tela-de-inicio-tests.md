@@ -199,3 +199,75 @@ Um app de cada nível ("um" e não "vários") faz um limiar errado (`> 1`) falha
 **Não mutados, com o motivo:**
 - `WhileSubscribed(5_000)`: o tempo só muda quando o fluxo de cima para. O caso 5 cobre o que importa: a varredura não roda de novo ao assinar outra vez.
 - O `@OptIn`: não tem efeito em tempo de execução.
+
+## BATCH-03 — Estrutura da T2 (`HomeContent`)
+
+### Escopo
+
+`HomeContent` sem estado (emenda 1.4 do contrato): os quatro estados, a frase de primeira vez, a data, o indicador "Verificando seu aparelho…" com o botão desativado, o erro com e sem o resultado anterior, "Ver apps" só em `Content` e os cliques de navegação.
+
+**Fica para o BATCH-04:** o semáforo e as contagens, que hoje ocupam um espaço reservado que não desenha nada. Nenhum teste do BATCH-03 confere o espaço reservado, a ausência do semáforo ou das contagens, nem o modo escuro, porque o BATCH-04 muda tudo isso.
+
+Ficam de fora (`excluded`): o `HomeNavigation` (dados) e a `HomeScreen` com lambdas, que o `TapGuardNavHostTest` já cobre até o BATCH-05.
+
+### Infraestrutura
+
+- Robolectric `@Config(sdk = [36])` e `createEmptyComposeRule` do `v2`, sem Hilt e sem ViewModel, como o `RiskLevelIndicatorTest`.
+- Uma `ComponentActivity` com `TapGuardTheme { HomeContent(...) }`. O estado fica num `mutableStateOf`, para o caso dos quatro estados trocar o estado sem abrir outra Activity.
+- Os toques vão para uma lista (`scan`, `card`, `emergency`, `settings`, `seeApps`), e a ordem é conferida.
+- **Presença:** `assertExists`, e não `assertIsDisplayed`. A coluna rola, e a tela padrão do Robolectric (470 dp de altura) pode deixar o fim para baixo. Os cliques usam `performScrollTo()` antes de `performClick()`.
+- **Progresso:** os nós com `ProgressBarRangeInfo.Indeterminate` são contados.
+- **Valores escritos à mão:** os textos exatos da tabela D7 e as horas. Os testes não leem `R.string`.
+
+### Integração (Robolectric Compose) — `HomeContentTest`
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | `Loading` | Um progresso; cartão, emergência, configurações e "Verificar agora" ativo; sem primeira vez, erro, "Ver apps" nem "Verificando" | AC-011 |
+| 2 | `Empty(false)` | "Ainda não verificamos seu aparelho"; botão ativo; sem progresso, "Verificando" nem "Ver apps" | AC-012 |
+| 3 | `Empty(true)` | Primeira vez, "Verificando seu aparelho…" com um progresso, botão desativado | AC-012, AC-020 (indicador com texto) |
+| 4 | `Content(h, false)` com `Today("14:32")` | "Última verificação: hoje às 14:32", "Ver apps", botão ativo, sem "Verificando" | AC-013 |
+| 5 | `Content(h, true)` | A data anterior continua, "Verificando seu aparelho…", botão desativado, "Ver apps" | AC-013 |
+| 6 | Toque no botão desativado | Nenhum toque registrado | AC-010 |
+| 7 | `Error(h)` com `Yesterday("09:10")` | Mensagem de erro exata e a data; botão ativo; sem "Ver apps" | AC-015 |
+| 8 | `Error(null)` | Mensagem de erro; nenhuma "Última verificação"; botão ativo; sem "Ver apps" | AC-016 |
+| 9 | `Yesterday("09:10")` e `OnDate("05/12/2026", "14:32")` | "… ontem às 09:10" e "… em 05/12/2026 às 14:32" | AC-017 |
+| 10 | Toque em cada botão de `Content` | `[scan, card, emergency, settings, seeApps]` | AC-018 |
+| 11 | Os quatro estados em sequência | Cartão e emergência em todos; "Ver apps" só em `Content` | AC-018 |
+
+### Resultados do BATCH-03 — 2026-12-08
+
+- **`HomeContentTest`:** 11 testes; todos passaram, com XML novo (15:53 UTC). Nenhum teste só no CI.
+- **ktlint e detekt discordaram** do corpo de expressão de `assertDoesNotExist` (ktlint quer numa linha só, detekt passa de 120 colunas). As duas funções auxiliares ficaram com corpo em bloco, como o `observeLatest` do BATCH-01.
+
+### Conferência por mutação do BATCH-03 (nenhuma commitada)
+
+**Como rodou:** script no scratchpad, fora do repositório, com o mesmo protocolo dos batches anteriores. A cada rodada:
+- apaga `app/build/test-results/testDebugUnitTest`;
+- roda só o `HomeContentTest`;
+- exige um XML mais novo que o início da rodada (sem ele, a rodada é inválida);
+- conta só `failure`/`error`;
+- devolve o `HomeScreen.kt` num `finally`.
+
+**Controle antes, sem mutação:** 11 testes, nenhuma falha. **Depois:** `git status` só com este plano, que estava sendo escrito.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M1 | **Botão sempre ativo** (`enabled = true`) | Pega | toque no botão desativado; `Empty(true)`; `Content(true)` |
+| M2 | **"Ver apps" em todos os estados** (fora do `when`) | Pega | carregando; quatro estados; primeira vez; erro com e sem anterior |
+| M3 | Indicador nunca aparece | Pega | `Empty(true)`; `Content(true)` |
+| M4 | Sem a frase de primeira vez | Pega | `Empty(false)`; `Empty(true)` |
+| M5 | Erro sem a data anterior | Pega | erro com anterior |
+| M6 | Erro com "Ver apps" | Pega | quatro estados; erro com e sem anterior |
+| M7 | Hoje e ontem trocados | Pega | conteúdo; `Content(true)`; erro com anterior; datas |
+| M8 | Data completa com dia e hora trocados | Pega | datas |
+| M9 | Cartão chama a emergência | Pega | cliques |
+| M10 | Carregando esconde o cartão | Pega | carregando; quatro estados |
+| M11 | Erro sem a mensagem | Pega | erro com e sem anterior |
+| M12 | Indicador sem texto | Pega | `Empty(true)`; `Content(true)` |
+| M13 | Carregando sem progresso | Pega | carregando |
+| M14 | "Ver apps" não chama a navegação | Pega | cliques |
+
+**Nenhuma sobreviveu.** M1 e M2 são as pedidas pelo usuário para este batch. As outras duas pedidas (linha verde com zero e semáforo sem descrição para o leitor de tela) ficam para o BATCH-04, que traz o semáforo e as contagens (emenda 1.4).
+
+**Não mutado, com o motivo:** o espaço reservado do semáforo e das contagens. Ele não desenha nada, e o BATCH-04 o troca; nenhum teste do BATCH-03 o confere, por decisão do usuário.

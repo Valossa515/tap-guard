@@ -617,7 +617,7 @@
 
 ## ADR-025 — Tela de início: resumo da varredura no domínio, observação no `core-data` e estado num ViewModel
 - **Date:** 2026-12-07
-- **Status:** Aceita (SPEC-030, quatro batches). BATCH-01 implementado: `ScanSummary`, `ScanSummaryRepository`, `api` do `core-data` e `lastScanLabel`. BATCH-02 implementado: `HomeUiState`, `HomeViewModel`, fuso no `ClockModule` e as bibliotecas do ViewModel. BATCH-03 e BATCH-04 planejados: tela e ligação.
+- **Status:** Aceita (SPEC-030, cinco batches desde a emenda 1.2 da spec). BATCH-01 implementado: `ScanSummary`, `ScanSummaryRepository`, `api` do `core-data` e `lastScanLabel`. BATCH-02 implementado: `HomeUiState`, `HomeViewModel`, fuso no `ClockModule` e as bibliotecas do ViewModel. BATCH-03 implementado: `HomeNavigation` e `HomeContent` sem estado com os quatro estados e um espaço reservado para o semáforo e as contagens. BATCH-04 e BATCH-05 planejados: semáforo e contagens, e ligação.
 - **Context:**
   - A SPEC-030 (#18) é a primeira tela que mostra varredura: o semáforo da T2 com o pior nível e as contagens (RF-104), e a varredura ao abrir e pelo botão (RF-109).
   - O resultado tem de se atualizar com a T2 aberta, porque a vigia (SPEC-051) e os apps confiáveis (SPEC-033) vão gravar varreduras novas.
@@ -638,7 +638,8 @@
     - A data vem de `lastScanLabel` com o `Clock` e o `Provider<ZoneId>` do `ClockModule`, lido a cada estado.
     - `WhileSubscribed(5_000)`; `@OptIn(ExperimentalCoroutinesApi::class)` só no `flatMapLatest`; sem log.
   - **Bibliotecas (BATCH-02):** `lifecycle-viewmodel-compose` e `lifecycle-runtime-compose` 2.11.1 e `hilt-lifecycle-viewmodel-compose` 1.4.0, no lugar do `hilt-navigation-compose`, cujo `hiltViewModel()` é `@Deprecated`. Sem Turbine: os testes leem `uiState.value` em pontos controlados.
-  - **Planejado para os batches seguintes** (plano e documento de arquitetura da SPEC-030): o `HomeContent` sem estado e a `HomeScreen` com `hiltViewModel()`; navegação testada sem Hilt pelo parâmetro `homeScreen`.
+  - **`HomeContent` (BATCH-03, `app/ui/home/HomeScreen.kt`):** sem estado e sem ViewModel; recebe o `HomeUiState`, o `onScanNowClick` e um `HomeNavigation` com as quatro saídas. "Verificar agora" fica com `enabled = !isScanning`, e o "Verificando seu aparelho…" aparece por cima do resultado salvo. "Ver apps" só em `Content`; cartão, emergência e configurações nos quatro estados. O semáforo e as contagens ocupam um espaço reservado que o BATCH-04 preenche (emenda 1.4 do contrato).
+  - **Planejado para os batches seguintes** (plano e documento de arquitetura da SPEC-030): o semáforo e as contagens (BATCH-04); a `HomeScreen` com `hiltViewModel()` e a navegação testada sem Hilt pelo parâmetro `homeScreen` (BATCH-05).
 - **Alternatives:**
   - porta no `core-domain` com corrotinas (recusada pelo usuário: o domínio fica sem dependências);
   - leitura `suspend` relida depois de cada varredura (recusada pelo usuário: a T2 não veria o que a vigia e os confiáveis mudassem);
@@ -647,6 +648,7 @@
   - última varredura por `startedAt` (recusada: ADR-023).
 - **Consequences:**
   - O `core-data` ganha a primeira interface própria, ligada no `RepositoryModule`. O `app` passa a ver `Flow` e `ScanSummary` também pelo `core-data`.
+  - **Conferência por mutação do BATCH-03** (nenhuma commitada): as 14 mutações do `HomeContent` caíram. Entre elas: botão sempre ativo, "Ver apps" em todos os estados e no erro, indicador sem texto ou ausente, primeira vez e mensagem de erro ausentes, hoje e ontem trocados e cada lambda de navegação.
   - **Conferência por mutação do BATCH-02** (nenhuma commitada): as 18 mutações do `HomeViewModel` caíram, e a M19 do review (sem a volta do estado no `finally`) também. Entre elas: cancelamento virando erro, segundo toque chamando a varredura, erro apagando o resultado salvo, observação sem voltar depois da falha, cada tipo fora da lista, predicados que tratam qualquer exceção, gatilhos trocados, fuso lido uma vez e relógio ignorado.
   - **Conferência por mutação do BATCH-01** (nenhuma commitada; controle antes, resultados novos exigidos): as 14 mutações caíram (13 da conferência e uma do review). Entre elas: amarelo antes do vermelho, limiar `> 1` no vermelho e no amarelo, `require` sem o vermelho, verde sem descontar os amarelos, contagens trocadas, última por `startedAt`, linha sem fim contando, hora e "hoje" em UTC, ontem trocado por anteontem, hora de 12 h mais tarde no mesmo dia como data completa e verde limitado a zero (que engoliria uma linha incoerente). Detalhe em `spec-030-tela-de-inicio-tests.md`.
 
