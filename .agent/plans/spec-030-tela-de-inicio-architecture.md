@@ -62,8 +62,9 @@ Desses dois sai um `HomeUiState` selado. A varredura roda uma vez na criação d
 
   Em `h`, o `HomeSummary` vem de `s` com `lastScanLabel(s.finishedAt, clock.instant(), zone.get())`. O fuso é lido a cada estado montado.
 - **Abertura:** `init { startScan(ScanTrigger.APP_OPEN) }`.
-- **Botão:** `fun onScanNowClick()`. Se a última leitura falhou, primeiro `readAttempts.update { it + 1 }`; depois `startScan(ScanTrigger.MANUAL)`.
-- **`startScan(trigger)`:** se `scanJob?.isActive == true`, volta sem fazer nada. Senão, `scanJob = viewModelScope.launch { scan.value = Running; scan.value = if (runScan(trigger) == ScanOutcome.Finished) Idle else Failed }`.
+- **Botão:** `fun onScanNowClick()` chama `startScan(ScanTrigger.MANUAL)`.
+- **`startScan(trigger)`:** se `scanJob?.isActive == true`, volta sem fazer nada. Senão, `scanJob = viewModelScope.launch { scan.value = RUNNING; var finalStatus = IDLE; try { if (runScan(trigger) == FAILED) finalStatus = FAILED; readAttempts.update { it + 1 } } finally { scan.value = finalStatus } }`. O `finally` tira o estado de "verificando" também no cancelamento, que continua relançado e não assina a leitura de novo (emenda 1.3, review do BATCH-02).
+- **Nova assinatura no fim de cada varredura** (emenda 1.2, implementada no BATCH-02, depois da nota do usuário): o fluxo da leitura termina quando falha. Assinar de novo no toque, como estava aqui, falharia outra vez enquanto a linha incoerente fosse a última. No fim da varredura, a linha nova já está gravada. Com a leitura sã, a nova assinatura emite o mesmo resumo, e o `StateFlow` não muda (estados iguais).
 - **`runScan`:** `private suspend fun runScan(trigger): ScanOutcome = runCatching { scanDevice(trigger) }.fold(onSuccess = { ScanOutcome.Finished }, onFailure = { if (it.isExpectedFailure()) ScanOutcome.Failed else throw it })`.
 - **O predicado:** `private fun Throwable.isExpectedFailure(): Boolean = this !is CancellationException && (this is SecurityException || this is SQLException || this is IllegalStateException || this is IllegalArgumentException)`.
   - `SQLException` é `android.database.SQLException`, mãe de `android.database.sqlite.SQLiteException`, que o Room lança. Não é `java.sql.SQLException`, que é verificada, do JDBC, e que o Room não lança (esclarecimento aprovado pelo usuário em 2026-12-07).

@@ -2,10 +2,12 @@
 # .agent/specs/acceptance/spec-030-tela-de-inicio.acceptance.toon
 # SPEC-030 (#18): testes JUnit 5 no core-domain; Robolectric (JUnit 4) no core-data e no app sem Hilt nas telas; um teste instrumentado com Hilt no job Ponta a ponta
 # Versao 1.1 (2026-12-07; decisoes do usuario e revisao do architect): AC-003 AC-004 AC-005 AC-015 AC-016 AC-017 AC-018 AC-019 AC-021 AC-024 revistos
+# Versao 1.2 (2026-12-07; nota do usuario depois do BATCH-01): AC-016 revisto; a leitura e assinada de novo no fim da varredura (a do toque ou outra) e nao no toque
+# Versao 1.3 (2026-12-08; review do BATCH-02): AC-016 revisto; o cancelamento tambem apaga o indicador de varredura
 
 acceptance:
   feature-ref: FT-030
-  version: 1.1
+  version: 1.3
 
 criteria[24]{id,scenario,given,when,then,priority,business-rule-ref}:
   AC-001,Pior nivel no dominio,Resumos com so verdes; com amarelo e sem vermelho; com vermelho e amarelo; com zero apps,Ler worstLevel,GREEN; YELLOW; RED; GREEN,must-have,BR-002
@@ -23,7 +25,7 @@ criteria[24]{id,scenario,given,when,then,priority,business-rule-ref}:
   AC-013,Indicador sobre o anterior,Varredura salva e uma nova em andamento,Estado e tela,Content com o resultado e a data anteriores e o indicador; ao terminar o resultado e a data novos,must-have,BR-007
   AC-014,Quatro estados na tela,HomeContent com Loading e Empty e Content e Error,Renderizar cada estado (um deles tambem em +night),Cada estado mostra o que BR-007 e BR-008 e BR-012 pedem; Robolectric com createEmptyComposeRule do v2 sem Hilt,must-have,BR-001
   AC-015,Falha da varredura,Varredura salva e ScanDevice que lanca cada tipo esperado (SecurityException; SQLiteException; IllegalStateException; IllegalArgumentException),Varredura ao abrir ou pelo botao,Error com Nao conseguimos verificar seu aparelho agora. Tente de novo. e o ultimo resultado e a data; Verificar agora ativo; sem Ver apps; nenhuma mensagem de excecao na tela,must-have,BR-008
-  AC-016,Leitura que falha e cancelamento,Leitura que lanca SQLiteException; ScanDevice que lanca CancellationException ou e cancelado,Observar o estado e tocar em Verificar agora,Error sem resultado anterior; o toque assina a leitura de novo e sai do erro quando ela emite; cancelamento nunca vira Error,must-have,BR-008
+  AC-016,Leitura que falha e cancelamento,Leitura que lanca SQLiteException; ScanDevice que lanca CancellationException ou e cancelado,Observar o estado e tocar em Verificar agora,Error sem resultado anterior; no fim da varredura do toque a leitura e assinada de novo e o estado volta ao conteudo sem reabrir o app; cancelamento nunca vira Error e apaga o indicador de varredura; excecao fora da lista nao vira Error,must-have,BR-008
   AC-017,Data,Clock.fixed e Provider de America/Sao_Paulo; finishedAt hoje e ontem e dias antes e no futuro e 01:30 UTC (ainda ontem em Sao Paulo),Montar a data,hoje as HH:mm; ontem as HH:mm; em dd/MM/aaaa as HH:mm; futuro no mesmo dia hoje e em outro dia a data completa; dia do fuso injetado; o fuso trocado no Provider vale no estado seguinte,must-have,BR-009
   AC-018,Cliques de navegacao,HomeContent em cada estado,Toque em Testar meu cartao e Acho que cai em um golpe e Configuracoes e Ver apps,Cada lambda do HomeNavigation e chamado; cartao e emergencia nos quatro estados; Ver apps so em Content,must-have,BR-012
   AC-019,Navegacao sem Hilt,TapGuardNavHost numa ComponentActivity com homeScreen falso que renderiza HomeContent fixo,Passar a T1 e tocar em cada saida da T2,T5 e T7 e T8 e T3 (por Ver apps) exibidas; arestas atuais continuam; voltar na T2 fecha a Activity; nenhum ScanDevice chamado,must-have,BR-013

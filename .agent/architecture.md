@@ -43,7 +43,7 @@ interface ScanDevice { suspend operator fun invoke(trigger: ScanTrigger): ScanRe
 interface CardReader { suspend fun read(tag: NfcTagHandle): CardReadResult }
 ```
 
-Repositórios, DAOs e entidades Room ficam no `core-data` (SPEC-004 e SPEC-018). Módulos Hilt do `app` (SPEC-018 BATCH-04, `di/`): `DispatchersModule` e os qualificadores `@IoDispatcher` e `@DefaultDispatcher`, `ClockModule`, `InventoryModule` e `DetectionModule` (os nove coletores e o `DefaultScanDevice`). ViewModels, workers e receptores: TODO: no code yet.
+Repositórios, DAOs e entidades Room ficam no `core-data` (SPEC-004 e SPEC-018). Módulos Hilt do `app` (SPEC-018 BATCH-04, `di/`): `DispatchersModule` e os qualificadores `@IoDispatcher` e `@DefaultDispatcher`, `ClockModule`, `InventoryModule` e `DetectionModule` (os nove coletores e o `DefaultScanDevice`). ViewModels: `HomeViewModel` (T2, `ui/home`, SPEC-030 BATCH-02), com `StateFlow<HomeUiState>`. O `ClockModule` também fornece o `ZoneId` do aparelho, sem escopo, lido por `Provider`. Workers e receptores: TODO: no code yet.
 
 ## Scan Flow (planned)
 
@@ -53,7 +53,7 @@ Repositórios, DAOs e entidades Room ficam no `core-data` (SPEC-004 e SPEC-018).
 4. No dispatcher injetado, para cada app (com `ensureActive()` antes), cada `SignalCollector` devolve os sinais, um depois do outro.
 5. O `RiskScorer` (domínio puro; `WeightedRiskScorer`, SPEC-017, criado dentro do `DefaultScanDevice`) calcula score e nível com os pesos de `RiskScoreConfig`.
 6. O fim é o maior entre o início e o agora. O `ScanReport` é gravado uma vez pelo `ScanRepository` (insert e retenção numa transação) e devolvido. Erros e cancelamento não gravam nada pela metade.
-7. A comparação com a varredura anterior é da SPEC-050; a interface observa o repositório e se atualiza (SPEC-030).
+7. A comparação com a varredura anterior é da SPEC-050. A T2 observa a última varredura terminada pelo `ScanSummaryRepository` (`core-data`) e se atualiza a cada gravação (SPEC-030, ADR-025). O `HomeViewModel` varre como `APP_OPEN` na criação e como `MANUAL` pelo botão, uma por vez. Só as falhas conhecidas viram erro, e o cancelamento é relançado. A leitura é assinada de novo no fim de cada varredura, porque o fluxo termina quando falha.
 
 No `app`, o `ScanDevice` vem do `DetectionModule` (Hilt, SPEC-018 BATCH-04): o laço roda no `@DefaultDispatcher` (`Dispatchers.Default`), o inventário no `@IoDispatcher` (`Dispatchers.IO`) e o Room no executor próprio. Um só `Clock` (`Clock.systemUTC()`) serve ao S6 e ao início e fim da varredura.
 

@@ -7,11 +7,13 @@
 # Estimativa pelos arquivos: cerca de 1500 linhas de codigo e testes com a margem (390 no BATCH-01 e 440 no BATCH-02 e 480 no BATCH-03 e 190 no BATCH-04; tabela no documento de arquitetura)
 # Esclarecimento aprovado pelo usuario em 2026-12-07 (sem mudar o resto): SQLException do predicado e android.database.SQLException (mae de android.database.sqlite.SQLiteException que o Room lanca) e nunca java.sql.SQLException; as capturas ficam so no app (HomeViewModel: runCatching da varredura e .catch da leitura); core-detection (DefaultScanDevice sem try e sem android.*) e core-data e core-domain nao capturam
 # Emenda 1.1 (2026-12-07; review do BATCH-01): cenario incoherent-counts-fail-in-flow-AC-005 no RoomScanRepositoryTest (o KDoc promete IllegalArgumentException dentro do fluxo e o ViewModel do BATCH-02 depende disso; mutacao M14 verde limitado a zero cai nele)
+# Emenda 1.2 (2026-12-07; nota do usuario depois do BATCH-01 e implementacao do BATCH-02): o fluxo de observacao termina quando falha; o HomeViewModel assina a leitura de novo no fim de cada varredura (readAttempts no launch da varredura) e nao no toque (no toque a linha incoerente ainda e a ultima e a nova assinatura falharia antes de a varredura gravar a linha boa); cenarios read-failure-then-successful-scan-returns-to-content e unexpected-exception-is-not-an-error no HomeViewModelTest; read-failure-is-error-null-and-tap-resubscribes vira read-failure-is-error-null-even-while-scanning
+# Emenda 1.3 (2026-12-08; review do BATCH-02): no HomeViewModel o estado sai de Running num finally sempre (tambem no cancelamento; o cancelamento continua relancado e nao incrementa readAttempts); o cenario cancellation-never-becomes-error-AC-016 passa a esperar isScanning = false
 # Cada linha diz o batch
 
 contract:
   feature-ref: FT-030
-  version: 1.1
+  version: 1.3
 
 layers:
   core-domain-model:
@@ -28,7 +30,7 @@ layers:
     files[5]{path,action,description}:
       app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/LastScanLabel.kt,create,BATCH-01: sealed interface LastScanLabel com data class Today(time: String) e Yesterday(time: String) e OnDate(date: String; time: String); fun lastScanLabel(finishedAt: Instant; now: Instant; zone: ZoneId): LastScanLabel compara LocalDate no fuso (mesmo dia ou futuro no mesmo dia = Today; dia anterior = Yesterday; resto = OnDate); formatadores privados HH:mm e dd/MM/yyyy com Locale.ROOT
       app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeUiState.kt,create,BATCH-02: sealed interface HomeUiState com data object Loading e data class Empty(isScanning: Boolean) e Content(summary: HomeSummary; isScanning: Boolean) e Error(previous: HomeSummary?); data class HomeSummary(level: RiskLevel; redCount: Int; yellowCount: Int; greenCount: Int; lastScan: LastScanLabel)
-      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeViewModel.kt,create,BATCH-02: @HiltViewModel class HomeViewModel @Inject constructor(scanDevice: ScanDevice; summaries: ScanSummaryRepository; clock: Clock; zone: Provider<ZoneId>) : ViewModel; MutableStateFlow do enum privado ScanStatus (Idle Running Failed); readAttempts MutableStateFlow(0) com flatMapLatest (OptIn ExperimentalCoroutinesApi) para observeLatest mapeado para Read.Loaded e .catch que emite Read.Failed so quando isExpectedFailure e relanca o resto; uiState = combine(...).stateIn(viewModelScope; WhileSubscribed(5_000); Loading) pela tabela do documento de arquitetura com lastScanLabel(finishedAt; clock.instant(); zone.get()) a cada estado; init startScan(APP_OPEN); fun onScanNowClick() refaz a leitura se a ultima falhou e chama startScan(MANUAL); startScan ignora se scanJob ativo; runScan = runCatching { scanDevice(trigger) }.fold(Finished; Failed se isExpectedFailure senao throw); private fun Throwable.isExpectedFailure() = this !is CancellationException && (SecurityException ou android.database.SQLException importada de android.database e nunca java.sql ou IllegalStateException ou IllegalArgumentException); unico lugar com captura na spec; sem log; KDoc com abertura e uma por vez e erro
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeViewModel.kt,create,BATCH-02: @HiltViewModel class HomeViewModel @Inject constructor(scanDevice: ScanDevice; summaries: ScanSummaryRepository; clock: Clock; zone: Provider<ZoneId>) : ViewModel; MutableStateFlow do enum privado ScanStatus (Idle Running Failed); readAttempts MutableStateFlow(0) com flatMapLatest (OptIn ExperimentalCoroutinesApi) para observeLatest mapeado para Read.Loaded e .catch que emite Read.Failed so quando isExpectedFailure e relanca o resto; uiState = combine(...).stateIn(viewModelScope; WhileSubscribed(5_000); Loading) pela tabela do documento de arquitetura com lastScanLabel(finishedAt; clock.instant(); zone.get()) a cada estado; init startScan(APP_OPEN); fun onScanNowClick() chama startScan(MANUAL); startScan ignora se scanJob ativo e no fim de cada varredura incrementa readAttempts (nova assinatura; emenda 1.2); o estado sai de Running num finally sempre (emenda 1.3); runScan = runCatching { scanDevice(trigger) }.fold(Finished; Failed se isExpectedFailure senao throw); private fun Throwable.isExpectedFailure() = this !is CancellationException && (SecurityException ou android.database.SQLException importada de android.database e nunca java.sql ou IllegalStateException ou IllegalArgumentException); unico lugar com captura na spec; sem log; KDoc com abertura e uma por vez e erro
       app/src/main/kotlin/io/github/valossa515/tapguard/di/ClockModule.kt,modify,BATCH-02: @Provides fun provideZoneId(): ZoneId = ZoneId.systemDefault() sem escopo; KDoc: o ViewModel le por Provider a cada estado para seguir a troca de fuso
       gradle/libs.versions.toml,modify,BATCH-02: versoes lifecycle = 2.11.1 e hiltAndroidx = 1.4.0; bibliotecas androidx-lifecycle-viewmodel-compose e androidx-lifecycle-runtime-compose (version.ref lifecycle) e androidx-hilt-lifecycle-viewmodel-compose (version.ref hiltAndroidx)
   app-ui:
@@ -107,7 +109,7 @@ test-strategy:
       file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/home/HomeViewModelTest.kt
       type: junit4
       batch: BATCH-02
-      scenarios[15]:
+      scenarios[17]:
         starts-loading-until-first-read-AC-011
         no-saved-scan-is-empty-scanning-then-content-AC-012
         saved-scan-is-content-scanning-then-new-content-AC-013
@@ -118,8 +120,10 @@ test-strategy:
         expected-scan-failure-keeps-previous-AC-015
         each-expected-type-becomes-error-AC-015
         failure-without-previous-is-error-null-AC-016
-        read-failure-is-error-null-and-tap-resubscribes-AC-016
+        read-failure-is-error-null-even-while-scanning-AC-016
+        read-failure-then-successful-scan-returns-to-content-AC-016
         cancellation-never-becomes-error-AC-016
+        unexpected-exception-is-not-an-error-AC-016
         level-and-counts-come-from-summary-AC-003
         label-uses-injected-clock-and-zone-AC-017
         zone-change-applies-on-next-state-AC-017
