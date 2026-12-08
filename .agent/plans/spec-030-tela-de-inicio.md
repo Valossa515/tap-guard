@@ -131,7 +131,7 @@ A T2 deixa de ser vazia. Ela passa a mostrar o semáforo do aparelho: o pior ní
 | D2 | `ScanSummaryRepository.observeLatest()` no `core-data`. A consulta pega a última varredura terminada, pelo maior `id` (`WHERE finishedAt IS NOT NULL ORDER BY id DESC LIMIT 1`). Verde = `totalApps − redCount − yellowCount` | Decisão do usuário 1 e resposta 0; ADR-023 (pelo `id`). Uma linha sem fim não é uma verificação feita |
 | D3 | `APP_OPEN` uma vez, na criação do ViewModel. Não varre na rotação, na volta do segundo plano nem ao voltar de outra tela. Varre ao reabrir depois de fechar ou de o processo morrer. Uma varredura por vez: o `Job` ativo faz o toque ser ignorado, e o botão fica desativado | É o ciclo de vida do ViewModel; um limite por idade da varredura é coisa da vigia |
 | D4 | Durante a varredura: com uma salva, `Content` mais o indicador; sem nenhuma, `Empty` com a mensagem de primeira vez mais o indicador. `Loading` só na primeira leitura do banco | Mostra na hora o que já se sabe (RNF-03), e a frase da §10 aparece de fato |
-| D5 | Erro: "Não conseguimos verificar seu aparelho agora. Tente de novo." Na falha da varredura, mantém o último resultado. Na falha da leitura, `Error(null)`, e o próximo toque assina a leitura de novo. Cancelamento nunca vira erro. Sem log | Resposta 1; o `DefaultScanDevice` não grava nada quando falha (ADR-023) |
+| D5 | Erro: "Não conseguimos verificar seu aparelho agora. Tente de novo." Na falha da varredura, mantém o último resultado. Na falha da leitura, `Error(null)`, e a leitura volta a ser observada no fim de cada varredura (emenda 1.2). Cancelamento nunca vira erro. Sem log | Resposta 1; o `DefaultScanDevice` não grava nada quando falha (ADR-023) |
 | D6 | Data: "Última verificação: hoje às 14:32", "ontem às 09:10" ou "em 05/12/2026 às 14:32", com 24 h, `Clock` injetado e `Provider<ZoneId>` lido a cada estado. Data no futuro: no mesmo dia, "hoje"; em outro dia, a data completa | Resposta 2 |
 | D7 | Textos novos em `strings.xml` (tabela abaixo) | Decisão do usuário 3 |
 | D8 | "Ver apps" só em `Content`, e o semáforo não é clicável. "Verificar agora" só varre. "Configurações" (provisório) continua | Decisão do usuário 2 |
@@ -221,15 +221,21 @@ Total ~1.500 (530 de código + 775 de testes + 194 de margem). Cada batch compil
   - `HomeUiState` e `HomeSummary`;
   - `HomeViewModel`.
 - **Testes:** `HomeViewModelTest`, 17 casos. Nenhum só no CI.
-- **Mutações:** as 18 caíram (M1 a M4 são as pedidas pelo usuário), com controle antes e resultados novos exigidos (plano de testes).
-- **Tamanho real:** 590 linhas adicionadas e 1 removida (215 de código e 375 de testes, sem Markdown nem artefatos do SDD), contra ~440 estimadas (150 + 230 + 58 de margem).
-  - É 34% acima e **passa do limite de 500 por batch**.
-  - O teste tem 375 linhas contra 230 estimadas: são 17 casos (o contrato tinha 15; entraram a nota do usuário e a exceção fora da lista), os dois falsos escritos à mão (cerca de 50 linhas) e os esperados escritos à mão.
-  - O ViewModel tem 157 linhas contra 100 estimadas: KDoc das regras e uma função extraída por causa do ktlint.
-  - Dividir o batch deixaria o ViewModel sem testes num PR, então ficou um batch só, registrado como divergência.
+- **Mutações:** as 18 caíram (M1 a M4 são as pedidas pelo usuário), e a M19 do review também, com controle antes e resultados novos exigidos (plano de testes).
+- **Tamanho real:** 596 linhas adicionadas e 1 removida (221 de código e 375 de testes, sem Markdown nem artefatos do SDD), contra ~440 estimadas (150 + 230 + 58 de margem).
+  - É 35% acima e **passa do limite de 500 por batch**.
+  - **Exceção às 500 linhas, aceita pelo usuário em 2026-12-08:** o batch não foi dividido, porque dividir deixaria o `HomeViewModel` sem testes num PR.
+  - **Estimativa dos testes do ViewModel:** 230 linhas estimadas contra 375 reais, ou seja, o real ficou 63% acima do estimado. A estimativa não contou:
+    - os falsos escritos à mão: o `ScanDevice` preso num `CompletableDeferred` e o repositório que relança a falha a cada assinatura, cerca de 50 linhas;
+    - o controle das corrotinas: `setMain` e `resetMain`, o coletor em `backgroundScope` e o `runCurrent()` antes de cada leitura;
+    - os dois casos a mais: 17 contra 15, com a nota do usuário e a exceção fora da lista.
+  - O ViewModel tem 163 linhas contra 100 estimadas: KDoc das regras, uma função extraída por causa do ktlint e o `finally` do review.
 - **Divergências do plano:**
   - **Nova assinatura da leitura no fim de cada varredura, e não no toque** (emendas 1.2 do contrato e do aceite, AC-016). Segue a nota do usuário: com a linha incoerente ainda como a última, assinar no toque falharia de novo antes de a varredura gravar a linha boa. O toque continua tirando a tela do erro, porque inicia a varredura. Com a leitura sã, a nova assinatura emite o mesmo resumo, e o `StateFlow` não muda.
   - **Dois cenários a mais no `HomeViewModelTest`:** a leitura falha e a varredura seguinte traz o conteúdo (nota do usuário); a exceção fora da lista não vira erro.
+  - **Review (2026-12-08):** aprovado com um aviso, o tamanho, que virou a exceção acima. As duas sugestões foram corrigidas:
+    - **Indicador preso:** se a varredura fosse cancelada sem o ViewModel ser destruído (um `withTimeout` futuro no `ScanDevice`, por exemplo), o estado ficava em "verificando" para sempre, e o teste de cancelamento esperava esse estado. Agora o estado sai de "verificando" num `finally`, sempre, e o cancelamento continua relançado sem disparar nova observação. O teste passou a esperar `isScanning = false` (emendas 1.3 do contrato e do aceite; mutação M19).
+    - **Texto antigo:** a decisão D5 e o critério de aceite ainda diziam "leitura refeita no toque".
   - **Para o BATCH-03:** com a leitura falhando durante uma varredura, o estado é `Error(null)` sem indicador (tabela do documento de arquitetura). O "Verificar agora" fica ativo, mas o ViewModel ignora o toque até a varredura terminar.
 
 ## Documentação
@@ -262,7 +268,7 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A consulta 
 - [ ] Última varredura terminada lida pelo `id`, porta no `core-data`, sem mudança de schema nem dependência no domínio (AC-005, AC-006)
 - [ ] Varredura ao abrir uma vez por ViewModel e pelo botão, uma por vez, testada no ViewModel e na tela (AC-007 a AC-010)
 - [ ] Quatro estados, primeira vez e indicador sobre o resultado anterior (AC-011 a AC-014)
-- [ ] Erro com tipos esperados, último resultado mantido, cancelamento relançado e leitura refeita no toque (AC-015, AC-016)
+- [ ] Erro com tipos esperados, último resultado mantido, cancelamento relançado sem deixar o indicador ligado, e a leitura volta a ser observada no fim de cada varredura (AC-015, AC-016)
 - [ ] Data com `Clock` e fuso injetados, fuso lido a cada estado (AC-017)
 - [ ] Navegação: cartão e emergência sempre, "Ver apps" só em `Content`, `TapGuardNavHostTest` sem Hilt (AC-018, AC-019)
 - [ ] Acessibilidade: nível nunca só pela cor (AC-020)

@@ -148,7 +148,7 @@ Um app de cada nível ("um" e não "vários") faz um limiar errado (`> 1`) falha
 | 10 | Varredura falha sem resultado salvo | `Error(null)` | AC-016 |
 | 11 | Leitura falha | `Error(null)`, inclusive durante a varredura | AC-016 |
 | 12 | **Leitura falha, depois uma varredura dá certo** (nota do plano) | `Error(null)` → `Content(h2, false)` sem um novo ViewModel | AC-016 |
-| 13 | `CancellationException` solta na varredura e na leitura | Nunca `Error` | AC-016 |
+| 13 | `CancellationException` solta na varredura e na leitura | Nunca `Error`; na varredura, o indicador se apaga (`isScanning = false`, review) | AC-016 |
 | 14 | Exceção fora da lista (`UnsupportedOperationException`) | Não vira `Error`; sai como exceção não tratada | AC-016 |
 | 15 | Nível e contagens | `HomeSummary(RED, 1, 2, 3, …)` vindo do resumo | AC-003 |
 | 16 | Data com relógio e fuso injetados: 01:30Z com agora 15:00Z | `Yesterday("22:30")` em São Paulo | AC-017 |
@@ -158,6 +158,7 @@ Um app de cada nível ("um" e não "vários") faz um limiar errado (`> 1`) falha
 
 - **`HomeViewModelTest`:** 17 testes; todos passaram, com XML novo (14:32 UTC). Nenhum teste só no CI.
 - **`SQLiteException` no JVM puro:** a classe da `android.jar` de teste pode ser construída, então o caso de cada tipo esperado não precisa de Robolectric.
+- **Review (2026-12-08):** o caso 13 esperava `Content(h, isScanning = true)` depois do cancelamento, ou seja, o indicador preso. Com o `finally` do `HomeViewModel`, passou a esperar `isScanning = false` e ganhou o nome `cancellation from the scan or the read never becomes an error and turns the indicator off`. Rodada nova: 17 testes, nenhuma falha.
 - **Exceção fora da lista:** o `runTest` relança a exceção não tratada do `viewModelScope`, que roda no `Main` de teste. O caso 14 confere isso com `assertThrows` em volta do `runTest` e, dentro dele, que o estado não virou `Error`.
 
 ### Conferência por mutação do BATCH-02 (nenhuma commitada)
@@ -191,8 +192,9 @@ Um app de cada nível ("um" e não "vários") faz um limiar errado (`> 1`) falha
 | M16 | Nível fixo em verde | Pega | nível e contagens; 3 de estado |
 | M17 | Vermelho e amarelo trocados | Pega | nível e contagens; 3 de estado |
 | M18 | Falha da leitura vira `Loading` | Pega | as duas falhas de leitura |
+| M19 | **Sem a volta no `finally`** (review, rodada à parte com o mesmo protocolo: controle com 17 testes sem falha, depois a mutação) | Pega | cancelamento nunca vira erro e apaga o indicador |
 
-**Nenhuma sobreviveu.** As quatro pedidas pelo usuário são M1 a M4.
+**Nenhuma sobreviveu.** As quatro pedidas pelo usuário são M1 a M4; a M19 veio do review.
 
 **Não mutados, com o motivo:**
 - `WhileSubscribed(5_000)`: o tempo só muda quando o fluxo de cima para. O caso 5 cobre o que importa: a varredura não roda de novo ao assinar outra vez.

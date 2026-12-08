@@ -633,6 +633,7 @@
     - Varredura `APP_OPEN` no `init`, uma vez por ViewModel, e `MANUAL` por `onScanNowClick()`. O `Job` ativo faz um segundo toque ser ignorado.
     - **Só as falhas conhecidas viram erro** (`Throwable.isExpectedFailure()`, privado, num `runCatching` da varredura e no `.catch` da leitura): `SecurityException`, `android.database.SQLException`, `IllegalStateException` e `IllegalArgumentException`. A `CancellationException` é testada primeiro e sempre relançada, e qualquer outra exceção também. É a única captura da spec.
     - A falha da varredura mantém o último resultado (`Error(h)`); a da leitura, não (`Error(null)`).
+    - O estado sai de "verificando" num `finally`, sempre, inclusive no cancelamento, que continua relançado (review do BATCH-02). Assim o indicador nunca fica preso se o `ScanDevice` for cancelado com o ViewModel vivo.
     - **Nova assinatura da leitura no fim de cada varredura** (nota do usuário depois do BATCH-01): o fluxo do Room termina quando falha, por exemplo com a `IllegalArgumentException` de uma linha incoerente. Por isso, ao fim de toda varredura, o `readAttempts` muda e o `flatMapLatest` assina de novo. Assinar no toque, como dizia o plano, falharia de novo antes de a varredura gravar a linha boa. Com a leitura sã, a nova assinatura emite o mesmo resumo, e o `StateFlow` não muda.
     - A data vem de `lastScanLabel` com o `Clock` e o `Provider<ZoneId>` do `ClockModule`, lido a cada estado.
     - `WhileSubscribed(5_000)`; `@OptIn(ExperimentalCoroutinesApi::class)` só no `flatMapLatest`; sem log.
@@ -646,7 +647,7 @@
   - última varredura por `startedAt` (recusada: ADR-023).
 - **Consequences:**
   - O `core-data` ganha a primeira interface própria, ligada no `RepositoryModule`. O `app` passa a ver `Flow` e `ScanSummary` também pelo `core-data`.
-  - **Conferência por mutação do BATCH-02** (nenhuma commitada): as 18 mutações do `HomeViewModel` caíram. Entre elas: cancelamento virando erro, segundo toque chamando a varredura, erro apagando o resultado salvo, observação sem voltar depois da falha, cada tipo fora da lista, predicados que tratam qualquer exceção, gatilhos trocados, fuso lido uma vez e relógio ignorado.
+  - **Conferência por mutação do BATCH-02** (nenhuma commitada): as 18 mutações do `HomeViewModel` caíram, e a M19 do review (sem a volta do estado no `finally`) também. Entre elas: cancelamento virando erro, segundo toque chamando a varredura, erro apagando o resultado salvo, observação sem voltar depois da falha, cada tipo fora da lista, predicados que tratam qualquer exceção, gatilhos trocados, fuso lido uma vez e relógio ignorado.
   - **Conferência por mutação do BATCH-01** (nenhuma commitada; controle antes, resultados novos exigidos): as 14 mutações caíram (13 da conferência e uma do review). Entre elas: amarelo antes do vermelho, limiar `> 1` no vermelho e no amarelo, `require` sem o vermelho, verde sem descontar os amarelos, contagens trocadas, última por `startedAt`, linha sem fim contando, hora e "hoje" em UTC, ontem trocado por anteontem, hora de 12 h mais tarde no mesmo dia como data completa e verde limitado a zero (que engoliria uma linha incoerente). Detalhe em `spec-030-tela-de-inicio-tests.md`.
 
 ## Pending decisions (especificação, seção 13)
