@@ -3,14 +3,15 @@
 # SPEC-030 (issue #18) – interface ui: outputs.*.status e o caso do HomeUiState mostrado
 # Planejada em 2026-12-07
 # Emenda 1.1 (2026-12-07; decisoes do usuario e revisao do architect): porta de observacao ScanSummaryRepository no core-data (core-domain sem dependencia; ScanSummary puro no core-domain); Ver apps so em Content; linha verde some com zero e amarelo e vermelho com frase de zero; erro por resultado selado com predicado de tipos esperados e cancelamento relancado; Provider de ZoneId lido a cada estado; hilt-lifecycle-viewmodel-compose no lugar do hilt-navigation-compose (hiltViewModel dele esta deprecated); sem Turbine; testes de navegacao sem Hilt pelo parametro homeScreen; estimativa 1500
+# Emenda 1.2 (2026-12-08; decisao do usuario antes do BATCH-03): cinco batches; o antigo BATCH-03 vira BATCH-03 (HomeContent com os quatro estados e um espaco reservado para semaforo e contagens) e BATCH-04 (semaforo e contagens); o antigo BATCH-04 vira BATCH-05; reestimado pela base real (RiskLevelIndicatorTest 126 linhas para um componente; testes do ViewModel 63 por cento acima); estimativa 1670; a leitura e assinada de novo no fim de cada varredura (emenda 1.2 do contrato) tambem nas entradas e erros daqui
 
 feature:
   id: FT-030
   name: SPEC-030 Tela de inicio (T2)
-  version: 1.1
+  version: 1.2
   status: draft
   interface: ui
-  estimate-lines: 1500
+  estimate-lines: 1670
 
 requirement:
   summary: A T2 mostra o semaforo do aparelho (pior nivel da ultima varredura salva com cor e icone e a frase exata da secao 10) e a contagem de apps por nivel (RF-104); a data da ultima verificacao; o botao Verificar agora; Testar meu cartao e Acho que cai em um golpe (so navegam para T5 e T7 e ficam visiveis em todos os estados); Ver apps para a T3 so no conteudo. A varredura roda ao abrir o app e pelo botao (RF-109), uma por vez. Estados carregando e vazio (Ainda nao verificamos seu aparelho) e conteudo e erro. Estado num ViewModel com Hilt; regra do pior nivel no core-domain; leitura observada da ultima varredura pelo id numa porta do core-data
@@ -19,7 +20,7 @@ requirement:
 
 inputs[5]{name,type,required,constraints}:
   abertura,criacao do HomeViewModel,true,uma varredura APP_OPEN por ViewModel; rotacao e volta do segundo plano e volta de outra tela nao varrem; Activity fechada e reaberta ou processo morto varrem de novo
-  toque-verificar-agora,acao do usuario,false,varredura MANUAL; ignorado enquanto uma varredura roda (botao desativado e ViewModel ignora); depois de uma falha de leitura tambem assina a leitura de novo
+  toque-verificar-agora,acao do usuario,false,varredura MANUAL; ignorado enquanto uma varredura roda (botao desativado e ViewModel ignora); a leitura e assinada de novo no fim de cada varredura
   ultima-varredura,Flow<ScanSummary?> do ScanSummaryRepository,true,a de maior id em scan_run com finishedAt preenchido; verde = totalApps menos redCount menos yellowCount; emite de novo a cada gravacao
   agora,Clock injetado e Provider<ZoneId> lido a cada estado,true,hoje e ontem no fuso do aparelho; testes com Clock.fixed e America/Sao_Paulo
   toques-de-navegacao,acao do usuario,false,Testar meu cartao para T5; Acho que cai em um golpe para T7; Configuracoes para T8; Ver apps para T3
@@ -39,7 +40,7 @@ outputs:
     READING_LAST_SCAN,Loading,primeira leitura da ultima varredura ainda nao emitiu; sem semaforo; cartao e emergencia visiveis
     NO_SCAN_YET,Empty,nenhuma varredura terminada salva; mostra Ainda nao verificamos seu aparelho; com o indicador enquanto a primeira varredura roda
     SCAN_FAILED,Error,o ScanDevice lancou uma excecao esperada (SecurityException ou android.database.SQLException ou IllegalStateException que nao e cancelamento ou IllegalArgumentException); mostra Nao conseguimos verificar seu aparelho agora. Tente de novo. com o ultimo resultado e a data quando existem e o botao Verificar agora ativo; sem Ver apps
-    LAST_SCAN_UNREADABLE,Error,a leitura da ultima varredura lancou uma excecao esperada; mesma mensagem sem resultado anterior; o proximo toque assina a leitura de novo
+    LAST_SCAN_UNREADABLE,Error,a leitura da ultima varredura lancou uma excecao esperada; mesma mensagem sem resultado anterior; a leitura e assinada de novo no fim da varredura seguinte
 
 business-rules[16]{id,rule}:
   BR-001,Estado da T2 num HomeViewModel com Hilt no app que expoe um StateFlow de um HomeUiState selado com Loading e Empty e Content e Error; HomeScreen com estado e HomeContent sem estado (recebe o estado e onScanNowClick e um HomeNavigation com os quatro lambdas de saida)
@@ -67,11 +68,12 @@ assumptions[9]:
   Versoes conferidas no Maven do Google em 2026-12-07: lifecycle 2.11.1 (2.12 em alpha) e androidx.hilt 1.4.0; o hiltViewModel do hilt-navigation-compose e deprecated desde a 1.3.0 e repassa para o hilt-lifecycle-viewmodel-compose
   detekt 1.23.8 tem TooGenericExceptionCaught e InstanceOfCheckForException e RethrowCaughtException e SwallowedException ativos (lido na configuracao padrao do jar); kotlinx.coroutines.CancellationException estende IllegalStateException
   O Dagger valida o grafo do HiltViewModel na compilacao; sem teste de grafo no Robolectric para o ViewModel
-  Estimativa 1500 = 530 de codigo e recursos mais 775 de testes mais 194 de margem (25 por cento dos testes) por arquivo do contrato; calibrada por RiskLevelIndicatorTest 126 e TapGuardNavHostTest 158 e RoomScanRepositoryTest 236 e DecoyScanTest 62; sem Markdown nem artefatos do SDD; BATCH-03 mais BATCH-04 dariam cerca de 670
+  Estimativa 1500 = 530 de codigo e recursos mais 775 de testes mais 194 de margem (25 por cento dos testes) por arquivo do contrato; calibrada por RiskLevelIndicatorTest 126 e TapGuardNavHostTest 158 e RoomScanRepositoryTest 236 e DecoyScanTest 62; sem Markdown nem artefatos do SDD; BATCH-03 mais BATCH-04 dariam cerca de 670; emenda 1.2: reestimado para 1670 em cinco batches (390 e 440 e 330 e 260 e 250)
   outputs.*.status e o caso do HomeUiState mostrado (feature.interface ui)
 
-batches[4]{id,scope,estimate}:
+batches[5]{id,scope,estimate}:
   BATCH-01,ScanSummary com testes no core-domain; ScanSummaryRepository e consulta e implementacao e Binds e api no core-data com testes; LastScanLabel com testes; correcao do SKILLS.md (notificacao na SPEC-053); ADR-025; Refs #18,390 lines
   BATCH-02,HomeUiState e HomeViewModel (abertura e botao e uma por vez e erro selado e leitura refeita); ZoneId no ClockModule; dependencias no catalogo; HomeViewModelTest; Refs #18,440 lines
-  BATCH-03,HomeNavigation e HomeContent com os quatro estados e semaforo e contagens e data e indicador e erro; RiskLevel para RiskLevelUi; strings; HomeContentTest e teste do mapeamento; Refs #18,480 lines
-  BATCH-04,HomeScreen com estado; parametro homeScreen no TapGuardNavHost; MainActivity com AndroidEntryPoint; TapGuardNavHostTest sem Hilt; teste instrumentado da T2; C-10 para SPEC-031; documentacao; SPEC-030 concluida; Closes #18,190 lines
+  BATCH-03,HomeNavigation e HomeContent com os quatro estados e primeira vez e data e indicador e botao desativado e erro e Ver apps so em Content e cartao e emergencia e configuracoes; espaco reservado para semaforo e contagens; strings desses; HomeContentTest da estrutura; Refs #18,330 lines
+  BATCH-04,Semaforo e contagens no espaco reservado: RiskLevel para RiskLevelUi e RiskLevelIndicator e plurals e linha verde some com zero e frases de zero e acessibilidade e modo escuro; HomeContentTest do semaforo e das contagens e teste do mapeamento; Refs #18,260 lines
+  BATCH-05,HomeScreen com estado; parametro homeScreen no TapGuardNavHost; MainActivity com AndroidEntryPoint; TapGuardNavHostTest sem Hilt; teste instrumentado da T2; C-10 para SPEC-031; documentacao; SPEC-030 concluida; Closes #18,250 lines

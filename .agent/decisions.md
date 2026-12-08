@@ -617,7 +617,7 @@
 
 ## ADR-025 — Tela de início: resumo da varredura no domínio, observação no `core-data` e estado num ViewModel
 - **Date:** 2026-12-07
-- **Status:** Aceita (SPEC-030, quatro batches). BATCH-01 implementado: `ScanSummary`, `ScanSummaryRepository`, `api` do `core-data` e `lastScanLabel`. BATCH-02 implementado: `HomeUiState`, `HomeViewModel`, fuso no `ClockModule` e as bibliotecas do ViewModel. BATCH-03 e BATCH-04 planejados: tela e ligação.
+- **Status:** Aceita (SPEC-030, cinco batches desde a emenda 1.2 da spec). BATCH-01 implementado: `ScanSummary`, `ScanSummaryRepository`, `api` do `core-data` e `lastScanLabel`. BATCH-02 implementado: `HomeUiState`, `HomeViewModel`, fuso no `ClockModule` e as bibliotecas do ViewModel. BATCH-03 a BATCH-05 planejados: estrutura da tela, semáforo e contagens, e ligação.
 - **Context:**
   - A SPEC-030 (#18) é a primeira tela que mostra varredura: o semáforo da T2 com o pior nível e as contagens (RF-104), e a varredura ao abrir e pelo botão (RF-109).
   - O resultado tem de se atualizar com a T2 aberta, porque a vigia (SPEC-051) e os apps confiáveis (SPEC-033) vão gravar varreduras novas.

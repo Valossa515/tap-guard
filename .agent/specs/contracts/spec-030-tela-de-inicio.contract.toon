@@ -9,11 +9,12 @@
 # Emenda 1.1 (2026-12-07; review do BATCH-01): cenario incoherent-counts-fail-in-flow-AC-005 no RoomScanRepositoryTest (o KDoc promete IllegalArgumentException dentro do fluxo e o ViewModel do BATCH-02 depende disso; mutacao M14 verde limitado a zero cai nele)
 # Emenda 1.2 (2026-12-07; nota do usuario depois do BATCH-01 e implementacao do BATCH-02): o fluxo de observacao termina quando falha; o HomeViewModel assina a leitura de novo no fim de cada varredura (readAttempts no launch da varredura) e nao no toque (no toque a linha incoerente ainda e a ultima e a nova assinatura falharia antes de a varredura gravar a linha boa); cenarios read-failure-then-successful-scan-returns-to-content e unexpected-exception-is-not-an-error no HomeViewModelTest; read-failure-is-error-null-and-tap-resubscribes vira read-failure-is-error-null-even-while-scanning
 # Emenda 1.3 (2026-12-08; review do BATCH-02): no HomeViewModel o estado sai de Running num finally sempre (tambem no cancelamento; o cancelamento continua relancado e nao incrementa readAttempts); o cenario cancellation-never-becomes-error-AC-016 passa a esperar isScanning = false
+# Emenda 1.4 (2026-12-08; decisao do usuario antes do BATCH-03): cinco batches; HomeContent dividido em BATCH-03 (estrutura com os quatro estados e espaco reservado explicito para semaforo e contagens) e BATCH-04 (semaforo e contagens no espaco reservado; toUi; plurals); o antigo BATCH-04 vira BATCH-05; HomeContentTest em duas entradas (os testes do BATCH-03 nao conferem nada que o BATCH-04 muda); estimativa 1670 (390 e 440 e 330 e 260 e 250)
 # Cada linha diz o batch
 
 contract:
   feature-ref: FT-030
-  version: 1.3
+  version: 1.4
 
 layers:
   core-domain-model:
@@ -35,28 +36,28 @@ layers:
       gradle/libs.versions.toml,modify,BATCH-02: versoes lifecycle = 2.11.1 e hiltAndroidx = 1.4.0; bibliotecas androidx-lifecycle-viewmodel-compose e androidx-lifecycle-runtime-compose (version.ref lifecycle) e androidx-hilt-lifecycle-viewmodel-compose (version.ref hiltAndroidx)
   app-ui:
     files[6]{path,action,description}:
-      app/build.gradle.kts,modify,BATCH-02: implementation das tres bibliotecas novas; BATCH-04: androidTestImplementation(platform(libs.androidx.compose.bom)) e androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+      app/build.gradle.kts,modify,BATCH-02: implementation das tres bibliotecas novas; BATCH-05: androidTestImplementation(platform(libs.androidx.compose.bom)) e androidTestImplementation(libs.androidx.compose.ui.test.junit4)
       app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeNavigation.kt,create,BATCH-03: data class HomeNavigation(onTestCardClick: () -> Unit; onEmergencyClick: () -> Unit; onSettingsClick: () -> Unit; onSeeAppsClick: () -> Unit)
-      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeScreen.kt,modify,BATCH-03: HomeContent(uiState; onScanNowClick; navigation; modifier) sem estado com Column rolavel: titulo; por estado Loading (indicador sem semaforo) ou Empty (Ainda nao verificamos seu aparelho) ou Content (RiskLevelIndicator(summary.level.toUi()) e contagens e data e Ver apps) ou Error (mensagem e o anterior sem Ver apps); indicador Verificando seu aparelho com texto quando isScanning; Verificar agora com enabled = !isScanning; Testar meu cartao e Acho que cai em um golpe e Configuracoes sempre; contagens: vermelho e amarelo sempre (zero com a string propria) e verde so maior que zero; textos so por stringResource e pluralStringResource; BATCH-04: HomeScreen(navigation; modifier; viewModel: HomeViewModel = hiltViewModel()) com collectAsStateWithLifecycle e HomeContent
-      app/src/main/kotlin/io/github/valossa515/tapguard/ui/components/RiskLevelUi.kt,modify,BATCH-03: fun RiskLevel.toUi(): RiskLevelUi com when exaustivo; KDoc sem provisorio
-      app/src/main/res/values/strings.xml,modify,BATCH-03: home_first_time (Ainda nao verificamos seu aparelho) e home_scanning (Verificando seu aparelho…) e home_error e home_last_scan_today e home_last_scan_yesterday e home_last_scan_on_date e home_see_apps; plurals home_count_red e home_count_yellow e home_count_green (one e other) e home_count_red_zero e home_count_yellow_zero; textos exatos da tabela D7 do plano
-      app/src/main/kotlin/io/github/valossa515/tapguard/MainActivity.kt,modify,BATCH-04: @AndroidEntryPoint
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeScreen.kt,modify,BATCH-03: HomeContent(uiState; onScanNowClick; navigation; modifier) sem estado com Column rolavel: titulo; por estado Loading (indicador de progresso sem semaforo) ou Empty (Ainda nao verificamos seu aparelho) ou Content (espaco reservado do resumo e data e Ver apps) ou Error (mensagem e com o anterior o espaco reservado e a data; sem Ver apps); espaco reservado explicito (composable privado sem desenho com KDoc que o BATCH-04 preenche); indicador Verificando seu aparelho com texto quando isScanning; Verificar agora com enabled = !isScanning; Testar meu cartao e Acho que cai em um golpe e Configuracoes sempre; textos so por stringResource; a HomeScreen atual com lambdas continua para o TapGuardNavHost ate o BATCH-05; BATCH-04: o espaco reservado vira RiskLevelIndicator(summary.level.toUi()) e as contagens (vermelho e amarelo sempre com zero pela string propria; verde so maior que zero; pluralStringResource); BATCH-05: HomeScreen(navigation; modifier; viewModel: HomeViewModel = hiltViewModel()) com collectAsStateWithLifecycle e HomeContent
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/components/RiskLevelUi.kt,modify,BATCH-04: fun RiskLevel.toUi(): RiskLevelUi com when exaustivo; KDoc sem provisorio
+      app/src/main/res/values/strings.xml,modify,BATCH-03: home_first_time (Ainda nao verificamos seu aparelho) e home_scanning (Verificando seu aparelho…) e home_error e home_last_scan_today e home_last_scan_yesterday e home_last_scan_on_date e home_see_apps; BATCH-04: plurals home_count_red e home_count_yellow e home_count_green (one e other) e home_count_red_zero e home_count_yellow_zero; textos exatos da tabela D7 do plano
+      app/src/main/kotlin/io/github/valossa515/tapguard/MainActivity.kt,modify,BATCH-05: @AndroidEntryPoint
   app-navigation:
     files[1]{path,action,description}:
-      app/src/main/kotlin/io/github/valossa515/tapguard/navigation/TapGuardNavHost.kt,modify,BATCH-04: parametro homeScreen: @Composable (HomeNavigation) -> Unit = { HomeScreen(navigation = it) } depois de navController; composable<HomeRoute> monta HomeNavigation com navigate para CardTestIntroRoute e EmergencyRoute e SettingsRoute e ScanResultRoute e chama homeScreen; Verificar agora deixa de navegar; KDoc: o unico hiltViewModel do app fica no padrao para os testes de navegacao rodarem sem Hilt e sem varredura
+      app/src/main/kotlin/io/github/valossa515/tapguard/navigation/TapGuardNavHost.kt,modify,BATCH-05: parametro homeScreen: @Composable (HomeNavigation) -> Unit = { HomeScreen(navigation = it) } depois de navController; composable<HomeRoute> monta HomeNavigation com navigate para CardTestIntroRoute e EmergencyRoute e SettingsRoute e ScanResultRoute e chama homeScreen; Verificar agora deixa de navegar; KDoc: o unico hiltViewModel do app fica no padrao para os testes de navegacao rodarem sem Hilt e sem varredura
   docs:
     files[13]{path,action,description}:
-      .agent/SKILLS.md,modify,BATCH-01: Notification checks: SPEC-030 onwards vira SPEC-053; Persistence (ScanSummaryRepository no core-data e api); BATCH-02: ViewModel e erro selado e sem Turbine e versoes no Build; BATCH-04: Hilt so no instrumentado e homeScreen nos testes de navegacao
+      .agent/SKILLS.md,modify,BATCH-01: Notification checks: SPEC-030 onwards vira SPEC-053; Persistence (ScanSummaryRepository no core-data e api); BATCH-02: ViewModel e erro selado e sem Turbine e versoes no Build; BATCH-05: Hilt so no instrumentado e homeScreen nos testes de navegacao
       .agent/decisions.md,modify,BATCH-01: ADR-025 com as decisoes da spec e status por batch
       core-domain/README.md,modify,BATCH-01: ScanSummary
       core-data/README.md,modify,BATCH-01: ScanSummaryRepository e api
-      .agent/project-reference.md,modify,BATCH-01: ScanSummary e porta; BATCH-03: RiskLevelUi ligado; BATCH-04: T2
-      .agent/architecture.md,modify,BATCH-02: Scan Flow passo 7 e ViewModels; BATCH-04: navegacao
+      .agent/project-reference.md,modify,BATCH-01: ScanSummary e porta; BATCH-04: RiskLevelUi ligado; BATCH-05: T2
+      .agent/architecture.md,modify,BATCH-02: Scan Flow passo 7 e ViewModels; BATCH-05: navegacao
       .agent/glossary.md,modify,BATCH-01: resumo da varredura e semaforo
-      .agent/context.md,modify,BATCH-04: T2 com varredura
-      app/README.md,modify,BATCH-04: estado e T2 e testes
-      .agent/runbook.md,modify,BATCH-04: HomeScreenTest no roteiro do A54
-      .agent/plans/spec-022-ponta-a-ponta.md,modify,BATCH-04: linha C-10 para SPEC-031 com o motivo e o APK de release sem assinatura
+      .agent/context.md,modify,BATCH-05: T2 com varredura
+      app/README.md,modify,BATCH-05: estado e T2 e testes
+      .agent/runbook.md,modify,BATCH-05: HomeScreenTest no roteiro do A54
+      .agent/plans/spec-022-ponta-a-ponta.md,modify,BATCH-05: linha C-10 para SPEC-031 com o motivo e o APK de release sem assinatura
       .agent/plans/spec-030-tela-de-inicio.md,modify,cada batch: tarefas e conferencia
       .agent/plans/spec-030-tela-de-inicio-tests.md,create,BATCH-01: plano de testes (papel tester) e resultados; secoes dos batches seguintes
 
@@ -130,7 +131,7 @@ test-strategy:
     - target: RiskLevel.toUi
       file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/components/RiskLevelUiTest.kt
       type: junit4
-      batch: BATCH-03
+      batch: BATCH-04
       scenarios[1]:
         maps-each-level-one-to-one-AC-003
   integration-tests:
@@ -156,24 +157,34 @@ test-strategy:
       file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/home/HomeContentTest.kt
       type: robolectric-compose
       batch: BATCH-03
-      scenarios[13]:
-        loading-has-no-light-and-shows-card-and-emergency-AC-011
+      scenarios[11]:
+        loading-shows-progress-card-emergency-and-settings-AC-011
         empty-shows-first-time-message-AC-012
-        empty-scanning-shows-indicator-and-disabled-button-AC-012
-        content-shows-light-counts-and-date-AC-003
-        content-scanning-keeps-previous-with-indicator-AC-013
+        empty-scanning-shows-indicator-text-and-disabled-button-AC-012
+        content-shows-date-enabled-button-and-see-apps-AC-013
+        content-scanning-keeps-previous-date-with-indicator-AC-013
+        disabled-button-click-does-nothing-AC-010
+        error-with-previous-shows-message-and-date-without-see-apps-AC-015
+        error-without-previous-shows-message-and-enabled-button-AC-016
+        date-yesterday-and-full-date-texts-AC-017
+        clicks-call-scan-and-each-navigation-lambda-AC-018
+        card-and-emergency-in-four-states-and-see-apps-only-in-content-AC-018
+    - target: HomeContent (semaforo e contagens)
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/home/HomeContentTest.kt
+      type: robolectric-compose
+      batch: BATCH-04
+      scenarios[7]:
+        loading-has-no-light-AC-011
+        content-shows-light-and-counts-AC-003
         zero-red-and-yellow-phrases-and-no-green-line-AC-004
         one-uses-singular-AC-004
-        disabled-button-click-does-nothing-AC-010
-        error-with-previous-shows-message-and-light-without-see-apps-AC-015
-        error-without-previous-shows-message-AC-016
-        clicks-call-navigation-and-see-apps-only-in-content-AC-018
+        error-with-previous-shows-light-AC-015
         light-has-icon-description-and-text-AC-020
         content-in-night-mode-AC-014
     - target: TapGuardNavHost
       file: app/src/test/kotlin/io/github/valossa515/tapguard/navigation/TapGuardNavHostTest.kt
       type: robolectric-compose-no-hilt
-      batch: BATCH-04
+      batch: BATCH-05
       scenarios[5]:
         home-fake-goes-to-card-test-emergency-settings-AC-019
         see-apps-goes-to-scan-result-AC-019
@@ -183,7 +194,7 @@ test-strategy:
     - target: HomeScreen com MainActivity e Hilt
       file: app/src/androidTest/kotlin/io/github/valossa515/tapguard/ui/home/HomeScreenTest.kt
       type: instrumented-hilt
-      batch: BATCH-04
+      batch: BATCH-05
       scenarios[2]:
         homeShowsContentFromAppOpenScanAndIsNotGreenWithDecoys-AC-021
         seeAppsOpensScanResult-AC-021

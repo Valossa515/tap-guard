@@ -162,3 +162,5 @@ Nenhuma. Entra uma consulta de leitura, que usa a chave primária, sem coluna ne
 | **Total** | 530 | 775 | 194 | **~1.500** |
 
 Juntar o BATCH-03 com o BATCH-04 daria ~670. Mesmo sem o instrumentado daria ~575. Ficam quatro batches.
+
+**Emenda 1.4 do contrato (2026-12-08):** cinco batches, reestimados pela base real. O BATCH-03 vira dois: a estrutura do `HomeContent` com um espaço reservado (~330) e o semáforo e as contagens (~260). O BATCH-04 vira BATCH-05 (~250). Total ~1.670. A tabela por batch está no plano.

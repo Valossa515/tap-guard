@@ -3,7 +3,7 @@
 > **Status: aprovada pelo usuário em 2026-12-07** (com o esclarecimento da `android.database.SQLException`); BATCH-01 em andamento na branch `spec-030-tela-de-inicio-batch-01`.
 > [Issue #18](https://github.com/Valossa515/tap-guard/issues/18) · RF-104, RF-109 (e RF-401: emergência sempre visível) · linha T2 e "estados obrigatórios" da §10 · Etapa 3, primeira spec.
 > A #18 foi movida com `gh project item-edit` de "Pronta" para **"Em andamento"** no [Project 2](https://github.com/users/Valossa515/projects/2) antes deste plano. Uma nova consulta devolveu "Em andamento". Branch `spec-030-tela-de-inicio` recriada a partir da `main` atualizada (`3e36a82`).
-> FT-030 **v1.1**, `interface: ui`, **`feature.estimate-lines: 1500`** (era 1550), **quatro batches** (~390, ~440, ~480 e ~190). Depende da SPEC-003 (#4) e da SPEC-018 (#14), as duas fechadas.
+> FT-030 **v1.1**, `interface: ui`, **`feature.estimate-lines: 1500`** (era 1550), **quatro batches** (~390, ~440, ~480 e ~190). **Emenda 1.2 da spec (2026-12-08): cinco batches, ~1.670** (seção Batches). Depende da SPEC-003 (#4) e da SPEC-018 (#14), as duas fechadas.
 > Decisões técnicas: `spec-030-tela-de-inicio-architecture.md`. Contrato: `.agent/specs/contracts/spec-030-tela-de-inicio.contract.toon`.
 
 ## Decisões do usuário (2026-12-07, revisão do plano)
@@ -172,10 +172,34 @@ As frases do semáforo são as três da §10, já em `strings.xml`. Os `plurals`
 | --- | --- | --- | --- |
 | BATCH-01 | `ScanSummary` + teste; `ScanSummaryRepository`, consulta e implementação, `@Binds`, `api` no `core-data`; testes do repositório e do grafo do `core-data`; `LastScanLabel` + teste; **correção do `SKILLS.md`** ("Notification checks: SPEC-030 onwards" → SPEC-053); ADR-025 | ~390 (115 + 220 + 55) | Refs #18 |
 | BATCH-02 | `HomeUiState`, `HomeViewModel`, `ZoneId` no `ClockModule`, dependências no catálogo, `HomeViewModelTest` | ~440 (150 + 230 + 58) | Refs #18 |
-| BATCH-03 | `HomeNavigation`, `HomeContent` com os quatro estados, `RiskLevel.toUi()`, strings, `HomeContentTest` e o teste do mapeamento | ~480 (225 + 205 + 51) | Refs #18 |
-| BATCH-04 | `HomeScreen` com estado, `homeScreen` no `TapGuardNavHost`, `@AndroidEntryPoint`, dependências do `androidTest`, `TapGuardNavHostTest` sem Hilt, teste instrumentado, C-10 → SPEC-031, documentação, SPEC-030 concluída | ~190 (40 + 120 + 30) | Closes #18 |
+| ~~BATCH-03~~ | ~~`HomeNavigation`, `HomeContent` com os quatro estados, `RiskLevel.toUi()`, strings, `HomeContentTest` e o teste do mapeamento~~ (dividido na emenda abaixo) | ~~480~~ | — |
+| ~~BATCH-04~~ (vira BATCH-05) | `HomeScreen` com estado, `homeScreen` no `TapGuardNavHost`, `@AndroidEntryPoint`, dependências do `androidTest`, `TapGuardNavHostTest` sem Hilt, teste instrumentado, C-10 → SPEC-031, documentação, SPEC-030 concluída | ~190 (40 + 120 + 30) | Closes #18 |
 
-Total ~1.500 (530 de código + 775 de testes + 194 de margem). Cada batch compila e passa no `./gradlew build` sozinho. O ViewModel e a tela ficam sem uso até o BATCH-04, como as portas da SPEC-018 ficaram antes do `ScanDevice`.
+Total ~1.500 (530 de código + 775 de testes + 194 de margem).
+
+### Emenda: cinco batches (decisão do usuário em 2026-12-08, antes do BATCH-03)
+
+O BATCH-03 pedido passaria de 500 linhas antes de começar:
+- pela base real, o `HomeContentTest` com 13 casos daria cerca de 330 linhas, e não 190: o `RiskLevelIndicatorTest` tem 126 linhas para um componente, e os testes do ViewModel vieram 63% acima da estimativa;
+- só o BATCH-03 do plano daria ~580, e com o `TapGuardNavHost` junto, ~660. O `hiltViewModel()` padrão do `homeScreen` puxa a `HomeScreen` com estado e o `@AndroidEntryPoint`: sem eles, o app quebra ao abrir.
+
+O usuário escolheu cinco batches:
+- **BATCH-03:** a estrutura do `HomeContent` com os quatro estados. O semáforo e as contagens ficam num **espaço reservado explícito** dentro do conteúdo, que o BATCH-04 preenche. Os testes do BATCH-03 não conferem nada que o BATCH-04 muda.
+- **BATCH-04:** o semáforo e as contagens no espaço reservado.
+- **BATCH-05:** o antigo BATCH-04.
+
+| Batch | Escopo | Código | Testes | Margem 25% | Total | Real | PR |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| BATCH-01 | (igual) | 116 | 220 | 55 | ~390 | 418 (413 + 5) | Refs #18 |
+| BATCH-02 | (igual) | 150 | 230 | 58 | ~440 | 597 (596 + 1) | Refs #18 |
+| BATCH-03 | `HomeNavigation` 12; `HomeContent` com os quatro estados, primeira vez, data, indicador, botão desativado, erro, "Ver apps" só em `Content`, cartão, emergência e configurações, e o espaço reservado 120; strings 13 | 145 | `HomeContentTest`, 11 casos da estrutura: 150 | 38 | ~330 | — | Refs #18 |
+| BATCH-04 | `toUi()` 8; semáforo e contagens no espaço reservado 55; `plurals` e frases de zero 22 | 85 | `HomeContentTest` +7 casos (semáforo, contagens, zero e um, acessibilidade, modo escuro) 125; `RiskLevelUiTest` 15 | 35 | ~260 | — | Refs #18 |
+| BATCH-05 | `HomeScreen` com estado 18; `TapGuardNavHost` +16; `MainActivity` +2; build do `androidTest` +3 | 40 | `TapGuardNavHostTest` ±65; `HomeScreenTest` 100 | 41 | ~250 | — | Closes #18 |
+| **Total** | | 536 | 840 | 227 | **~1.670** | | |
+
+Os testes do BATCH-03 a BATCH-05 foram reestimados pela base real. O BATCH-01 e o BATCH-02 ficam com a estimativa original e o real ao lado.
+
+Cada batch compila e passa no `./gradlew build` sozinho. O ViewModel e a tela ficam sem uso até o BATCH-05, como as portas da SPEC-018 ficaram antes do `ScanDevice`.
 
 ## Tarefas
 
@@ -187,8 +211,9 @@ Total ~1.500 (530 de código + 775 de testes + 194 de margem). Cada batch compil
      - A falha mostra o estado de erro, e a nova coleta começa quando uma varredura termina. Uma falha não pode deixar a tela parada no erro com o banco já certo.
      - A `CancellationException` continua sempre relançada e não dispara nova observação.
      - **Teste no `HomeViewModelTest`:** o fluxo falso falha e a tela mostra erro; uma nova varredura dá certo e o fluxo passa a emitir um resumo válido; a tela volta ao conteúdo com esse resumo.
-3. [ ] BATCH-03 — `HomeNavigation`, `HomeContent`, `toUi()`, strings; `HomeContentTest`, `RiskLevelUiTest`.
-4. [ ] BATCH-04 — `HomeScreen`, `TapGuardNavHost`, `MainActivity`, `androidTest`; `TapGuardNavHostTest`, `HomeScreenTest` instrumentado; documentação; `./gradlew build` e validação do SDD.
+3. [ ] BATCH-03 — `HomeNavigation`, `HomeContent` com os quatro estados e o espaço reservado do semáforo e das contagens, strings da estrutura; `HomeContentTest` da estrutura.
+4. [ ] BATCH-04 — semáforo e contagens no espaço reservado, `toUi()`, `plurals`; `HomeContentTest` do semáforo e das contagens, `RiskLevelUiTest`.
+5. [ ] BATCH-05 — `HomeScreen`, `TapGuardNavHost`, `MainActivity`, `androidTest`; `TapGuardNavHostTest`, `HomeScreenTest` instrumentado; documentação; `./gradlew build` e validação do SDD.
 
 ## Conferência do BATCH-01 — 2026-12-07
 
@@ -244,7 +269,7 @@ Total ~1.500 (530 de código + 775 de testes + 194 de margem). Cada batch compil
 - **`SKILLS.md`:**
   - BATCH-01: correção da linha das notificações e a persistência (porta de observação no `core-data`, `api`);
   - BATCH-02: o ViewModel, a captura de erro e o fato de não usar Turbine;
-  - BATCH-04: Hilt só no instrumentado e o `homeScreen` nos testes de navegação.
+  - BATCH-05: Hilt só no instrumentado e o `homeScreen` nos testes de navegação.
 - **Outros documentos:** `architecture.md` (Scan Flow passo 7, ViewModels), `project-reference.md` (`RiskLevelUi` ligado), `context.md`, `glossary.md`.
 - **READMEs:** `app/README.md`, `core-domain/README.md`, `core-data/README.md`.
 - **Plano da SPEC-022:** a linha C-10 aponta para a SPEC-031.
