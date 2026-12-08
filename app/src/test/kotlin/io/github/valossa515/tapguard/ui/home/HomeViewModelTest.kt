@@ -233,7 +233,7 @@ class HomeViewModelTest {
         }
 
     @Test
-    fun `cancellation from the scan or the read never becomes an error`() =
+    fun `cancellation from the scan or the read never becomes an error and turns the indicator off`() =
         runTest {
             summaries.emit(FIRST)
             scanDevice.failure = CancellationException("cancelada")
@@ -241,7 +241,7 @@ class HomeViewModelTest {
             scanDevice.finishCurrentScan()
             runCurrent()
 
-            assertEquals(HomeUiState.Content(FIRST_HOME, isScanning = true), scanCancelled.uiState.value)
+            assertEquals(HomeUiState.Content(FIRST_HOME, isScanning = false), scanCancelled.uiState.value)
 
             summaries.fail(CancellationException("cancelada"))
             val readCancelled = collected(FakeScanDevice())

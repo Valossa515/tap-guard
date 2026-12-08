@@ -38,6 +38,8 @@ import kotlin.coroutines.cancellation.CancellationException
  *   leitura, sem ele. Só as falhas conhecidas viram erro (`SecurityException`,
  *   `android.database.SQLException`, `IllegalStateException`, `IllegalArgumentException`); o
  *   cancelamento é sempre relançado, e qualquer outra exceção também. Sem log.
+ * - **Fim da varredura:** o estado sai de "verificando" num `finally`, sempre, inclusive quando a
+ *   varredura é cancelada ou lança uma exceção fora da lista; o indicador nunca fica preso.
  * - **Nova leitura:** o fluxo de leitura termina quando falha, então a leitura é assinada de novo no
  *   fim de cada varredura, quando a linha nova já está gravada. Com a leitura sã, a nova assinatura
  *   emite o mesmo resumo.
@@ -82,9 +84,13 @@ class HomeViewModel
             scanJob =
                 viewModelScope.launch {
                     scan.value = ScanStatus.RUNNING
-                    val outcome = runScan(trigger)
-                    readAttempts.update { it + 1 }
-                    scan.value = if (outcome == ScanOutcome.FINISHED) ScanStatus.IDLE else ScanStatus.FAILED
+                    var finalStatus = ScanStatus.IDLE
+                    try {
+                        if (runScan(trigger) == ScanOutcome.FAILED) finalStatus = ScanStatus.FAILED
+                        readAttempts.update { it + 1 }
+                    } finally {
+                        scan.value = finalStatus
+                    }
                 }
         }
 
