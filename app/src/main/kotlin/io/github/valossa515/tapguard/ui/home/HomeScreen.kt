@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.valossa515.tapguard.R
 import io.github.valossa515.tapguard.ui.components.RiskLevelIndicator
@@ -59,8 +61,9 @@ fun HomeScreen(
 /**
  * T2 sem estado (SPEC-030): mostra o [uiState] e repassa os toques, sem ViewModel.
  *
- * - **Por estado:** `Loading` mostra só o progresso; `Empty`, a frase de primeira vez; `Content`, o
- *   resumo, a data e "Ver apps"; `Error`, a mensagem e, quando há, o resumo e a data anteriores,
+ * - **Por estado:** `Loading` mostra só o progresso, descrito como "Carregando" para o leitor de
+ *   tela; `Empty`, a frase de primeira vez; `Content`, o semáforo, as contagens, a data e
+ *   "Ver apps"; `Error`, a mensagem e, quando há, o semáforo, as contagens e a data anteriores,
  *   sem "Ver apps".
  * - **Varredura em andamento:** "Verificando seu aparelho…" por cima do que já está na tela, e
  *   "Verificar agora" desativado.
@@ -112,7 +115,8 @@ private fun StateSection(
 ) {
     when (uiState) {
         HomeUiState.Loading -> {
-            CircularProgressIndicator()
+            val description = stringResource(id = R.string.home_loading_description)
+            CircularProgressIndicator(modifier = Modifier.semantics { contentDescription = description })
         }
 
         is HomeUiState.Empty -> {
