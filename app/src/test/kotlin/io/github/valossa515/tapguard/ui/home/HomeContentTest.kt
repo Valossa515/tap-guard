@@ -3,16 +3,23 @@ package io.github.valossa515.tapguard.ui.home
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import io.github.valossa515.tapguard.core.domain.risk.RiskLevel
+import io.github.valossa515.tapguard.ui.components.RiskLevelUi
+import io.github.valossa515.tapguard.ui.components.riskLevelColors
 import io.github.valossa515.tapguard.ui.theme.TapGuardTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -144,6 +151,76 @@ class HomeContentTest {
         }
     }
 
+    @Test
+    fun `loading has no light and no counts`() {
+        show(HomeUiState.Loading)
+
+        listOf(RED_ICON, YELLOW_ICON, GREEN_ICON).forEach {
+            compose.onNodeWithContentDescription(it).assertDoesNotExist()
+        }
+        assertDoesNotExist(RED_TEXT, YELLOW_TEXT, GREEN_TEXT)
+        listOf("perfil de golpe", "atenção", "sem nada suspeito").forEach(::assertNoTextContaining)
+    }
+
+    @Test
+    fun `loading progress has a description for the screen reader`() {
+        show(HomeUiState.Loading)
+
+        compose
+            .onNode(hasContentDescription(LOADING) and hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
+            .assertExists()
+    }
+
+    @Test
+    fun `content shows the light and the counts`() {
+        show(content(RiskLevel.RED, red = 1, yellow = 2, green = 40))
+
+        compose.onNodeWithContentDescription(RED_ICON).assertExists()
+        assertExists(RED_TEXT, "1 app com perfil de golpe", "2 apps merecem atenção", "40 apps sem nada suspeito")
+    }
+
+    @Test
+    fun `zero shows the red and yellow phrases and no green line`() {
+        show(content(RiskLevel.GREEN, red = 0, yellow = 0, green = 0))
+
+        assertExists(GREEN_TEXT, "Nenhum app com perfil de golpe", "Nenhum app merece atenção")
+        assertNoTextContaining("sem nada suspeito")
+        assertNoTextContaining("0 app")
+    }
+
+    @Test
+    fun `one uses the singular`() {
+        show(content(RiskLevel.RED, red = 1, yellow = 1, green = 1))
+
+        assertExists("1 app com perfil de golpe", "1 app merece atenção", "1 app sem nada suspeito")
+    }
+
+    @Test
+    fun `error with previous shows the previous light and counts`() {
+        show(HomeUiState.Error(previous = summary(LastScanLabel.Today("14:32"))))
+
+        compose.onNodeWithContentDescription(YELLOW_ICON).assertExists()
+        assertExists(ERROR, YELLOW_TEXT, *SUMMARY_COUNTS)
+        assertDoesNotExist(SEE_APPS)
+    }
+
+    @Test
+    fun `light has an icon description and a phrase and each count is text while scanning`() {
+        show(HomeUiState.Content(summary(LastScanLabel.Today("14:32")), isScanning = true))
+
+        compose.onNodeWithContentDescription(YELLOW_ICON).assertExists()
+        assertExists(YELLOW_TEXT, *SUMMARY_COUNTS, SCANNING)
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `content in night mode uses the dark light colors`() {
+        show(content(RiskLevel.RED, red = 1, yellow = 2, green = 40))
+
+        assertEquals(riskLevelColors(RiskLevelUi.RED, darkTheme = true).content, textColor(RED_TEXT))
+        assertExists("1 app com perfil de golpe", "2 apps merecem atenção", "40 apps sem nada suspeito")
+    }
+
     private fun show(uiState: HomeUiState) {
         state.value = uiState
         val navigation =
@@ -177,12 +254,41 @@ class HomeContentTest {
         texts.forEach { compose.onNodeWithText(it).assertDoesNotExist() }
     }
 
+    private fun assertNoTextContaining(text: String) {
+        compose.onNodeWithText(text, substring = true).assertDoesNotExist()
+    }
+
+    private fun textColor(text: String): Color {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose
+            .onNodeWithText(text)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(layouts)
+        return layouts
+            .single()
+            .layoutInput
+            .style
+            .color
+    }
+
     private fun assertProgressCount(count: Int) {
         compose.onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertCountEquals(count)
     }
 
     private fun summary(lastScan: LastScanLabel) =
         HomeSummary(RiskLevel.YELLOW, redCount = 0, yellowCount = 1, greenCount = 4, lastScan = lastScan)
+
+    private fun content(
+        level: RiskLevel,
+        red: Int,
+        yellow: Int,
+        green: Int,
+    ) = HomeUiState.Content(
+        HomeSummary(level, red, yellow, green, LastScanLabel.Today("14:32")),
+        isScanning = false,
+    )
 
     private companion object {
         // Textos exatos da tabela D7 do plano e da seção 10 da especificação.
@@ -194,5 +300,16 @@ class HomeContentTest {
         const val FIRST_TIME = "Ainda não verificamos seu aparelho"
         const val SCANNING = "Verificando seu aparelho…"
         const val ERROR = "Não conseguimos verificar seu aparelho agora. Tente de novo."
+        const val LOADING = "Carregando"
+        const val RED_TEXT = "Encontramos um app com perfil de golpe. Veja o que fazer."
+        const val YELLOW_TEXT = "Encontramos apps que merecem atenção."
+        const val GREEN_TEXT = "Nada suspeito encontrado."
+        const val RED_ICON = "Nível vermelho"
+        const val YELLOW_ICON = "Nível amarelo"
+        const val GREEN_ICON = "Nível verde"
+
+        // As contagens do summary(): amarelo, com 0 vermelho, 1 amarelo e 4 verdes.
+        val SUMMARY_COUNTS =
+            arrayOf("Nenhum app com perfil de golpe", "1 app merece atenção", "4 apps sem nada suspeito")
     }
 }
