@@ -29,38 +29,6 @@ import io.github.valossa515.tapguard.R
 import io.github.valossa515.tapguard.ui.components.RiskLevelIndicator
 import io.github.valossa515.tapguard.ui.components.toUi
 
-/** T2 Início (vazia), ligada no `TapGuardNavHost` até o BATCH-05 da SPEC-030. Sai para a T3, a T5, a T7 e a T8. */
-@Composable
-fun HomeScreen(
-    onScanNowClick: () -> Unit,
-    onTestCardClick: () -> Unit,
-    onEmergencyClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(all = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(space = 16.dp),
-    ) {
-        Text(
-            text = stringResource(id = R.string.home_title),
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        Button(onClick = onScanNowClick) {
-            Text(text = stringResource(id = R.string.home_scan_now))
-        }
-        Button(onClick = onTestCardClick) {
-            Text(text = stringResource(id = R.string.home_test_card))
-        }
-        Button(onClick = onEmergencyClick) {
-            Text(text = stringResource(id = R.string.home_emergency))
-        }
-        Button(onClick = onSettingsClick) {
-            Text(text = stringResource(id = R.string.home_settings))
-        }
-    }
-}
-
 /**
  * T2 Início com estado (SPEC-030): liga o [HomeViewModel] ao [HomeContent]. O `hiltViewModel()` daqui
  * é o único do app e só roda pelo padrão do `homeScreen` do `TapGuardNavHost`: os testes de navegação
