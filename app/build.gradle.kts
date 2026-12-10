@@ -73,6 +73,11 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.hilt.android.testing)
     androidTestImplementation(libs.kotlinx.coroutines.test)
+    // Teste instrumentado da T2 com Compose (SPEC-030).
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    // O ui-test-junit4 traz o espresso-core 3.5.0, que chama InputManager.getInstance, ausente na API 37.
+    androidTestImplementation(libs.androidx.test.espresso.core)
     kspAndroidTest(libs.hilt.compiler)
 }
 
