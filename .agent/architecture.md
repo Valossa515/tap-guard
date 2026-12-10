@@ -55,6 +55,8 @@ Repositórios, DAOs e entidades Room ficam no `core-data` (SPEC-004 e SPEC-018).
 6. O fim é o maior entre o início e o agora. O `ScanReport` é gravado uma vez pelo `ScanRepository` (insert e retenção numa transação) e devolvido. Erros e cancelamento não gravam nada pela metade.
 7. A comparação com a varredura anterior é da SPEC-050. A T2 observa a última varredura terminada pelo `ScanSummaryRepository` (`core-data`) e se atualiza a cada gravação (SPEC-030, ADR-025). O `HomeViewModel` varre como `APP_OPEN` na criação e como `MANUAL` pelo botão, uma por vez. Só as falhas conhecidas viram erro, e o cancelamento é relançado. A leitura é assinada de novo no fim de cada varredura, porque o fluxo termina quando falha.
 
+**Navegação da T2 (SPEC-030):** o `TapGuardNavHost` recebe a T2 pelo parâmetro `homeScreen: @Composable (HomeNavigation) -> Unit`. O padrão é a `HomeScreen` com estado, que tem o único `hiltViewModel()` do app (a `MainActivity` é `@AndroidEntryPoint`); o `NavHost` monta o `HomeNavigation` com as saídas para a T5, a T7, a T8 e, por "Ver apps", a T3. "Verificar agora" só varre. Os testes de navegação passam uma T2 falsa e rodam sem Hilt e sem varredura.
+
 No `app`, o `ScanDevice` vem do `DetectionModule` (Hilt, SPEC-018 BATCH-04): o laço roda no `@DefaultDispatcher` (`Dispatchers.Default`), o inventário no `@IoDispatcher` (`Dispatchers.IO`) e o Room no executor próprio. Um só `Clock` (`Clock.systemUTC()`) serve ao S6 e ao início e fim da varredura.
 
 ## Signal Collection (planned, especificação §8)

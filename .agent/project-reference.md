@@ -16,7 +16,7 @@
 | **Build tool** | Gradle 9.7.0 (wrapper) com Kotlin DSL e catálogo de versões (`gradle/libs.versions.toml`), monorepo de seis módulos. Sem `build-logic` nem plugins de convenção: cada módulo declara a própria configuração |
 | **Runtime version** | `minSdk` 26 (Android 8.0), `targetSdk` 36, `compileSdk` 37 (ADR-013). Kotlin 2.4.21, AGP 9.3.3 (Kotlin embutido nos módulos Android), JDK 21 (toolchain de todos os módulos, daemon do Gradle e CI) |
 | **Source root** | `<módulo>/src/main/kotlin`. Com código: `app` (pacote `io.github.valossa515.tapguard`), `core-data` (pacote `io.github.valossa515.tapguard.core.data`), `core-domain` (pacote `io.github.valossa515.tapguard.core.domain`) `core-detection` (pacote `io.github.valossa515.tapguard.core.detection`, desde a SPEC-011) e `decoy-app` (pacote `io.github.valossa515.tapguard.decoy`, desde a SPEC-020; recursos e testes também em `src/<variante>` e `src/test<Variante>`). Ainda vazio: `core-nfc` |
-| **Test root** | `<módulo>/src/test/kotlin`: teste de fumaça por módulo; no `app`, testes Robolectric de navegação, níveis, tema, cores, manifesto, grafo do Hilt e varredura ponta a ponta (SPEC-018); `app/src/androidTest/kotlin` (SPEC-022): `HiltTestRunner`, a varredura real das iscas (`DecoyScanTest`), os casos de HCE desligado (`HceCasesTest`), o S4 pela chave (`FullAccessibilityScanTest`) e os testes só de aparelho (`DeviceScanTest`, fora do CI), por `.github/scripts/ponta-a-ponta.sh`; no `core-data`, DAOs, migração, preferências, repositório de varreduras e Hilt; no `core-domain`, modelos e máscara de sinais (JUnit 5, sem teste de fumaça); no `core-detection`, inventário de apps nas APIs 26, 28, 30, 33 e 36 e manifesto da biblioteca (Robolectric, sem teste de fumaça) |
+| **Test root** | `<módulo>/src/test/kotlin`: teste de fumaça por módulo; no `app`, testes Robolectric da T2 (`HomeContent`, `HomeViewModel`, data e `toUi()`), de navegação sem Hilt (T2 falsa pelo `homeScreen`), níveis, tema, cores, manifesto, grafo do Hilt e varredura ponta a ponta (SPEC-018 e SPEC-030); `app/src/androidTest/kotlin` (SPEC-022): `HiltTestRunner`, a varredura real das iscas (`DecoyScanTest`), os casos de HCE desligado (`HceCasesTest`), o S4 pela chave (`FullAccessibilityScanTest`) e os testes só de aparelho (`DeviceScanTest`, fora do CI), por `.github/scripts/ponta-a-ponta.sh`; no `core-data`, DAOs, migração, preferências, repositório de varreduras e Hilt; no `core-domain`, modelos e máscara de sinais (JUnit 5, sem teste de fumaça); no `core-detection`, inventário de apps nas APIs 26, 28, 30, 33 e 36 e manifesto da biblioteca (Robolectric, sem teste de fumaça) |
 
 ### Problem & Purpose
 - Golpistas convencem a vítima a instalar um APK fora da loja, encostar o cartão no celular e digitar a senha. O app retransmite o cartão para um comparsa, que paga ou saca.
@@ -129,14 +129,14 @@ A SPEC-018 monta os três conjuntos no Hilt do `app`: `TrustedStores.packageName
 
 | Classe / função | Pacote | Responsibility |
 |-----------------|--------|----------------|
-| `MainActivity` | raiz | Única Activity exportada; `setContent { TapGuardTheme { TapGuardNavHost() } }` |
+| `MainActivity` | raiz | Única Activity exportada, `@AndroidEntryPoint` (SPEC-030); `setContent { TapGuardTheme { Surface { TapGuardNavHost() } } }` |
 | `OnboardingRoute` … `AlertHistoryRoute`, `AppDetailRoute(packageName)` | `navigation` | Rotas `@Serializable`, uma por tela |
-| `TapGuardNavHost` | `navigation` | Grafo provisório da seção 10; único lugar que conhece o `NavController` |
+| `TapGuardNavHost` | `navigation` | Grafo provisório da seção 10; único lugar que conhece o `NavController`; a T2 vem do parâmetro `homeScreen`, cujo padrão é a `HomeScreen` com estado (SPEC-030) |
 | `TapGuardTheme` | `ui/theme` | Material 3 com paleta fixa clara/escura, sem cores dinâmicas |
 | `RiskLevelUi`, `RiskLevel.toUi()` | `ui/components` | `GREEN`, `YELLOW`, `RED`; tipo da interface, ligado ao `RiskLevel` do domínio um para um pelo `toUi()` (SPEC-030), sem regra |
 | `riskLevelColors` | `ui/components` | Função pura: fundo e conteúdo de cada nível, em claro e escuro |
 | `RiskLevelIndicator` | `ui/components` | Nível com cor, ícone e frase exata (RNF-06) |
-| `{Feature}Screen` (9) | `ui/<tela>` | Telas vazias: título e botões de saída |
+| `{Feature}Screen` (8) | `ui/<tela>` | Telas vazias: título e botões de saída (a T2 tem dados desde a SPEC-030; ver abaixo) |
 
 ### Persistência e injeção (SPEC-004)
 
@@ -152,7 +152,12 @@ A SPEC-018 monta os três conjuntos no Hilt do `app`: `TrustedStores.packageName
 
 ### Demais classes (ViewModels, repositórios, DAOs, workers, receptores)
 
-TODO: no code yet.
+| Classe / função | Pacote | Responsibility |
+|-----------------|--------|----------------|
+| `HomeViewModel` | `app` (`ui/home`) | T2 (SPEC-030, ADR-025): `StateFlow<HomeUiState>` com `Loading`, `Empty`, `Content` e `Error`; varre `APP_OPEN` na criação e `MANUAL` pelo botão, uma por vez; observa o `ScanSummaryRepository` |
+| `HomeScreen`, `HomeContent`, `HomeNavigation` | `app` (`ui/home`) | A T2 com estado (`hiltViewModel()`, o único do app, pelo padrão do `homeScreen` do `TapGuardNavHost`), a T2 sem estado e as quatro saídas |
+
+Workers e receptores: TODO: no code yet.
 
 ---
 
@@ -160,12 +165,12 @@ TODO: no code yet.
 
 Não se aplica: o app não tem backend nem API HTTP (especificação, seções 1 e 3).
 
-### Telas (especificação seção 10; vazias e com navegação provisória desde a SPEC-003)
+### Telas (especificação seção 10; vazias e com navegação provisória desde a SPEC-003; a T2 com dados desde a SPEC-030)
 
 | ID | Tela | Rota | Sai para |
 |----|------|------|----------|
 | T1 | Onboarding (título "Boas-vindas") | `OnboardingRoute` | T2 (sai da pilha) |
-| T2 | Início | `HomeRoute` | T3, T5, T7, T8 |
+| T2 | Início (semáforo, contagens, data e "Verificar agora"; SPEC-030) | `HomeRoute` | T3 (por "Ver apps", só com resultado), T5, T7, T8 |
 | T3 | Resultado | `ScanResultRoute` | T4 |
 | T4 | Detalhe do app | `AppDetailRoute(packageName)` | Telas do sistema (planned) |
 | T5 | Teste do cartão: explicação | `CardTestIntroRoute` | T6 |
@@ -311,7 +316,7 @@ Actions do CI (fora do catálogo, em `.github/workflows/ci.yml`): `actions/check
 # Test
 ./gradlew test
 ./gradlew :core-domain:test
-./gradlew :app:testDebugUnitTest   # Robolectric: navegação, níveis, tema, cores e manifesto
+./gradlew :app:testDebugUnitTest   # Robolectric: T2, navegação sem Hilt, níveis, tema, cores e manifesto
 ./gradlew :core-detection:testDebugUnitTest   # Robolectric: inventário nas cinco APIs e manifesto da biblioteca
 
 # Lint (ktlint + detekt)

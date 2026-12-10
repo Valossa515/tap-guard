@@ -1,6 +1,6 @@
 # Plan: SPEC-030 — Tela de início (T2)
 
-> **Status: aprovada pelo usuário em 2026-12-07** (com o esclarecimento da `android.database.SQLException`); BATCH-01 em andamento na branch `spec-030-tela-de-inicio-batch-01`.
+> **Status: concluída em 2026-12-10** (BATCH-05, branch `spec-030-tela-de-inicio-batch-05`). Aprovada pelo usuário em 2026-12-07, com o esclarecimento da `android.database.SQLException`.
 > [Issue #18](https://github.com/Valossa515/tap-guard/issues/18) · RF-104, RF-109 (e RF-401: emergência sempre visível) · linha T2 e "estados obrigatórios" da §10 · Etapa 3, primeira spec.
 > A #18 foi movida com `gh project item-edit` de "Pronta" para **"Em andamento"** no [Project 2](https://github.com/users/Valossa515/projects/2) antes deste plano. Uma nova consulta devolveu "Em andamento". Branch `spec-030-tela-de-inicio` recriada a partir da `main` atualizada (`3e36a82`).
 > FT-030 **v1.1**, `interface: ui`, **`feature.estimate-lines: 1500`** (era 1550), **quatro batches** (~390, ~440, ~480 e ~190). **Emenda 1.2 da spec (2026-12-08): cinco batches, ~1.670** (seção Batches). Depende da SPEC-003 (#4) e da SPEC-018 (#14), as duas fechadas.
@@ -194,8 +194,8 @@ O usuário escolheu cinco batches:
 | BATCH-02 | (igual) | 150 | 230 | 58 | ~440 | 597 (596 + 1) | Refs #18 |
 | BATCH-03 | `HomeNavigation` 12; `HomeContent` com os quatro estados, primeira vez, data, indicador, botão desativado, erro, "Ver apps" só em `Content`, cartão, emergência e configurações, e o espaço reservado 120; strings 13 | 145 | `HomeContentTest`, 11 casos da estrutura: 150 | 38 | ~330 | — | Refs #18 |
 | BATCH-04 | `toUi()` 8; semáforo e contagens no espaço reservado 55; `plurals` e frases de zero 22 | 85 | `HomeContentTest` +7 casos (semáforo, contagens, zero e um, acessibilidade, modo escuro) 125; `RiskLevelUiTest` 15 | 35 | ~260 | 222 (210 + 12) | Refs #18 |
-| BATCH-05 | `HomeScreen` com estado 18; `TapGuardNavHost` +16; `MainActivity` +2; build do `androidTest` +3 | 40 | `TapGuardNavHostTest` ±65; `HomeScreenTest` 100 | 41 | ~250 | — | Closes #18 |
-| **Total** | | 536 | 840 | 227 | **~1.670** | | |
+| BATCH-05 | `HomeScreen` com estado 18; `TapGuardNavHost` +16; `MainActivity` +2; build do `androidTest` +3 | 40 | `TapGuardNavHostTest` ±65; `HomeScreenTest` 100 | 41 | ~250 | 276 (221 + 55) | fecha a #18 |
+| **Total** | | 536 | 840 | 227 | **~1.670** | **1.866** | |
 
 Os testes do BATCH-03 a BATCH-05 foram reestimados pela base real. O BATCH-01 e o BATCH-02 ficam com a estimativa original e o real ao lado.
 
@@ -218,7 +218,7 @@ Cada batch compila e passa no `./gradlew build` sozinho. O ViewModel e a tela fi
      - **Teste no `HomeContentTest`:** em `Loading`, o progresso tem a descrição.
      - **Mutação:** tirar a descrição tem de derrubar esse teste.
      - Entra como emenda do contrato e do aceite (AC-011 ou AC-020) no BATCH-04.
-5. [ ] BATCH-05 — `HomeScreen`, `TapGuardNavHost`, `MainActivity`, `androidTest`; `TapGuardNavHostTest`, `HomeScreenTest` instrumentado; documentação; `./gradlew build` e validação do SDD.
+5. [x] BATCH-05 — `HomeScreen`, `TapGuardNavHost`, `MainActivity`, `androidTest`; `TapGuardNavHostTest`, `HomeScreenTest` instrumentado; documentação; `./gradlew build` e validação do SDD.
 
 ## Conferência do BATCH-01 — 2026-12-07
 
@@ -299,6 +299,48 @@ Cada batch compila e passa no `./gradlew build` sozinho. O ViewModel e a tela fi
   - Um caso a mais no `HomeContentTest`: 8 contra os 7 do contrato 1.4, por causa da descrição do carregamento (emenda 1.5).
   - O review (2026-12-10) aprovou o batch com um aviso: a linha M3 do plano de testes descrevia outra mutação, e foi corrigida antes do registro dos resultados.
 
+## Conferência do BATCH-05 — 2026-12-10
+
+- **Entrou:**
+  - a `HomeScreen` com estado (`hiltViewModel()` e `collectAsStateWithLifecycle`, chamando o `HomeContent`);
+  - o `@AndroidEntryPoint` na `MainActivity`;
+  - o parâmetro `homeScreen` do `TapGuardNavHost`, cujo padrão é a `HomeScreen` com estado e o único `hiltViewModel()` do app. A T2 sai para a T5, a T7, a T8 e, por "Ver apps", a T3; "Verificar agora" deixa de navegar;
+  - a remoção da `HomeScreen` antiga com os botões duplicados;
+  - no `androidTest`, o Compose BOM, o `ui-test-junit4` e o `espresso-core` 3.7.0 (emenda 1.6 do contrato).
+- **Testes:** `TapGuardNavHostTest`: 12 testes, sem Hilt e sem a `MainActivity`. `HomeScreenTest` instrumentado: 2 testes, no emulador da API 37 com a `nfcOnly`. Nenhum teste só no CI.
+- **Mutações:** as 7 caíram, com controle antes e resultados novos exigidos (plano de testes). M1 a M3 são as pedidas pelo usuário. As do instrumentado rodaram no emulador, nunca no A54.
+- **Tamanho real:** 221 linhas adicionadas e 55 removidas (42 de código e build e 179 de testes adicionadas, sem Markdown nem artefatos do SDD), contra ~250 estimadas (40 + 165 + 41 de margem). É 10% acima e abaixo de 500.
+  - O código ficou na estimativa: 42 contra 40, e a `HomeScreen` antiga saiu (31 linhas removidas no código).
+  - O `TapGuardNavHostTest` foi reescrito: 96 linhas adicionadas e 24 removidas, contra ±65. A T2 falsa, o `setUp` com a `ComponentActivity` e o clique com rolagem na T2 não estavam na conta.
+  - O `HomeScreenTest` ficou abaixo: 83 contra 100.
+- **Divergências do plano:**
+  - **Emenda 1.6 do contrato:** o `espresso-core` 3.5.0 que o `ui-test-junit4` traz quebra todo teste instrumentado com Compose na API 37 (`InputManager.getInstance`). O 3.7.0 entrou só no `androidTest`.
+  - O `HomeScreenTest` passa pelo nome completo no `ponta-a-ponta.sh`, porque o script põe o pacote `scan` em nome sem ponto. No `rodar` sem o terceiro argumento, como no CI, ele entra sozinho.
+  - **Review (2026-12-10):** aprovado, sem aviso. Fica uma sugestão: nenhum teste automático cobre o repasse do "Verificar agora" da `HomeScreen` ao `HomeViewModel` com o ViewModel real. Coberto pela rodada manual do A54; automatizar pede uma emenda do contrato com um terceiro cenário no instrumentado.
+
+## Conferência da SPEC-030 — 2026-12-10
+
+- **Entregue:** a T2 com o semáforo da última varredura salva (o pior nível, com cor, ícone e a frase da §10), as contagens, a data, os quatro estados, a varredura ao abrir e por "Verificar agora", e "Ver apps" levando à T3. Cartão e emergência aparecem sempre (RF-104, RF-109, RF-401).
+- **Critérios de aceite:** os 24 atendidos.
+  - O AC-021 rodou no emulador da API 37. O CI o roda nas APIs 26, 31 e 34.
+  - O AC-022 está na linha C-10 do plano da SPEC-022, que vai para a SPEC-031.
+- **Tamanho:** 1.866 linhas reais contra ~1.670 estimadas na emenda dos cinco batches (12% acima). Só o BATCH-02 passou de 500 (597), com a exceção aceita pelo usuário.
+
+  | Batch | Estimado | Real | PR |
+  | --- | --- | --- | --- |
+  | BATCH-01 | ~390 | 418 | #90 |
+  | BATCH-02 | ~440 | 597 | #91 |
+  | BATCH-03 | ~330 | 353 | #92 |
+  | BATCH-04 | ~260 | 222 | #93 |
+  | BATCH-05 | ~250 | 276 | este |
+- **Mutações:** 14, 19, 14, 12 e 7 por batch, todas pegas.
+- **Emendas:**
+  - spec: até a 1.2;
+  - contrato: até a 1.6;
+  - aceite: até a 1.4.
+- **Limites da fase:** nenhuma permissão nova, nada de `INTERNET`, nenhum dado de cartão, schema igual (`1.json`) e o `core-domain` sem dependência nova.
+- **Fica para outras specs:** a T3 com a lista de apps (SPEC-031, com a C-10), a comparação entre varreduras (SPEC-050), a vigia (SPEC-051) e os apps confiáveis (SPEC-033).
+
 ## Documentação
 
 - **ADR-025** (`decisions.md`): escrito no BATCH-01, com o status atualizado a cada batch.
@@ -325,13 +367,13 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A consulta 
 
 ## Critérios de aceite (resumo; detalhe em `spec-030-tela-de-inicio.acceptance.toon`)
 
-- [ ] Semáforo com pior nível, ícone, frase e contagens; verde some com zero; regra de nível no `core-domain` (AC-001 a AC-004)
-- [ ] Última varredura terminada lida pelo `id`, porta no `core-data`, sem mudança de schema nem dependência no domínio (AC-005, AC-006)
-- [ ] Varredura ao abrir uma vez por ViewModel e pelo botão, uma por vez, testada no ViewModel e na tela (AC-007 a AC-010)
-- [ ] Quatro estados, primeira vez e indicador sobre o resultado anterior (AC-011 a AC-014)
-- [ ] Erro com tipos esperados, último resultado mantido, cancelamento relançado sem deixar o indicador ligado, e a leitura volta a ser observada no fim de cada varredura (AC-015, AC-016)
-- [ ] Data com `Clock` e fuso injetados, fuso lido a cada estado (AC-017)
-- [ ] Navegação: cartão e emergência sempre, "Ver apps" só em `Content`, `TapGuardNavHostTest` sem Hilt (AC-018, AC-019)
-- [ ] Acessibilidade: nível nunca só pela cor (AC-020)
-- [ ] Instrumentado da T2 no job "Ponta a ponta", da API 26 em diante (AC-021)
-- [ ] C-10 na SPEC-031; limites da fase; qualidade e documentação, com o `SKILLS.md` corrigido (AC-022 a AC-024)
+- [x] Semáforo com pior nível, ícone, frase e contagens; verde some com zero; regra de nível no `core-domain` (AC-001 a AC-004)
+- [x] Última varredura terminada lida pelo `id`, porta no `core-data`, sem mudança de schema nem dependência no domínio (AC-005, AC-006)
+- [x] Varredura ao abrir uma vez por ViewModel e pelo botão, uma por vez, testada no ViewModel e na tela (AC-007 a AC-010)
+- [x] Quatro estados, primeira vez e indicador sobre o resultado anterior (AC-011 a AC-014)
+- [x] Erro com tipos esperados, último resultado mantido, cancelamento relançado sem deixar o indicador ligado, e a leitura volta a ser observada no fim de cada varredura (AC-015, AC-016)
+- [x] Data com `Clock` e fuso injetados, fuso lido a cada estado (AC-017)
+- [x] Navegação: cartão e emergência sempre, "Ver apps" só em `Content`, `TapGuardNavHostTest` sem Hilt (AC-018, AC-019)
+- [x] Acessibilidade: nível nunca só pela cor (AC-020)
+- [x] Instrumentado da T2 no job "Ponta a ponta", da API 26 em diante (AC-021)
+- [x] C-10 na SPEC-031; limites da fase; qualidade e documentação, com o `SKILLS.md` corrigido (AC-022 a AC-024)

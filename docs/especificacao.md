@@ -374,6 +374,12 @@ Os testes não usam malware real. O alvo é um app isca próprio, inofensivo, qu
 - **A notificação** fica para a vigia (Etapa 5).
 - **Não conferidos, com o motivo:** 300 apps em aparelho, Android 8, 12 e 14 com NFC e a tela de acessibilidade da `full`. A matriz completa está no plano da SPEC-022.
 
+**Tela de início (SPEC-030, concluída em 2026-12-10)**
+
+- **Interface sem Hilt (Robolectric):** a T2 é testada pelo `HomeContent` sem estado, nos quatro estados, com o semáforo, as contagens (zero, um e vários), o modo escuro e a descrição para o leitor de tela. O `HomeViewModel` é testado sozinho, com falsos escritos à mão. A navegação usa uma T2 falsa, e nenhum teste de tela ou de navegação roda varredura.
+- **Ponta a ponta:** um teste instrumentado abre o app com o grafo real, espera a varredura da abertura e confere a T2 com "hoje" na data e o semáforo não verde com as iscas instaladas; "Ver apps" leva à T3. Roda no job "Ponta a ponta" do CI, junto com os testes da SPEC-022.
+- **Conferência por mutação:** cada batch mudou o código de propósito para provar que os testes pegam o erro (o plano de testes da SPEC-030 lista cada mutação).
+
 **Casos fixos do motor de score**
 
 - Os cinco exemplos da seção 5 viram testes unitários com o resultado esperado.

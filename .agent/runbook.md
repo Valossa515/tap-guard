@@ -145,7 +145,9 @@ ANDROID_SERIAL=emulator-5554 bash .github/scripts/ponta-a-ponta.sh rodar   # com
 # logcat de cada teste (tag TapGuardE2E: instalador, sinais, score e nível de cada isca):
 #   app/build/outputs/androidTest-results/connected/debug/<aparelho>/logcat-*.txt
 # depois: desinstale as iscas no mesmo dia (adb uninstall io.github.valossa515.tapguard.decoy.<pacote>)
-# Compose UI: TODO: no code yet
+# T2 (SPEC-030): HomeContentTest, HomeViewModelTest e TapGuardNavHostTest rodam no testDebugUnitTest, sem Hilt;
+# o HomeScreenTest instrumentado entra sozinho no rodar acima. Sozinho, pelo nome completo (fora do pacote scan):
+bash .github/scripts/ponta-a-ponta.sh rodar nfcOnly io.github.valossa515.tapguard.ui.home.HomeScreenTest
 
 # lint
 ./gradlew ktlintCheck detekt
@@ -208,6 +210,17 @@ Mutações que só o aparelho mostra (C-20 e C-21) estão no plano de testes da 
 Verificações automáticas de privacidade **(planned)**:
 - Teste que falha se o manifesto final declarar `INTERNET`.
 - Teste que procura o número completo do cartão sintético em banco, preferências e logs depois de uma leitura.
+
+### T2 no aparelho (SPEC-030)
+
+**Só o app, sem isca.** Siga os cuidados do roteiro acima: só o A54 no `$ADB devices` e `ANDROID_SERIAL`.
+
+1. `./gradlew :app:installDebug`.
+2. Abra o app, passe a T1 e anote o que a T2 mostra na primeira abertura: o indicador "Verificando seu aparelho…" e depois o semáforo, as contagens e "Última verificação: hoje às HH:mm".
+3. Toque em "Verificar agora": o botão fica desativado durante a varredura, e a hora da data muda.
+4. Desinstale no fim (`$ADB uninstall io.github.valossa515.tapguard`).
+
+Com as iscas do roteiro acima, nunca a `full`, o `HomeScreenTest` roda pelo script: `INSTALAR=0 bash .github/scripts/ponta-a-ponta.sh rodar nfcOnly,hce,hceDisabled,lookalike io.github.valossa515.tapguard.ui.home.HomeScreenTest`.
 
 ## Build and Release
 ```bash

@@ -2,14 +2,14 @@
 
 Aplicativo Tap Guard: telas, navegação, vigia agendada, notificações e injeção de dependências.
 
-> **Estado (SPEC-018):** Activity com Compose, tema Material 3 claro e escuro, componente de nível e as nove telas da especificação (T1 a T9) **vazias**, ligadas pela navegação provisória (SPEC-003). Desde a SPEC-018, os módulos do Hilt da detecção (`di/`) montam o caso de uso da varredura, que nenhuma tela chama ainda (SPEC-030). Sem ViewModel e sem dados na tela. Permissões: a lista do `MergedManifestTest` (seção Regras).
+> **Estado (SPEC-030):** Activity com Compose, tema Material 3 claro e escuro, componente de nível e as nove telas da especificação (T1 a T9), ligadas pela navegação provisória (SPEC-003). Desde a SPEC-018, os módulos do Hilt da detecção (`di/`) montam o caso de uso da varredura. Desde a SPEC-030, a **T2 Início** tem dados: o `HomeViewModel` varre ao abrir e por "Verificar agora", e a tela mostra o semáforo da última varredura, as contagens e a data, nos quatro estados. As outras oito telas continuam vazias. Permissões: a lista do `MergedManifestTest` (seção Regras).
 
 ## Dependências
 
 - **Módulos:** `core-domain`, `core-detection`, `core-nfc` e `core-data`.
 - **Plugins:** `com.android.application` (Kotlin embutido do AGP 9), `org.jetbrains.kotlin.plugin.compose`, `org.jetbrains.kotlin.plugin.serialization`, ktlint e detekt (com `detekt.yml` deste módulo).
-- **Bibliotecas:** Compose BOM 2026.09.00 (Material 3), `activity-compose` 1.13.0, `navigation-compose` 2.10.2 (traz o `kotlinx-serialization-core` usado pelas rotas tipadas).
-- **Testes:** JUnit 4, Robolectric 4.18, `androidx.test:core` 1.7.0 e `ui-test-junit4` (do BOM); desde a SPEC-018, `hilt-android-testing` 2.60.1 (com `kspTest(hilt-compiler)`), `kotlinx-coroutines-test` 1.11.0 e as fixtures do domínio (`testFixtures(project(":core-domain"))`). Em `src/test`, sem aparelho. Desde a SPEC-022, os instrumentados em `src/androidTest`: `androidx.test:runner` 1.7.0, `androidx.test.ext:junit` 1.3.0, JUnit 4, `hilt-android-testing` (com `kspAndroidTest(hilt-compiler)`) e `kotlinx-coroutines-test`.
+- **Bibliotecas:** Compose BOM 2026.09.00 (Material 3), `activity-compose` 1.13.0, `navigation-compose` 2.10.2 (traz o `kotlinx-serialization-core` usado pelas rotas tipadas); desde a SPEC-030, `lifecycle-viewmodel-compose` e `lifecycle-runtime-compose` 2.11.1 e `hilt-lifecycle-viewmodel-compose` 1.4.0 (o `hiltViewModel()` fora do pacote `@Deprecated` do `hilt-navigation-compose`).
+- **Testes:** JUnit 4, Robolectric 4.18, `androidx.test:core` 1.7.0 e `ui-test-junit4` (do BOM); desde a SPEC-018, `hilt-android-testing` 2.60.1 (com `kspTest(hilt-compiler)`), `kotlinx-coroutines-test` 1.11.0 e as fixtures do domínio (`testFixtures(project(":core-domain"))`). Em `src/test`, sem aparelho. Desde a SPEC-022, os instrumentados em `src/androidTest`: `androidx.test:runner` 1.7.0, `androidx.test.ext:junit` 1.3.0, JUnit 4, `hilt-android-testing` (com `kspAndroidTest(hilt-compiler)`) e `kotlinx-coroutines-test`; desde a SPEC-030, o Compose BOM, o `ui-test-junit4` e o `espresso-core` 3.7.0 (o 3.5.0 que o `ui-test-junit4` traz chama `InputManager.getInstance`, que não existe mais na API 37).
 - **applicationId e namespace:** `io.github.valossa515.tapguard` · minSdk 26 · targetSdk 36 · **compileSdk 37** (ADR-013).
 
 ## Estrutura
@@ -18,19 +18,20 @@ Pacote base `io.github.valossa515.tapguard`:
 
 | Pacote | Conteúdo |
 |--------|----------|
-| raiz | `MainActivity`: única Activity exportada; só chama `TapGuardTheme { TapGuardNavHost() }` |
+| raiz | `MainActivity` (`@AndroidEntryPoint` desde a SPEC-030): única Activity exportada; só chama `TapGuardTheme { Surface { TapGuardNavHost() } }` |
 | `di` | Hilt da detecção (SPEC-018): `DispatcherQualifiers.kt` (`@IoDispatcher`, `@DefaultDispatcher`), `DispatchersModule`, `ClockModule`, `InventoryModule` e `DetectionModule` (seção Hilt) |
-| `navigation` | `Routes.kt` (rotas `@Serializable`, uma por tela) e `TapGuardNavHost.kt` (o grafo; único lugar que conhece o `NavController`) |
+| `navigation` | `Routes.kt` (rotas `@Serializable`, uma por tela) e `TapGuardNavHost.kt` (o grafo; único lugar que conhece o `NavController`). O parâmetro `homeScreen` desenha a T2; o padrão é a `HomeScreen` com estado, com o único `hiltViewModel()` do app (SPEC-030) |
 | `ui/theme` | `Color.kt` (paleta fixa, inclusive as cores dos níveis) e `Theme.kt` (`TapGuardTheme`: segue claro/escuro do sistema, sem cores dinâmicas; fornece o modo em uso por `LocalTapGuardDarkTheme`) |
-| `ui/components` | `RiskLevelUi` (`GREEN`, `YELLOW`, `RED`), `riskLevelColors` (função pura) e `RiskLevelIndicator(level, modifier)` (cor + ícone + frase, no modo do `TapGuardTheme` em volta) |
-| `ui/<tela>` | um `{Feature}Screen` por tela: `onboarding`, `home`, `scanresult`, `appdetail`, `cardtestintro`, `cardtestreading`, `emergency`, `settings`, `alerthistory` |
+| `ui/components` | `RiskLevelUi` (`GREEN`, `YELLOW`, `RED`) e `RiskLevel.toUi()` (um para um, SPEC-030), `riskLevelColors` (função pura) e `RiskLevelIndicator(level, modifier)` (cor + ícone + frase, no modo do `TapGuardTheme` em volta) |
+| `ui/home` | T2 (SPEC-030): `HomeScreen` com estado (`hiltViewModel()` e `collectAsStateWithLifecycle`), `HomeContent` sem estado, `HomeViewModel`, `HomeUiState` e `HomeSummary`, `HomeNavigation` (as quatro saídas) e `lastScanLabel` (hoje, ontem ou a data) |
+| `ui/<tela>` | um `{Feature}Screen` vazio por tela: `onboarding`, `scanresult`, `appdetail`, `cardtestintro`, `cardtestreading`, `emergency`, `settings`, `alerthistory` |
 
 ### Navegação provisória (especificação, seção 10)
 
 | Tela | Rota | Sai para |
 |------|------|----------|
 | T1 Boas-vindas | `OnboardingRoute` | T2 (a T1 sai da pilha) |
-| T2 Início | `HomeRoute` | T3, T5, T7, T8 |
+| T2 Início | `HomeRoute` | T3 (por "Ver apps", só com resultado), T5, T7, T8; "Verificar agora" só varre |
 | T3 Resultado | `ScanResultRoute` | T4 |
 | T4 Detalhe do app | `AppDetailRoute(packageName)` | — |
 | T5 Teste do cartão: explicação | `CardTestIntroRoute` | T6 |
@@ -51,10 +52,16 @@ O app começa sempre na T1, sem persistência. A T3 e a T9 abrem a T4 com o paco
 
 Cada par fundo/texto tem contraste AA (4,5:1) ou melhor, em claro e escuro.
 
+### T2 Início (SPEC-030, ADR-025)
+
+- **Estados:** `Loading` (progresso descrito como "Carregando"), `Empty` ("Ainda não verificamos seu aparelho"), `Content` (semáforo, contagens, data e "Ver apps") e `Error` ("Não conseguimos verificar seu aparelho agora. Tente de novo.", com o resultado anterior quando a falha foi da varredura). Durante a varredura, "Verificando seu aparelho…" aparece por cima do que já está na tela, e "Verificar agora" fica desativado.
+- **Contagens:** vermelho e amarelo sempre, com a frase de zero ("Nenhum app…"); a linha verde some no zero; `plurals` com `one` e `other`.
+- **Varredura:** `APP_OPEN` uma vez por ViewModel (não na rotação nem na volta de outra tela) e `MANUAL` pelo botão, uma por vez. Só as falhas conhecidas viram erro; o cancelamento é relançado.
+- **Testes sem Hilt:** `HomeContentTest` (os quatro estados, o semáforo, as contagens e o modo escuro, no Robolectric), `HomeViewModelTest` (JUnit 4 com falsos à mão), `LastScanLabelTest`, `RiskLevelUiTest` e o `TapGuardNavHostTest`, que abre uma `ComponentActivity` com uma T2 falsa pelo parâmetro `homeScreen`: nenhum teste do Robolectric abre a `MainActivity` nem roda varredura. O Hilt só entra no instrumentado (`HomeScreenTest`).
+
 ## Provisórios
 
 - **Nome exibido "Tap Guard"** e **ícone de escudo**: o nome em português é decisão em aberto (especificação, seção 13).
-- `RiskLevelUi`: tipo do app até o `RiskLevel` do domínio (SPEC-010).
 - Rótulos de botão que não estão na especificação, marcados como provisórios no `strings.xml`.
 
 ## Ícones
@@ -122,6 +129,7 @@ Nada sai do aparelho por backup (RNF-01):
   - a primeira varredura em até 5 s.
 
   O log tem só contagens e tempos.
+- **`HomeScreenTest` (SPEC-030, `ui/home`):** a `MainActivity` com o grafo real do Hilt. Passa a T1, espera até 60 s a varredura da abertura terminar e confere a T2 com "hoje" na data e o semáforo não verde com as iscas esperadas; "Ver apps" leva à T3.
 - **Ajudante `DecoyScan.kt`:** acha a isca, aplica a regra "contém e nunca" e roda comandos pelo shell da instrumentação.
 - **Argumento `decoys`:** variantes esperadas, separadas por vírgula. Ausente: as cinco. Variante fora do argumento: ignorada com o motivo. Esperada e não instalada: falha. Nome desconhecido: falha.
 - **Como rodar:** `bash .github/scripts/ponta-a-ponta.sh montar` e `... rodar [variantes] [testes]`, com `INSTALAR=0` para não reinstalar as iscas (runbook › How to Test). O job "Ponta a ponta" do CI roda o mesmo script nas APIs 26, 31 e 34; o roteiro do aparelho está no runbook › "Teste ponta a ponta no aparelho (SPEC-022)".
@@ -131,7 +139,7 @@ Nada sai do aparelho por backup (RNF-01):
 
 ```bash
 ./gradlew :app:build
-./gradlew :app:testDebugUnitTest   # navegação, níveis, tema, cores, manifesto, grafo do Hilt e varredura ponta a ponta (Robolectric)
+./gradlew :app:testDebugUnitTest   # T2 (HomeContent e HomeViewModel), navegação sem Hilt, níveis, tema, cores, manifesto, grafo do Hilt e varredura ponta a ponta (Robolectric)
 ./gradlew :app:assembleDebug
 ./gradlew :app:installDebug        # instala no aparelho ou emulador conectado
 bash .github/scripts/ponta-a-ponta.sh montar && bash .github/scripts/ponta-a-ponta.sh rodar   # instrumentados com as iscas

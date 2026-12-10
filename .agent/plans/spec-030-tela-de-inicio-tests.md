@@ -371,3 +371,104 @@ O mesmo protocolo do BATCH-03, rodando o `HomeContentTest` e o `RiskLevelUiTest`
 - o carregamento sem descrição: M5.
 
 **Não mutado, com o motivo:** as cores de cada nível. O `RiskLevelIndicatorTest` já as confere nos dois modos; a T2 confere o modo escuro num estado só (M10).
+
+## BATCH-05 — Ligação da T2 (`HomeScreen` com estado e navegação)
+
+### Escopo
+
+A `HomeScreen` com estado (`hiltViewModel()` e `collectAsStateWithLifecycle`, chamando o `HomeContent`), o `@AndroidEntryPoint` na `MainActivity`, o parâmetro `homeScreen` do `TapGuardNavHost` (o padrão é o único `hiltViewModel()` do app) e a remoção da `HomeScreen` antiga com os botões duplicados. "Verificar agora" deixa de navegar; a T3 abre por "Ver apps".
+
+Ficam de fora (`excluded`): a `HomeScreen` com estado no Robolectric. Só o instrumentado a cobre, para nenhuma varredura rodar em teste de tela ou de navegação.
+
+### Navegação (Robolectric Compose, sem Hilt) — `TapGuardNavHostTest`
+
+**Infraestrutura:**
+- Robolectric `@Config(sdk = [36])` e `createEmptyComposeRule` do `v2`.
+- Uma `ComponentActivity` simples, sem `@AndroidEntryPoint`, com `TapGuardTheme { TapGuardNavHost(homeScreen = t2Falsa) }`. Deixa de abrir a `MainActivity`.
+- **T2 falsa:** `HomeContent` com um `Content` fixo (amarelo; 0, 1 e 4; "hoje às 14:32"), a navegação recebida do `NavHost` e um `onScanNowClick` que só conta os toques. Sem ViewModel e sem `ScanDevice`. Se o `NavHost` ignorasse o `homeScreen`, o `hiltViewModel()` do padrão quebraria nesta Activity sem Hilt.
+- Os cliques da T2 usam `performScrollTo()`, porque a coluna rola. Voltar e fechar continuam conferidos por `activity.isFinishing`.
+- Os textos vêm do `getString` da Activity, como antes. O texto da data da T2 falsa é escrito à mão.
+
+| # | Caso | Esperado | Cenário do contrato |
+| --- | --- | --- | --- |
+| 1 | Abertura | T1 | `existing-edges-still-work` |
+| 2 | T1 → "Começar" | T2, e a data da T2 falsa ("Última verificação: hoje às 14:32") | `no-view-model-nor-scan-in-navigation-test` |
+| 3 | "Testar meu cartão" | T5 (explicação) | `home-fake-goes-to-card-test-emergency-settings` |
+| 4 | "Acho que caí em um golpe" | T7 | `home-fake-goes-to-card-test-emergency-settings` |
+| 5 | "Configurações" | T8 com "Histórico de alertas" | `home-fake-goes-to-card-test-emergency-settings` |
+| 6 | **"Ver apps"** | **T3** | `see-apps-goes-to-scan-result` |
+| 7 | **"Verificar agora"** | Continua na T2, sem a T3; o lambda da T2 falsa contou um toque | `no-view-model-nor-scan-in-navigation-test` |
+| 8 | T3 → app provisório | T4 com o pacote provisório | `existing-edges-still-work` |
+| 9 | T5 → "Continuar" | T6 | `existing-edges-still-work` |
+| 10 | T8 → histórico → alerta | T9 e depois T4 com o pacote provisório | `existing-edges-still-work` |
+| 11 | Voltar na T2 | A Activity fecha | `back-on-home-finishes-activity` |
+| 12 | T6 → "Voltar ao início" e voltar | A T2 que já estava na pilha; voltar fecha a Activity | `back-on-home-finishes-activity` |
+
+### Instrumentado (Hilt) — `HomeScreenTest`
+
+**Infraestrutura:**
+- `app/src/androidTest/.../ui/home`, nomes em camelCase, com o `HiltTestRunner` que já existe.
+- `@HiltAndroidTest`, `HiltAndroidRule` (`order = 0`) e `createAndroidComposeRule<MainActivity>()` (`order = 1`), com o `platform(compose-bom)` e o `ui-test-junit4` no `androidTest`.
+- Entra sozinho no `connectedDebugAndroidTest` do `ponta-a-ponta.sh`, porque o `notClass` só exclui o `DeviceScanTest`.
+- **Espera:** clica em "Começar" e espera até 60 s (`waitUntil`) o "Verificando seu aparelho…" sumir e o "Ver apps" aparecer. O banco pode ter varreduras do `DecoyScanTest`, mas a espera é pela varredura da abertura.
+- **Iscas esperadas:** pelo argumento `decoys` (`decoysArgument()` do `DecoyScan.kt`). Sem o argumento, as cinco variantes são esperadas, como no `DecoyScanTest`. Por isso o semáforo nunca pode ser verde: toda isca é pelo menos amarela.
+
+| # | Caso | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | `homeShowsContentFromAppOpenScanAndIsNotGreenWithDecoys` | "Última verificação: hoje às" na T2; sem a frase e o ícone verdes; a frase vermelha ou a amarela presente, com uma mensagem que nomeia as iscas esperadas | AC-021 |
+| 2 | `seeAppsOpensScanResult` | "Ver apps" leva à T3 ("Resultado") | AC-021 |
+
+### Conferência por mutação planejada (nenhuma commitada)
+
+**Robolectric:** o mesmo protocolo dos batches anteriores, rodando o `TapGuardNavHostTest`.
+
+**Instrumentado:** `bash .github/scripts/ponta-a-ponta.sh rodar nfcOnly HomeScreenTest` no emulador `Medium_Phone_API_37.0`, nunca no A54. A cada rodada:
+- apaga `app/build/outputs/androidTest-results/connected`;
+- exige um XML mais novo que o início da rodada;
+- conta só `failure`/`error`;
+- devolve o arquivo num `finally`.
+
+As três pedidas pelo usuário são M1 a M3.
+
+| # | Mutação | Arquivo | Deve cair em |
+| --- | --- | --- | --- |
+| M1 | **Uma saída da T2 levando à rota errada** (cartão → `EmergencyRoute`) | `TapGuardNavHost.kt` | Robolectric 3 e 9 |
+| M2 | **`homeScreen` ignorado pelo `NavHost`** (chama a `HomeScreen` com estado direto) | `TapGuardNavHost.kt` | Robolectric: todos os que passam pela T2 |
+| M3 | **Instrumentado aceitando o semáforo verde** (semáforo sempre verde no `HomeContent`) | `HomeScreen.kt` | Instrumentado 1 |
+| M4 | "Ver apps" leva às configurações | `TapGuardNavHost.kt` | Robolectric 6 e 8 |
+| M5 | Configurações levam à emergência | `TapGuardNavHost.kt` | Robolectric 5 e 10 |
+| M6 | A T1 fica na pilha (sem o `popUpTo`) | `TapGuardNavHost.kt` | Robolectric 11 e 12 |
+| M7 | `MainActivity` sem `@AndroidEntryPoint` | `MainActivity.kt` | Instrumentado 1 e 2 |
+
+**Não mutado, com o motivo:** o repasse do "Verificar agora" da `HomeScreen` ao `HomeViewModel`. O contrato não tem teste automático do toque com o ViewModel real: o `HomeViewModelTest` cobre o `onScanNowClick()`, o `HomeContentTest` cobre o lambda, e a ligação entre os dois fica na rodada manual do A54 ("Verificar agora" com o app aberto). Uma mutação ali sobreviveria a todos os testes automáticos.
+
+### Resultados do BATCH-05 — 2026-12-10
+
+- **`TapGuardNavHostTest`:** 12 testes, todos passando, sem Hilt e sem a `MainActivity`. Nenhum teste só no CI.
+- **`HomeScreenTest`:** 2 testes, os dois passando no emulador `Medium_Phone_API_37.0` (API 37), com a `nfcOnly` instalada (`ponta-a-ponta.sh rodar nfcOnly io.github.valossa515.tapguard.ui.home.HomeScreenTest`). O CI roda o mesmo teste nas APIs 26, 31 e 34, com as cinco iscas.
+- **Espresso na API 37:** a primeira rodada falhou nos dois casos com `NoSuchMethodException: android.hardware.input.InputManager.getInstance`. O `ui-test-junit4` traz o `espresso-core` 3.5.0 por transitividade, e ele chama esse método por reflexão; a API 37 não o tem mais. O `espresso-core` 3.7.0 (última estável no Maven do Google, da família do runner 1.7.0) entrou no `androidTest` pela emenda 1.6 do contrato, e a rodada seguinte passou.
+- **Nome da classe no script:** o `ponta-a-ponta.sh` põe o pacote `...tapguard.scan` em nome sem ponto. O `HomeScreenTest` fica em `ui.home`, então passa pelo nome completo.
+
+### Conferência por mutação do BATCH-05 (nenhuma commitada)
+
+**Como rodou:** script no scratchpad, fora do repositório.
+- Uma rodada de controle de cada conjunto antes das mutações: 12 testes do `TapGuardNavHostTest` e 2 do `HomeScreenTest`, nenhuma falha.
+- O Robolectric seguiu o protocolo dos batches anteriores.
+- O instrumentado rodou com `INSTALAR=0 … rodar nfcOnly io.github.valossa515.tapguard.ui.home.HomeScreenTest` no emulador, nunca no A54. A cada rodada, apagava os XML de `app/build/outputs/androidTest-results/connected/debug`, exigia um XML mais novo que o início e contava só `failure`/`error`.
+- O diff de cada mutação foi mostrado, e o arquivo voltava ao original num `finally`.
+
+**Depois:** `git status` só com as docs do batch, que estavam sendo escritas.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M1 | **Saída da T2 para a rota errada** (cartão → `EmergencyRoute`) | Pega | cartão (3); T5 → T6 (9); T6 volta à T2 (12) |
+| M2 | **`homeScreen` ignorado pelo `NavHost`** | Pega | 11 de 12 (só a abertura na T1 passa) |
+| M3 | **Instrumentado aceitando o semáforo verde** (semáforo sempre verde) | Pega | instrumentado 1 (`assertDoesNotExist` da frase verde) |
+| M4 | "Ver apps" leva às configurações | Pega | "Ver apps" (6); T3 → T4 (8) |
+| M5 | Configurações levam à emergência | Pega | configurações (5); T8 → T9 → T4 (10) |
+| M6 | A T1 fica na pilha (sem o `popUpTo`) | Pega | voltar na T2 (11); T6 volta à T2 e voltar (12) |
+| M7 | `MainActivity` sem `@AndroidEntryPoint` | Pega | instrumentado 1 e 2 |
+
+**Nenhuma sobreviveu.** M1 a M3 são as pedidas pelo usuário.
+
+**M2 e M7 caem por exceção, não por asserção.** O Hilt lança "Given component holder class … does not implement interface dagger.hilt.internal.GeneratedComponentManager" quando o `hiltViewModel()` roda numa Activity sem Hilt. É a falha que esses testes existem para mostrar, e ela acontece na execução, não na compilação.
