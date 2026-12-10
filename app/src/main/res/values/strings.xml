@@ -34,6 +34,23 @@
     <string name="home_last_scan_yesterday">Última verificação: ontem às %1$s</string>
     <string name="home_last_scan_on_date">Última verificação: em %1$s às %2$s</string>
     <string name="home_see_apps">Ver apps</string>
+    <string name="home_loading_description">Carregando</string>
+
+    <!-- Contagens da T2 (SPEC-030): o zero é uma string à parte, porque o pt-BR não usa a categoria zero; a linha verde some com zero. -->
+    <string name="home_count_red_zero">Nenhum app com perfil de golpe</string>
+    <plurals name="home_count_red">
+        <item quantity="one">%d app com perfil de golpe</item>
+        <item quantity="other">%d apps com perfil de golpe</item>
+    </plurals>
+    <string name="home_count_yellow_zero">Nenhum app merece atenção</string>
+    <plurals name="home_count_yellow">
+        <item quantity="one">%d app merece atenção</item>
+        <item quantity="other">%d apps merecem atenção</item>
+    </plurals>
+    <plurals name="home_count_green">
+        <item quantity="one">%d app sem nada suspeito</item>
+        <item quantity="other">%d apps sem nada suspeito</item>
+    </plurals>
 
     <!-- Provisórios: rótulos e itens que existem só para a navegação desta etapa. -->
     <string name="home_settings">Configurações</string>
