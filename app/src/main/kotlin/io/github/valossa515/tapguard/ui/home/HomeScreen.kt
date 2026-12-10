@@ -15,6 +15,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -22,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.valossa515.tapguard.R
 import io.github.valossa515.tapguard.ui.components.RiskLevelIndicator
 import io.github.valossa515.tapguard.ui.components.toUi
@@ -56,6 +59,26 @@ fun HomeScreen(
             Text(text = stringResource(id = R.string.home_settings))
         }
     }
+}
+
+/**
+ * T2 Início com estado (SPEC-030): liga o [HomeViewModel] ao [HomeContent]. O `hiltViewModel()` daqui
+ * é o único do app e só roda pelo padrão do `homeScreen` do `TapGuardNavHost`: os testes de navegação
+ * passam uma T2 falsa, sem ViewModel e sem varredura.
+ */
+@Composable
+fun HomeScreen(
+    navigation: HomeNavigation,
+    modifier: Modifier = Modifier,
+    viewModel: HomeViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    HomeContent(
+        uiState = uiState,
+        onScanNowClick = viewModel::onScanNowClick,
+        navigation = navigation,
+        modifier = modifier,
+    )
 }
 
 /**
