@@ -309,6 +309,12 @@ Cada batch compila e passa no `./gradlew build` sozinho. O ViewModel e a tela fi
   - no `androidTest`, o Compose BOM, o `ui-test-junit4` e o `espresso-core` 3.7.0 (emenda 1.6 do contrato).
 - **Testes:** `TapGuardNavHostTest`: 12 testes, sem Hilt e sem a `MainActivity`. `HomeScreenTest` instrumentado: 2 testes, no emulador da API 37 com a `nfcOnly`. Nenhum teste só no CI.
 - **Mutações:** as 7 caíram, com controle antes e resultados novos exigidos (plano de testes). M1 a M3 são as pedidas pelo usuário. As do instrumentado rodaram no emulador, nunca no A54.
+- **A54 (pedido do usuário antes do PR; só o app, sem isca):**
+  - **Primeira abertura:** varredura de 1.110 ms com 110 apps, e a T2 em conteúdo com o semáforo vermelho, 1, 12 e 97 e "hoje às 12:27".
+  - **"Verificar agora":** mostrou "Verificando seu aparelho…" por cima do resultado, com o botão desativado; no fim, "hoje às 12:28".
+  - **O vermelho não é isca:** um app de usuário instalado fora da loja, com S1, S2, S5 e S6 (score 65), o perfil que a §5 marca. Marcar como confiável é da SPEC-033.
+  - **Observação:** durante a varredura, o indicador entra entre "Ver apps" e "Verificar agora" e empurra os botões de baixo, inclusive o que acabou de ser tocado. Não muda nenhum critério de aceite; fica para o usuário decidir se vira ajuste numa spec seguinte.
+  - O registro completo está no runbook (T2 no aparelho).
 - **Tamanho real:** 221 linhas adicionadas e 55 removidas (42 de código e build e 179 de testes adicionadas, sem Markdown nem artefatos do SDD), contra ~250 estimadas (40 + 165 + 41 de margem). É 10% acima e abaixo de 500.
   - O código ficou na estimativa: 42 contra 40, e a `HomeScreen` antiga saiu (31 linhas removidas no código).
   - O `TapGuardNavHostTest` foi reescrito: 96 linhas adicionadas e 24 removidas, contra ±65. A T2 falsa, o `setUp` com a `ComponentActivity` e o clique com rolagem na T2 não estavam na conta.

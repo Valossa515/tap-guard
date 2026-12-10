@@ -220,6 +220,15 @@ Verificações automáticas de privacidade **(planned)**:
 3. Toque em "Verificar agora": o botão fica desativado durante a varredura, e a hora da data muda.
 4. Desinstale no fim (`$ADB uninstall io.github.valossa515.tapguard`).
 
+**Registro (2026-12-10, A54, Android 17, depuração por Wi-Fi, só o app, sem isca e sem nenhum pacote `tapguard` antes):**
+
+| Passo | Real |
+| --- | --- |
+| Primeira abertura | T1 no modo escuro. Depois de "Começar", o progresso do carregamento e, na varredura da abertura (1.110 ms, 110 apps), a T2 em conteúdo: **semáforo vermelho** ("Encontramos um app com perfil de golpe. Veja o que fazer.", ícone "Nível vermelho"), "1 app com perfil de golpe", "12 apps merecem atenção", "97 apps sem nada suspeito", "Última verificação: hoje às 12:27" e "Ver apps" |
+| "Verificar agora" | O resultado anterior continua, com "Verificando seu aparelho…" e o progresso, e o botão fica desativado. No fim, a mesma contagem e "hoje às 12:28". Varreduras manuais de 323 e 371 ms |
+| O vermelho | Não é isca: um app de usuário instalado fora da loja, com a permissão `NFC` e sobreposição declaradas e atualizado há menos de 7 dias (S1, S2, S5 e S6, score 65). É o perfil que as regras da §5 marcam como vermelho (S1 com S2 não tem o limite de 59). O nome fica fora do repositório. Marcar como confiável é da SPEC-033 |
+| Fim | `adb uninstall`; nenhum pacote `tapguard` |
+
 Com as iscas do roteiro acima, nunca a `full`, o `HomeScreenTest` roda pelo script: `INSTALAR=0 bash .github/scripts/ponta-a-ponta.sh rodar nfcOnly,hce,hceDisabled,lookalike io.github.valossa515.tapguard.ui.home.HomeScreenTest`.
 
 ## Build and Release
