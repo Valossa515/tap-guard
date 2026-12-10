@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import dagger.hilt.android.AndroidEntryPoint
 import io.github.valossa515.tapguard.navigation.TapGuardNavHost
 import io.github.valossa515.tapguard.ui.theme.TapGuardTheme
 
+/** Única Activity do app; `@AndroidEntryPoint` para o `hiltViewModel()` da T2 (SPEC-030). */
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

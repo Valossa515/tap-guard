@@ -30,6 +30,7 @@
   - **CI:** o job "Ponta a ponta" roda nas APIs 26, 31 e 34, mas ainda não é obrigatório.
   - **A54 (Android 17):** tudo verde. A primeira varredura levou 1,1 s com 109 apps, e o Play Protect não sinalizou as iscas.
   - **Roteiro manual** no runbook. A matriz e as divergências estão no plano da SPEC-022.
+- **Tela de início (SPEC-030 concluída; primeira spec da Etapa 3):** a T2 mostra o semáforo da última varredura salva (o pior nível, com cor, ícone e a frase da §10), as contagens por nível e a data da última verificação, nos quatro estados (carregando, primeira vez, conteúdo e erro). O app varre ao abrir, uma vez por ViewModel, e por "Verificar agora", uma por vez. "Ver apps" leva à T3, ainda vazia; cartão e emergência aparecem sempre. A leitura é observada pelo `ScanSummaryRepository` do `core-data`, e o resumo com a regra do pior nível fica no `core-domain` (ADR-025). Teste instrumentado da T2 no job "Ponta a ponta".
 - **Motor de score (SPEC-017):** `WeightedRiskScorer` soma os pesos de `RiskScoreConfig` (único arquivo de configuração), limita a 100 e aplica as regras 2 a 4; a regra 2 só troca o nível. A regra dos apps de clonagem fica no coletor de S1, na SPEC-019 (#73), antes da SPEC-018 (ADR-022).
 - **Runtime version:** Android 8.0 (API 26) ou superior; compileSdk 37 e targetSdk 36 (separados desde a SPEC-003, ADR-013). Kotlin 2.4.21, AGP 9.3.3 (Kotlin embutido nos módulos Android), JDK 21 (toolchain, daemon do Gradle e CI).
 

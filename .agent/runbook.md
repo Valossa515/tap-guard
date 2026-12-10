@@ -145,7 +145,9 @@ ANDROID_SERIAL=emulator-5554 bash .github/scripts/ponta-a-ponta.sh rodar   # com
 # logcat de cada teste (tag TapGuardE2E: instalador, sinais, score e nível de cada isca):
 #   app/build/outputs/androidTest-results/connected/debug/<aparelho>/logcat-*.txt
 # depois: desinstale as iscas no mesmo dia (adb uninstall io.github.valossa515.tapguard.decoy.<pacote>)
-# Compose UI: TODO: no code yet
+# T2 (SPEC-030): HomeContentTest, HomeViewModelTest e TapGuardNavHostTest rodam no testDebugUnitTest, sem Hilt;
+# o HomeScreenTest instrumentado entra sozinho no rodar acima. Sozinho, pelo nome completo (fora do pacote scan):
+bash .github/scripts/ponta-a-ponta.sh rodar nfcOnly io.github.valossa515.tapguard.ui.home.HomeScreenTest
 
 # lint
 ./gradlew ktlintCheck detekt
@@ -208,6 +210,27 @@ Mutações que só o aparelho mostra (C-20 e C-21) estão no plano de testes da 
 Verificações automáticas de privacidade **(planned)**:
 - Teste que falha se o manifesto final declarar `INTERNET`.
 - Teste que procura o número completo do cartão sintético em banco, preferências e logs depois de uma leitura.
+
+### T2 no aparelho (SPEC-030)
+
+**Só o app, sem isca.** Siga os cuidados do roteiro acima: só o A54 no `$ADB devices` e `ANDROID_SERIAL`.
+
+1. `./gradlew :app:installDebug`.
+2. Abra o app, passe a T1 e anote o que a T2 mostra na primeira abertura: o indicador "Verificando seu aparelho…" e depois o semáforo, as contagens e "Última verificação: hoje às HH:mm".
+3. Toque em "Verificar agora": o botão fica desativado durante a varredura, e a hora da data muda.
+4. Desinstale no fim (`$ADB uninstall io.github.valossa515.tapguard`).
+
+**Registro (2026-12-10, A54, Android 17, depuração por Wi-Fi, só o app, sem isca e sem nenhum pacote `tapguard` antes):**
+
+| Passo | Real |
+| --- | --- |
+| Primeira abertura | T1 no modo escuro. Depois de "Começar", o progresso do carregamento e, na varredura da abertura (1.110 ms, 110 apps), a T2 em conteúdo: **semáforo vermelho** ("Encontramos um app com perfil de golpe. Veja o que fazer.", ícone "Nível vermelho"), "1 app com perfil de golpe", "12 apps merecem atenção", "97 apps sem nada suspeito", "Última verificação: hoje às 12:27" e "Ver apps" |
+| "Verificar agora" | O resultado anterior continua, com "Verificando seu aparelho…" e o progresso, e o botão fica desativado. No fim, a mesma contagem e "hoje às 12:28". Varreduras manuais de 323 e 371 ms |
+| O vermelho | Não é isca: um app de usuário instalado fora da loja, com a permissão `NFC` e sobreposição declaradas e atualizado há menos de 7 dias (S1, S2, S5 e S6, score 65). É o perfil que as regras da §5 marcam como vermelho (S1 com S2 não tem o limite de 59). É um falso positivo, e virou a issue #94 (calibrar a regra 4). O nome fica fora do repositório. Marcar como confiável é da SPEC-033 |
+| Deslocamento | Durante a varredura, o indicador entra entre "Ver apps" e "Verificar agora" e empurra os botões de baixo. Fica para a SPEC-031 ou a SPEC-070 |
+| Fim | `adb uninstall`; nenhum pacote `tapguard` |
+
+Com as iscas do roteiro acima, nunca a `full`, o `HomeScreenTest` roda pelo script: `INSTALAR=0 bash .github/scripts/ponta-a-ponta.sh rodar nfcOnly,hce,hceDisabled,lookalike io.github.valossa515.tapguard.ui.home.HomeScreenTest`.
 
 ## Build and Release
 ```bash
