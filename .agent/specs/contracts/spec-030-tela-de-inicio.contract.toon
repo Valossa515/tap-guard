@@ -11,11 +11,12 @@
 # Emenda 1.3 (2026-12-08; review do BATCH-02): no HomeViewModel o estado sai de Running num finally sempre (tambem no cancelamento; o cancelamento continua relancado e nao incrementa readAttempts); o cenario cancellation-never-becomes-error-AC-016 passa a esperar isScanning = false
 # Emenda 1.4 (2026-12-08; decisao do usuario antes do BATCH-03): cinco batches; HomeContent dividido em BATCH-03 (estrutura com os quatro estados e espaco reservado explicito para semaforo e contagens) e BATCH-04 (semaforo e contagens no espaco reservado; toUi; plurals); o antigo BATCH-04 vira BATCH-05; HomeContentTest em duas entradas (os testes do BATCH-03 nao conferem nada que o BATCH-04 muda); estimativa 1670 (390 e 440 e 330 e 260 e 250)
 # Emenda 1.5 (2026-12-10; nota do usuario depois do review do BATCH-03): no BATCH-04 o indicador de progresso do Loading ganha a descricao para o leitor de tela home_loading_description (Carregando) em strings.xml; cenario loading-progress-has-description-AC-011 no HomeContentTest (sem ele a mutacao do carregamento sem descricao sobreviveria)
+# Emenda 1.6 (2026-12-10; BATCH-05): androidTestImplementation de androidx.test.espresso:espresso-core 3.7.0 (catalogo espressoCore); o ui-test-junit4 traz o espresso-core 3.5.0 por transitividade, e ele chama InputManager.getInstance por reflexao, que nao existe mais na API 37 (NoSuchMethodException no HomeScreenTest no emulador da API 37); 3.7.0 e a ultima estavel no Maven do Google em 2026-12-10 e e da mesma familia do runner 1.7.0 e do core 1.7.0; so no androidTest
 # Cada linha diz o batch
 
 contract:
   feature-ref: FT-030
-  version: 1.5
+  version: 1.6
 
 layers:
   core-domain-model:
@@ -34,10 +35,10 @@ layers:
       app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeUiState.kt,create,BATCH-02: sealed interface HomeUiState com data object Loading e data class Empty(isScanning: Boolean) e Content(summary: HomeSummary; isScanning: Boolean) e Error(previous: HomeSummary?); data class HomeSummary(level: RiskLevel; redCount: Int; yellowCount: Int; greenCount: Int; lastScan: LastScanLabel)
       app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeViewModel.kt,create,BATCH-02: @HiltViewModel class HomeViewModel @Inject constructor(scanDevice: ScanDevice; summaries: ScanSummaryRepository; clock: Clock; zone: Provider<ZoneId>) : ViewModel; MutableStateFlow do enum privado ScanStatus (Idle Running Failed); readAttempts MutableStateFlow(0) com flatMapLatest (OptIn ExperimentalCoroutinesApi) para observeLatest mapeado para Read.Loaded e .catch que emite Read.Failed so quando isExpectedFailure e relanca o resto; uiState = combine(...).stateIn(viewModelScope; WhileSubscribed(5_000); Loading) pela tabela do documento de arquitetura com lastScanLabel(finishedAt; clock.instant(); zone.get()) a cada estado; init startScan(APP_OPEN); fun onScanNowClick() chama startScan(MANUAL); startScan ignora se scanJob ativo e no fim de cada varredura incrementa readAttempts (nova assinatura; emenda 1.2); o estado sai de Running num finally sempre (emenda 1.3); runScan = runCatching { scanDevice(trigger) }.fold(Finished; Failed se isExpectedFailure senao throw); private fun Throwable.isExpectedFailure() = this !is CancellationException && (SecurityException ou android.database.SQLException importada de android.database e nunca java.sql ou IllegalStateException ou IllegalArgumentException); unico lugar com captura na spec; sem log; KDoc com abertura e uma por vez e erro
       app/src/main/kotlin/io/github/valossa515/tapguard/di/ClockModule.kt,modify,BATCH-02: @Provides fun provideZoneId(): ZoneId = ZoneId.systemDefault() sem escopo; KDoc: o ViewModel le por Provider a cada estado para seguir a troca de fuso
-      gradle/libs.versions.toml,modify,BATCH-02: versoes lifecycle = 2.11.1 e hiltAndroidx = 1.4.0; bibliotecas androidx-lifecycle-viewmodel-compose e androidx-lifecycle-runtime-compose (version.ref lifecycle) e androidx-hilt-lifecycle-viewmodel-compose (version.ref hiltAndroidx)
+      gradle/libs.versions.toml,modify,BATCH-02: versoes lifecycle = 2.11.1 e hiltAndroidx = 1.4.0; bibliotecas androidx-lifecycle-viewmodel-compose e androidx-lifecycle-runtime-compose (version.ref lifecycle) e androidx-hilt-lifecycle-viewmodel-compose (version.ref hiltAndroidx); BATCH-05: versao espressoCore = 3.7.0 e biblioteca androidx-test-espresso-core (emenda 1.6)
   app-ui:
     files[6]{path,action,description}:
-      app/build.gradle.kts,modify,BATCH-02: implementation das tres bibliotecas novas; BATCH-05: androidTestImplementation(platform(libs.androidx.compose.bom)) e androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+      app/build.gradle.kts,modify,BATCH-02: implementation das tres bibliotecas novas; BATCH-05: androidTestImplementation(platform(libs.androidx.compose.bom)) e androidTestImplementation(libs.androidx.compose.ui.test.junit4) e androidTestImplementation(libs.androidx.test.espresso.core) (emenda 1.6)
       app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeNavigation.kt,create,BATCH-03: data class HomeNavigation(onTestCardClick: () -> Unit; onEmergencyClick: () -> Unit; onSettingsClick: () -> Unit; onSeeAppsClick: () -> Unit)
       app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeScreen.kt,modify,BATCH-03: HomeContent(uiState; onScanNowClick; navigation; modifier) sem estado com Column rolavel: titulo; por estado Loading (indicador de progresso sem semaforo) ou Empty (Ainda nao verificamos seu aparelho) ou Content (espaco reservado do resumo e data e Ver apps) ou Error (mensagem e com o anterior o espaco reservado e a data; sem Ver apps); espaco reservado explicito (composable privado sem desenho com KDoc que o BATCH-04 preenche); indicador Verificando seu aparelho com texto quando isScanning; Verificar agora com enabled = !isScanning; Testar meu cartao e Acho que cai em um golpe e Configuracoes sempre; textos so por stringResource; a HomeScreen atual com lambdas continua para o TapGuardNavHost ate o BATCH-05; BATCH-04: o espaco reservado vira RiskLevelIndicator(summary.level.toUi()) e as contagens (vermelho e amarelo sempre com zero pela string propria; verde so maior que zero; pluralStringResource); o progresso do Loading com contentDescription home_loading_description (emenda 1.5); BATCH-05: HomeScreen(navigation; modifier; viewModel: HomeViewModel = hiltViewModel()) com collectAsStateWithLifecycle e HomeContent
       app/src/main/kotlin/io/github/valossa515/tapguard/ui/components/RiskLevelUi.kt,modify,BATCH-04: fun RiskLevel.toUi(): RiskLevelUi com when exaustivo; KDoc sem provisorio
@@ -78,10 +79,11 @@ dependencies:
     kotlinx-coroutines-core 1.11.0 (catalogo; ja api do core-detection)
     java.time Clock e Instant e ZoneId e LocalDate e DateTimeFormatter (JDK; API 26)
     Hilt 2.60.1 e KSP (plugins ja aplicados)
-  introduces[3]:
+  introduces[4]:
     androidx.lifecycle:lifecycle-viewmodel-compose 2.11.1 (app; viewModelScope e ViewModel com Compose)
     androidx.lifecycle:lifecycle-runtime-compose 2.11.1 (app; collectAsStateWithLifecycle)
     androidx.hilt:hilt-lifecycle-viewmodel-compose 1.4.0 (app; hiltViewModel nao deprecated)
+    androidx.test.espresso:espresso-core 3.7.0 (app androidTest; o 3.5.0 transitivo do ui-test-junit4 quebra na API 37; emenda 1.6)
 
 test-strategy:
   unit-tests:
