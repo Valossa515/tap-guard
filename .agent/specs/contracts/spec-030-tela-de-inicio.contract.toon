@@ -10,11 +10,12 @@
 # Emenda 1.2 (2026-12-07; nota do usuario depois do BATCH-01 e implementacao do BATCH-02): o fluxo de observacao termina quando falha; o HomeViewModel assina a leitura de novo no fim de cada varredura (readAttempts no launch da varredura) e nao no toque (no toque a linha incoerente ainda e a ultima e a nova assinatura falharia antes de a varredura gravar a linha boa); cenarios read-failure-then-successful-scan-returns-to-content e unexpected-exception-is-not-an-error no HomeViewModelTest; read-failure-is-error-null-and-tap-resubscribes vira read-failure-is-error-null-even-while-scanning
 # Emenda 1.3 (2026-12-08; review do BATCH-02): no HomeViewModel o estado sai de Running num finally sempre (tambem no cancelamento; o cancelamento continua relancado e nao incrementa readAttempts); o cenario cancellation-never-becomes-error-AC-016 passa a esperar isScanning = false
 # Emenda 1.4 (2026-12-08; decisao do usuario antes do BATCH-03): cinco batches; HomeContent dividido em BATCH-03 (estrutura com os quatro estados e espaco reservado explicito para semaforo e contagens) e BATCH-04 (semaforo e contagens no espaco reservado; toUi; plurals); o antigo BATCH-04 vira BATCH-05; HomeContentTest em duas entradas (os testes do BATCH-03 nao conferem nada que o BATCH-04 muda); estimativa 1670 (390 e 440 e 330 e 260 e 250)
+# Emenda 1.5 (2026-12-10; nota do usuario depois do review do BATCH-03): no BATCH-04 o indicador de progresso do Loading ganha a descricao para o leitor de tela home_loading_description (Carregando) em strings.xml; cenario loading-progress-has-description-AC-011 no HomeContentTest (sem ele a mutacao do carregamento sem descricao sobreviveria)
 # Cada linha diz o batch
 
 contract:
   feature-ref: FT-030
-  version: 1.4
+  version: 1.5
 
 layers:
   core-domain-model:
@@ -38,9 +39,9 @@ layers:
     files[6]{path,action,description}:
       app/build.gradle.kts,modify,BATCH-02: implementation das tres bibliotecas novas; BATCH-05: androidTestImplementation(platform(libs.androidx.compose.bom)) e androidTestImplementation(libs.androidx.compose.ui.test.junit4)
       app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeNavigation.kt,create,BATCH-03: data class HomeNavigation(onTestCardClick: () -> Unit; onEmergencyClick: () -> Unit; onSettingsClick: () -> Unit; onSeeAppsClick: () -> Unit)
-      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeScreen.kt,modify,BATCH-03: HomeContent(uiState; onScanNowClick; navigation; modifier) sem estado com Column rolavel: titulo; por estado Loading (indicador de progresso sem semaforo) ou Empty (Ainda nao verificamos seu aparelho) ou Content (espaco reservado do resumo e data e Ver apps) ou Error (mensagem e com o anterior o espaco reservado e a data; sem Ver apps); espaco reservado explicito (composable privado sem desenho com KDoc que o BATCH-04 preenche); indicador Verificando seu aparelho com texto quando isScanning; Verificar agora com enabled = !isScanning; Testar meu cartao e Acho que cai em um golpe e Configuracoes sempre; textos so por stringResource; a HomeScreen atual com lambdas continua para o TapGuardNavHost ate o BATCH-05; BATCH-04: o espaco reservado vira RiskLevelIndicator(summary.level.toUi()) e as contagens (vermelho e amarelo sempre com zero pela string propria; verde so maior que zero; pluralStringResource); BATCH-05: HomeScreen(navigation; modifier; viewModel: HomeViewModel = hiltViewModel()) com collectAsStateWithLifecycle e HomeContent
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeScreen.kt,modify,BATCH-03: HomeContent(uiState; onScanNowClick; navigation; modifier) sem estado com Column rolavel: titulo; por estado Loading (indicador de progresso sem semaforo) ou Empty (Ainda nao verificamos seu aparelho) ou Content (espaco reservado do resumo e data e Ver apps) ou Error (mensagem e com o anterior o espaco reservado e a data; sem Ver apps); espaco reservado explicito (composable privado sem desenho com KDoc que o BATCH-04 preenche); indicador Verificando seu aparelho com texto quando isScanning; Verificar agora com enabled = !isScanning; Testar meu cartao e Acho que cai em um golpe e Configuracoes sempre; textos so por stringResource; a HomeScreen atual com lambdas continua para o TapGuardNavHost ate o BATCH-05; BATCH-04: o espaco reservado vira RiskLevelIndicator(summary.level.toUi()) e as contagens (vermelho e amarelo sempre com zero pela string propria; verde so maior que zero; pluralStringResource); o progresso do Loading com contentDescription home_loading_description (emenda 1.5); BATCH-05: HomeScreen(navigation; modifier; viewModel: HomeViewModel = hiltViewModel()) com collectAsStateWithLifecycle e HomeContent
       app/src/main/kotlin/io/github/valossa515/tapguard/ui/components/RiskLevelUi.kt,modify,BATCH-04: fun RiskLevel.toUi(): RiskLevelUi com when exaustivo; KDoc sem provisorio
-      app/src/main/res/values/strings.xml,modify,BATCH-03: home_first_time (Ainda nao verificamos seu aparelho) e home_scanning (Verificando seu aparelho…) e home_error e home_last_scan_today e home_last_scan_yesterday e home_last_scan_on_date e home_see_apps; BATCH-04: plurals home_count_red e home_count_yellow e home_count_green (one e other) e home_count_red_zero e home_count_yellow_zero; textos exatos da tabela D7 do plano
+      app/src/main/res/values/strings.xml,modify,BATCH-03: home_first_time (Ainda nao verificamos seu aparelho) e home_scanning (Verificando seu aparelho…) e home_error e home_last_scan_today e home_last_scan_yesterday e home_last_scan_on_date e home_see_apps; BATCH-04: plurals home_count_red e home_count_yellow e home_count_green (one e other) e home_count_red_zero e home_count_yellow_zero e home_loading_description (Carregando; emenda 1.5); textos exatos da tabela D7 do plano
       app/src/main/kotlin/io/github/valossa515/tapguard/MainActivity.kt,modify,BATCH-05: @AndroidEntryPoint
   app-navigation:
     files[1]{path,action,description}:
@@ -173,8 +174,9 @@ test-strategy:
       file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/home/HomeContentTest.kt
       type: robolectric-compose
       batch: BATCH-04
-      scenarios[7]:
+      scenarios[8]:
         loading-has-no-light-AC-011
+        loading-progress-has-description-AC-011
         content-shows-light-and-counts-AC-003
         zero-red-and-yellow-phrases-and-no-green-line-AC-004
         one-uses-singular-AC-004

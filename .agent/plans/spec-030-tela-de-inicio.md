@@ -193,7 +193,7 @@ O usuário escolheu cinco batches:
 | BATCH-01 | (igual) | 116 | 220 | 55 | ~390 | 418 (413 + 5) | Refs #18 |
 | BATCH-02 | (igual) | 150 | 230 | 58 | ~440 | 597 (596 + 1) | Refs #18 |
 | BATCH-03 | `HomeNavigation` 12; `HomeContent` com os quatro estados, primeira vez, data, indicador, botão desativado, erro, "Ver apps" só em `Content`, cartão, emergência e configurações, e o espaço reservado 120; strings 13 | 145 | `HomeContentTest`, 11 casos da estrutura: 150 | 38 | ~330 | — | Refs #18 |
-| BATCH-04 | `toUi()` 8; semáforo e contagens no espaço reservado 55; `plurals` e frases de zero 22 | 85 | `HomeContentTest` +7 casos (semáforo, contagens, zero e um, acessibilidade, modo escuro) 125; `RiskLevelUiTest` 15 | 35 | ~260 | — | Refs #18 |
+| BATCH-04 | `toUi()` 8; semáforo e contagens no espaço reservado 55; `plurals` e frases de zero 22 | 85 | `HomeContentTest` +7 casos (semáforo, contagens, zero e um, acessibilidade, modo escuro) 125; `RiskLevelUiTest` 15 | 35 | ~260 | 222 (210 + 12) | Refs #18 |
 | BATCH-05 | `HomeScreen` com estado 18; `TapGuardNavHost` +16; `MainActivity` +2; build do `androidTest` +3 | 40 | `TapGuardNavHostTest` ±65; `HomeScreenTest` 100 | 41 | ~250 | — | Closes #18 |
 | **Total** | | 536 | 840 | 227 | **~1.670** | | |
 
@@ -212,8 +212,8 @@ Cada batch compila e passa no `./gradlew build` sozinho. O ViewModel e a tela fi
      - A `CancellationException` continua sempre relançada e não dispara nova observação.
      - **Teste no `HomeViewModelTest`:** o fluxo falso falha e a tela mostra erro; uma nova varredura dá certo e o fluxo passa a emitir um resumo válido; a tela volta ao conteúdo com esse resumo.
 3. [x] BATCH-03 — `HomeNavigation`, `HomeContent` com os quatro estados e o espaço reservado do semáforo e das contagens, strings da estrutura; `HomeContentTest` da estrutura.
-4. [ ] BATCH-04 — semáforo e contagens no espaço reservado, `toUi()`, `plurals`; `HomeContentTest` do semáforo e das contagens, `RiskLevelUiTest`.
-   - **Descrição do progresso do carregamento** (anotado pelo usuário em 2026-12-08, depois do review do BATCH-03):
+4. [x] BATCH-04 — semáforo e contagens no espaço reservado, `toUi()`, `plurals`; `HomeContentTest` do semáforo e das contagens, `RiskLevelUiTest`.
+   - **Descrição do progresso do carregamento** (anotado pelo usuário em 2026-12-08, depois do review do BATCH-03; feito no BATCH-04 com a emenda 1.5 do contrato e a 1.4 do aceite, AC-011):
      - O indicador do estado `Loading` ganha uma descrição para o leitor de tela, por exemplo "Carregando", num recurso de `strings.xml`. Hoje ele não tem texto nem descrição, e o leitor de tela só anuncia "em andamento".
      - **Teste no `HomeContentTest`:** em `Loading`, o progresso tem a descrição.
      - **Mutação:** tirar a descrição tem de derrubar esse teste.
@@ -282,6 +282,22 @@ Cada batch compila e passa no `./gradlew build` sozinho. O ViewModel e a tela fi
 - **Divergências do plano:** nenhuma além da emenda dos cinco batches.
   - O indicador de progresso do `Loading` não tem texto. O AC-011 pede só "sem semáforo" e o cartão e a emergência; o texto "Verificando seu aparelho…" é do indicador de varredura (AC-020).
   - Presença conferida com `assertExists`, e não `assertIsDisplayed`, porque a coluna rola e a tela padrão do Robolectric pode deixar o fim para baixo.
+
+## Conferência do BATCH-04 — 2026-12-10
+
+- **Entrou:**
+  - `RiskLevel.toUi()` em `RiskLevelUi.kt`, que deixa de ser provisório;
+  - os textos das contagens em `strings.xml`: três `plurals` com `one` e `other`, as frases de zero do vermelho e do amarelo, e "Carregando";
+  - no `HomeScreen.kt`, o `SummaryPlaceholder` virou o `RiskLevelIndicator` com o nível do domínio, que segue o modo escuro do tema, e as linhas de contagem: a verde some no zero; a vermelha e a amarela mostram a frase de zero;
+  - a descrição "Carregando" no progresso do `Loading` (nota do usuário depois do review do BATCH-03; emendas 1.5 do contrato e 1.4 do aceite, AC-011).
+- **Testes:** `HomeContentTest` +8, total 19; `RiskLevelUiTest`: 1. Nenhum só no CI.
+- **Mutações:** as 12 caíram, com controle antes e resultados novos exigidos (plano de testes). M1 a M5 são as pedidas pelo usuário. De M7 a M12 rodaram de novo, porque o cache do Robolectric em `%TEMP%` perdeu o `icu` no meio da primeira rodada.
+- **Tamanho real:** 210 linhas adicionadas e 12 removidas (74 de código e recursos e 136 de testes, sem Markdown nem artefatos do SDD), contra ~260 estimadas (85 + 140 + 35 de margem). É 15% abaixo (222 contra 260) e abaixo de 500.
+  - O código ficou abaixo da estimativa: 74 contra 85. As contagens couberam numa função `CountLine` só, para as três cores.
+  - Os testes ficaram perto: 136 contra 140. Os casos reaproveitaram as funções auxiliares do BATCH-03, e a margem de 35 não foi usada.
+- **Divergências do plano:** nenhuma de comportamento.
+  - Um caso a mais no `HomeContentTest`: 8 contra os 7 do contrato 1.4, por causa da descrição do carregamento (emenda 1.5).
+  - O review (2026-12-10) aprovou o batch com um aviso: a linha M3 do plano de testes descrevia outra mutação, e foi corrigida antes do registro dos resultados.
 
 ## Documentação
 

@@ -271,3 +271,103 @@ Ficam de fora (`excluded`): o `HomeNavigation` (dados) e a `HomeScreen` com lamb
 **Nenhuma sobreviveu.** M1 e M2 são as pedidas pelo usuário para este batch. As outras duas pedidas (linha verde com zero e semáforo sem descrição para o leitor de tela) ficam para o BATCH-04, que traz o semáforo e as contagens (emenda 1.4).
 
 **Não mutado, com o motivo:** o espaço reservado do semáforo e das contagens. Ele não desenha nada, e o BATCH-04 o troca; nenhum teste do BATCH-03 o confere, por decisão do usuário.
+
+## BATCH-04 — Semáforo e contagens da T2
+
+### Escopo
+
+O espaço reservado do BATCH-03 vira o semáforo (`RiskLevelIndicator` com `summary.level.toUi()`) e as contagens (`plurals` com `one` e `other`; o vermelho e o amarelo com a frase de zero; a linha verde some no zero). O progresso do `Loading` ganha a descrição "Carregando" para o leitor de tela (nota do usuário depois do review do BATCH-03; emendas 1.5 do contrato e 1.4 do aceite, AC-011).
+
+Os 11 casos do BATCH-03 continuam como estão: o `summary()` deles (amarelo, 0, 1 e 4) passa a desenhar o semáforo e as contagens, e nenhum deles confere a ausência dessas linhas.
+
+Ficam de fora (`excluded`): as cores de cada nível em claro e escuro, que o `RiskLevelIndicatorTest` já confere; aqui o modo escuro é conferido num estado só (resposta 5 do plano).
+
+### Infraestrutura
+
+- A mesma do BATCH-03: Robolectric `@Config(sdk = [36])`, `createEmptyComposeRule` do `v2`, sem Hilt e sem ViewModel, `TapGuardTheme { HomeContent(...) }`.
+- **Descrições:** `onNodeWithContentDescription` para o ícone do semáforo ("Nível vermelho", "Nível amarelo") e para o progresso do `Loading` ("Carregando", junto com `ProgressBarRangeInfo.Indeterminate`).
+- **Ausência por trecho:** `onNodeWithText(..., substring = true)` para "sem nada suspeito" e "0 app", porque a mutação da linha verde com zero escreveria "0 apps sem nada suspeito".
+- **Modo escuro:** `@Config(qualifiers = "+night")` e a cor da frase do semáforo lida no `TextLayoutResult`, comparada com `riskLevelColors(nível, darkTheme = true).content`, como no `RiskLevelIndicatorTest`.
+- **Valores escritos à mão:** as frases da §10, as descrições dos ícones e os textos da tabela D7. Os testes não leem `R.string` nem `R.plurals`.
+
+### Unidade (JUnit 4) — `RiskLevelUiTest`
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | `toUi()` de cada `RiskLevel` | `GREEN → GREEN`, `YELLOW → YELLOW`, `RED → RED`, e os três níveis do domínio têm par | AC-003 |
+
+### Integração (Robolectric Compose) — `HomeContentTest`, +8 casos
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 12 | `Loading` | Nenhum ícone de nível, nenhuma frase da §10, nenhuma contagem | AC-011 |
+| 13 | `Loading` | O progresso indeterminado tem a descrição "Carregando" | AC-011 (emenda 1.4) |
+| 14 | `Content` vermelho com 1, 2 e 40 | Ícone "Nível vermelho", "Encontramos um app com perfil de golpe. Veja o que fazer.", "1 app com perfil de golpe", "2 apps merecem atenção", "40 apps sem nada suspeito" | AC-003 |
+| 15 | `Content` verde com 0, 0 e 0 | "Nenhum app com perfil de golpe" e "Nenhum app merece atenção"; nada com "sem nada suspeito" nem "0 app" | AC-004 |
+| 16 | `Content` vermelho com 1, 1 e 1 | "1 app com perfil de golpe", "1 app merece atenção", "1 app sem nada suspeito" | AC-004 |
+| 17 | `Error(previous)` amarelo | Ícone "Nível amarelo", a frase amarela e as contagens anteriores, sem "Ver apps" | AC-015 |
+| 18 | `Content(isScanning = true)` amarelo | Ícone descrito "Nível amarelo" e a frase amarela, cada contagem em texto, e "Verificando seu aparelho…" | AC-020 |
+| 19 | `Content` vermelho em `+night` | A frase do semáforo com a cor escura do vermelho; as contagens presentes | AC-014 |
+
+### Conferência por mutação planejada (nenhuma commitada)
+
+O mesmo protocolo do BATCH-03, rodando o `HomeContentTest` e o `RiskLevelUiTest`. As quatro pedidas pelo usuário são M1 a M4.
+
+| # | Mutação | Arquivo | Deve cair em |
+| --- | --- | --- | --- |
+| M1 | **Linha verde com zero aparecendo** (sem o `if (summary.greenCount > 0)`) | `HomeScreen.kt` | 15 |
+| M2 | **Semáforo sem descrição para o leitor de tela** (`contentDescription = null` no ícone) | `RiskLevelIndicator.kt` | 14, 17, 18 |
+| M3 | **Frase de zero some no vermelho** (`zero = null` no vermelho, que mostra "0 apps com perfil de golpe") | `HomeScreen.kt` | 15, 17, 18 (o `summary()` tem 0 vermelho) |
+| M4 | **Frase de zero some no amarelo** (`zero = null` no amarelo, que mostra "0 apps merecem atenção") | `HomeScreen.kt` | 15 |
+| M5 | **Carregamento sem descrição** (sem o `Modifier.semantics`) | `HomeScreen.kt` | 13 |
+| M6 | Nível fixo em verde no semáforo (`RiskLevelUi.GREEN` no lugar de `toUi()`) | `HomeScreen.kt` | 14, 17, 18, 19 |
+| M7 | Vermelho e amarelo trocados no `toUi()` | `RiskLevelUi.kt` | `RiskLevelUiTest`; 14, 17 |
+| M8 | Plural sempre `other` (`count = 2`) | `HomeScreen.kt` | 14, 16 |
+| M9 | Contagens vermelha e amarela trocadas | `HomeScreen.kt` | 14 |
+| M10 | Semáforo sem o modo escuro (`darkTheme = false` no `riskLevelColors`) | `RiskLevelIndicator.kt` | 19 |
+| M11 | Erro sem o semáforo anterior (só a data) | `HomeScreen.kt` | 17 |
+| M12 | Semáforo também no `Loading` | `HomeScreen.kt` | 12 |
+
+### Resultados do BATCH-04 — 2026-12-10
+
+- **`HomeContentTest`:** 19 testes (11 do BATCH-03 e 8 novos); **`RiskLevelUiTest`:** 1. Todos passaram, com XML novo (14:01 UTC). Nenhum teste só no CI.
+- **ktlint e detekt:** o detekt recusou três linhas acima de 120 colunas. As contagens do `summary()` viraram a constante `SUMMARY_COUNTS` do `companion`, e o `forEach` dos ícones ganhou corpo em bloco.
+
+### Conferência por mutação do BATCH-04 (nenhuma commitada)
+
+**Como rodou:** script no scratchpad, fora do repositório, com o mesmo protocolo dos batches anteriores. A cada rodada:
+- apaga `app/build/test-results/testDebugUnitTest`;
+- roda só o `HomeContentTest` e o `RiskLevelUiTest`;
+- exige um XML novo de cada classe, mais novo que o início da rodada (sem eles, a rodada é inválida);
+- conta só `failure`/`error`;
+- mostra o diff da mutação e devolve o arquivo num `finally`.
+
+**Controle antes, sem mutação:** 20 testes, nenhuma falha. **Depois:** `git status` só com as docs do batch, que estavam sendo escritas.
+
+**Rodada repetida de M7 a M12 (ambiente):**
+- Na primeira rodada, de M7 a M12 também falhou o caso 6 do BATCH-03 (toque no botão desativado), que nada tem a ver com essas mutações.
+- A causa foi o ambiente, e não o teste: "Unable to load Robolectric native runtime library", com `NoSuchFileException` no `icu` do cache `robolectric-nativeruntime-assets` em `%TEMP%`. A pasta ficou só com o marcador `.complete`, sem o conteúdo, e o Robolectric não extrai de novo quando vê o marcador. Por isso o primeiro teste Robolectric de cada rodada falhava ao carregar a biblioteca nativa.
+- A pasta vazia do `icu` foi apagada, e o Robolectric a extraiu de novo. Três rodadas sem mutação deram 19 testes sem falha.
+- De M7 a M12 rodaram de novo, com controle (20 testes, nenhuma falha). A tabela traz essa segunda rodada. M1 a M6 são da primeira, antes do problema, e nenhuma delas teve o caso 6 entre as falhas.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M1 | **Linha verde com zero aparecendo** | Pega | zero (15) |
+| M2 | **Semáforo sem descrição para o leitor de tela** | Pega | semáforo e contagens (14); erro com o anterior (17); descrição durante a varredura (18) |
+| M3 | **Frase de zero some no vermelho** | Pega | zero (15); 17; 18 |
+| M4 | **Frase de zero some no amarelo** | Pega | zero (15) |
+| M5 | **Carregamento sem descrição** | Pega | progresso descrito (13) |
+| M6 | Nível fixo em verde no semáforo | Pega | 14; 17; 18; modo escuro (19) |
+| M7 | Vermelho e amarelo trocados no `toUi()` | Pega | `RiskLevelUiTest`; 14; 17; 18; 19 |
+| M8 | Plural sempre `other` | Pega | singular (16); 14; 17; 18; 19 |
+| M9 | Contagens vermelha e amarela trocadas | Pega | 14; 17; 18; 19 |
+| M10 | Semáforo sem o modo escuro | Pega | modo escuro (19) |
+| M11 | Erro sem o semáforo anterior | Pega | erro com o anterior (17) |
+| M12 | Semáforo também no carregamento | Pega | carregando sem semáforo (12) |
+
+**Nenhuma sobreviveu.** As pedidas pelo usuário são M1 a M5:
+- as duas que vieram do BATCH-03: M1 (linha verde com zero) e M2 (semáforo sem descrição);
+- a frase de zero sumindo: M3 no vermelho e M4 no amarelo;
+- o carregamento sem descrição: M5.
+
+**Não mutado, com o motivo:** as cores de cada nível. O `RiskLevelIndicatorTest` já as confere nos dois modos; a T2 confere o modo escuro num estado só (M10).

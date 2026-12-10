@@ -133,7 +133,7 @@ A SPEC-018 monta os três conjuntos no Hilt do `app`: `TrustedStores.packageName
 | `OnboardingRoute` … `AlertHistoryRoute`, `AppDetailRoute(packageName)` | `navigation` | Rotas `@Serializable`, uma por tela |
 | `TapGuardNavHost` | `navigation` | Grafo provisório da seção 10; único lugar que conhece o `NavController` |
 | `TapGuardTheme` | `ui/theme` | Material 3 com paleta fixa clara/escura, sem cores dinâmicas |
-| `RiskLevelUi` | `ui/components` | `GREEN`, `YELLOW`, `RED`; tipo da interface, convive com o `RiskLevel` do domínio até a ligação na SPEC-030 |
+| `RiskLevelUi`, `RiskLevel.toUi()` | `ui/components` | `GREEN`, `YELLOW`, `RED`; tipo da interface, ligado ao `RiskLevel` do domínio um para um pelo `toUi()` (SPEC-030), sem regra |
 | `riskLevelColors` | `ui/components` | Função pura: fundo e conteúdo de cada nível, em claro e escuro |
 | `RiskLevelIndicator` | `ui/components` | Nível com cor, ícone e frase exata (RNF-06) |
 | `{Feature}Screen` (9) | `ui/<tela>` | Telas vazias: título e botões de saída |
