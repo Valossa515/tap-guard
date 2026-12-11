@@ -16,6 +16,10 @@
 | **ScanReport** | Resultado de uma varredura (`ScanDevice`): gatilho, início, fim e apps avaliados | §7, SPEC-010 |
 | **ScanSummary** | Resumo de uma varredura terminada para a tela de início: quando terminou, quantos apps em cada nível e o pior nível encontrado (vermelho, senão amarelo, senão verde) | SPEC-030, ADR-025 |
 | **ScanSummaryRepository** | Porta do `core-data` que observa o resumo da última varredura terminada, pela ordem de gravação | SPEC-030, ADR-025 |
+| **ScanResult** | Os apps da última varredura para a tela de resultado: os alertas (amarelos e vermelhos, por score) e os verdes (em ordem alfabética) | SPEC-031, ADR-027 |
+| **Alerta** (na T3) | App amarelo ou vermelho da lista principal da tela de resultado | SPEC-031, ADR-027 |
+| **Lista recolhida** | Os verdes da tela de resultado, escondidos até o usuário tocar no cabeçalho (RF-105) | SPEC-031, ADR-027 |
+| **Motivo** | O rótulo curto de um sinal encontrado, mostrado na linha de um alerta ("pode usar NFC"); a explicação completa é da T4 | SPEC-031, ADR-027 |
 | **Semáforo do aparelho** | O pior nível da última varredura na T2, com cor, ícone e a frase da §10, mais a contagem por nível (RF-104) | §10, SPEC-030 |
 | **CardReadResult** | Resultado da leitura do cartão (`CardReader`): `Success`, `UnsupportedCard` ou `ReadInterrupted` | §7, SPEC-010 |
 | **LastFourDigits** | Os quatro últimos dígitos do cartão, único dado numérico do cartão que sai do `core-nfc` | RF-203, ADR-008, SPEC-010 |

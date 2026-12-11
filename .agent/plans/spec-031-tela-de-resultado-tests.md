@@ -80,3 +80,49 @@ O caso 6 tem um verde de score mais alto com o nome mais para o fim do alfabeto:
 | M13 | Varredura sem apps vira `null` (`takeIf { it.apps.isNotEmpty() }`) | repositório 3 |
 
 **Não mutado, com o motivo:** o `@Binds`. Sem ele, o Dagger não compila o grafo do `DataModuleTest`, e uma falha de compilação não conta como mutação pega. O `DataModuleTest` prova a ligação.
+
+### Resultados do BATCH-01 — 2026-12-11
+
+- **`ScanResultTest`:** 8. **`RoomScanRepositoryTest`:** 21 (14 antigos + 7 novos). **`DataModuleTest`:** 6 (5 + 1).
+- Todos passaram, com XML novo (16:08 UTC).
+- **Só no CI:** nenhum; todos rodam no Windows.
+
+### Conferência por mutação do BATCH-01 (nenhuma commitada)
+
+**Como rodou:**
+- Script no scratchpad, fora do repositório: `spec031_b01_mutations.py`.
+- Para cada mutação:
+  - uma troca exata, que precisa aparecer uma vez só no arquivo;
+  - o diff mostrado;
+  - a pasta de resultados do módulo apagada;
+  - só a classe do teste rodada;
+  - um XML mais novo que o início da rodada exigido (sem ele, a rodada é inválida, e uma falha de compilação não conta);
+  - `failure`/`error` contados por caso;
+  - o arquivo devolvido byte a byte num `finally`.
+- **Controle antes, sem mutação:** 8 e 21 testes, sem falha.
+- **Depois:** `git status` só com as docs do batch.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M1 | Alertas em score crescente | Pega | score decrescente; separação pelo nível; entrada embaralhada; repositório: mapeamento na ordem do domínio |
+| M2 | Desempate sem o pacote | Pega | mesmo score e nome pelo pacote; verdes por nome e pacote; entrada embaralhada |
+| M3 | NFD sem tirar as marcas | Pega | caixa e acento ("Alto" antes de "Ágil") |
+| M3b | Sem normalização (só `lowercase()`) | Pega | caixa e acento; verdes; entrada embaralhada |
+| M4 | Sem o `lowercase()` | Pega | caixa e acento ("Banco" antes de "agenda") |
+| M5 | Separação pelo vermelho (o amarelo cai nos verdes) | Pega | 5 do domínio; repositório: mapeamento, maior `id`, a T2 e a T3 na mesma varredura |
+| M6 | Os alertas com todos os apps | Pega | separação pelo nível; entrada embaralhada; repositório: mapeamento |
+| M7 | Verdes por score | Pega | verdes em ordem alfabética, não por score |
+| M8 | Sem o `require` do pacote repetido | Pega | pacote repetido recusado |
+| M9 | `ORDER BY id ASC` | Pega | maior `id`; a T2 e a T3 na mesma varredura |
+| M10 | `ORDER BY startedAt DESC` | Pega | maior `id`; a T2 e a T3 na mesma varredura |
+| M11 | Sem `WHERE finishedAt IS NOT NULL` | Pega | maior `id`; a T2 e a T3 na mesma varredura |
+| M12 | Nível desconhecido vira verde | Pega | linha incoerente falha no fluxo |
+| M13 | Varredura sem apps vira `null` | Pega | varredura sem apps vazia e não `null` |
+
+**Nenhuma sobreviveu.**
+- M3 só caiu por "Alto", acrescentado antes desta rodada (nota no caso 4).
+- As três mutações da consulta (M9 a M11) caem também no caso da T2 com a T3, que compara a leitura com o `observeLatest`.
+
+**Não mutado, com o motivo:**
+- O `@Binds`: sem ele, o grafo não compila.
+- A nova emissão depois de um `save`: depende do rastreamento de tabelas do Room, não de uma linha da spec. O caso fica como prova de comportamento, como na SPEC-030.

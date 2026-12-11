@@ -13,7 +13,7 @@ Raiz: `io.github.valossa515.tapguard.core.domain`.
 | `inventory` | `InstalledApp`, `AppInventory` |
 | `signal` | `Signal`, `toBitMask()` e `signalsFromBitMask()` (`SignalBitMask.kt`), `SignalCollector` |
 | `risk` | `RiskLevel`, `RiskResult`, `ScoringContext`, `RiskScorer`, `WeightedRiskScorer` (SPEC-017), `RiskScoreConfig` (`internal`, SPEC-017) |
-| `scan` | `ScanTrigger`, `ScannedApp`, `ScanReport`, `ScanDevice`, `ScanSummary` (SPEC-030) |
+| `scan` | `ScanTrigger`, `ScannedApp`, `ScanReport`, `ScanDevice`, `ScanSummary` (SPEC-030), `ResultApp` e `ScanResult` (SPEC-031) |
 | `card` | `NfcTagHandle`, `LastFourDigits`, `CardReadResult`, `CardReader` |
 | raiz | `unmodifiableCopy()` (`internal`) |
 
@@ -28,6 +28,14 @@ As cinco interfaces seguem as assinaturas da seção 7 da especificação.
 - **`ScoringContext`:** os pacotes marcados como confiáveis pelo usuário.
 - **`ScanReport`:** gatilho (`ScanTrigger`), início, fim (não anterior ao início) e os apps avaliados (`ScannedApp`).
 - **`ScanSummary`** (SPEC-030, ADR-025): fim da varredura e quantos apps ficaram em cada nível (um app confiável já conta como verde). Contagem negativa lança `IllegalArgumentException`. `worstLevel` é o pior nível encontrado: vermelho se houver algum vermelho, senão amarelo se houver algum amarelo, senão verde (inclusive sem apps). É a regra do semáforo da T2; a leitura da última varredura fica no `core-data`, porque este módulo não depende de corrotinas.
+- **`ResultApp`** (SPEC-031, ADR-027): um app da última varredura como a tela de resultado o mostra: pacote, nome gravado na varredura e `RiskResult`.
+- **`ScanResult`** (SPEC-031, ADR-027): os apps separados pelo nível em `alerts` (amarelos e vermelhos) e `greens`, e ordenados (RF-105).
+  - **Alertas:** score decrescente; com as faixas da seção 5, todo vermelho vem antes de todo amarelo.
+  - **Verdes:** em ordem alfabética.
+  - **Desempate e ordem do nome:** o nome sem caixa e sem acento (`lowercase()`, NFD do `java.text.Normalizer` e sem as marcas `\p{Mn}`: "agenda", "Ágil", "Alto", "Banco"), depois o nome gravado e, por fim, o pacote.
+  - **Sem idioma do aparelho:** nenhum `Locale` padrão, `Collator` ou recurso. O nome é o que o sistema deu na varredura, e a função só o ordena.
+  - **Ordem total:** um pacote repetido lança `IllegalArgumentException` com mensagem fixa. Dois apps nunca comparam iguais, e a ordem é a mesma para qualquer ordem de entrada.
+  - As listas são cópias que não podem ser alteradas. A leitura fica no `core-data`.
 - **`CardReadResult`:** `Success` (nome da aplicação, `LastFourDigits` e validade), `UnsupportedCard` ou `ReadInterrupted`. Não há campo para o número completo do cartão. `LastFourDigits` só aceita quatro dígitos ASCII. O `toString()` dos dois não mostra nenhum dado do cartão.
 - **`NfcTagHandle`:** marcador opaco do cartão aproximado. O `core-nfc` embrulha a `Tag` do Android; este módulo não a conhece.
 

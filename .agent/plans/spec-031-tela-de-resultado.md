@@ -152,7 +152,7 @@ Nos PRs do BATCH-01 ao BATCH-03, só "Refs #19": nenhum Closes, Fixes ou Resolve
 
 ## Tarefas
 
-1. [ ] BATCH-01 — domínio e dados, com os testes; ADR-027; `spec-031-tela-de-resultado-tests.md`.
+1. [x] BATCH-01 — domínio e dados, com os testes; ADR-027; `spec-031-tela-de-resultado-tests.md`.
 2. [ ] BATCH-02 — predicado compartilhado; estado e ViewModel da T3; carregador de ícones e `@Binds`; testes. O `HomeViewModelTest` passa sem mudança.
 3. [ ] BATCH-03 — tela sem estado, selo, rótulos e textos; `ScanResultContentTest`.
 4. [ ] BATCH-04 — cache e `AppIcon`; tela com estado e navegação; T2 sem deslocamento; testes dos 300 itens, da navegação, da T2 e o instrumentado; C-10 no emulador (com a depuração sem fio do A54 desligada antes); rodada no A54 (ícones e `gfxinfo`); documentação; `./gradlew build` e validação do SDD.
@@ -185,3 +185,27 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A relação
 - [ ] Ícones com espaço neutro, cache em bytes no ViewModel (AC-015); 300 itens (AC-016)
 - [ ] Instrumentado da T3 (AC-017); C-10 sem mudar o build nem o CI (AC-018); T2 sem deslocamento (AC-019)
 - [ ] Limites da fase, qualidade e documentação (AC-020, AC-021)
+
+## Conferência do BATCH-01 — 2026-12-11
+
+- **Entrou:**
+  - `ResultApp` e `ScanResult` (`core-domain`), com a ordem e a recusa do pacote repetido;
+  - `ScanRunWithApps`, `ScanRunDao.observeLatestFinishedWithApps()` (`@Transaction`), `ScanResultRepository` e o `RoomScanRepository` com as três portas;
+  - o `@Binds`;
+  - o ADR-027 e a documentação do batch.
+- **Testes:**
+  - `ScanResultTest`: 8;
+  - `RoomScanRepositoryTest`: +7, total 21 (o 7º é a T2 e a T3 na mesma varredura, pedida pelo usuário: emenda 1.1 do contrato);
+  - `DataModuleTest`: +1, total 6.
+
+  Nenhum teste só no CI.
+- **Mutações:** as 14 caíram, com controle antes e resultados novos exigidos (plano de testes).
+- **Tamanho real:** 431 linhas adicionadas e 4 removidas (141 de código e 290 de testes, sem Markdown nem artefatos do SDD), contra ~330 estimadas (95 + 185 + 46 de margem): 31% acima, e abaixo de 500.
+  - **O código (+46):** os KDocs da porta, da consulta e do `ScanResult`, e o mapeamento em forma de argumentos nomeados, que o `MaxLineLength` pediu.
+  - **Os testes (+105):**
+    - no `RoomScanRepositoryTest`, 151 linhas contra 90: um caso a mais, o helper do `app_snapshot` incoerente e as quebras de linha do detekt;
+    - no `ScanResultTest`, 130 contra 85: listas de quatro a sete apps por caso.
+  - **Para os BATCH-02 a BATCH-04:** a margem de testes de 25% foi pouca para testes de repositório com Room. Os testes de ViewModel já levam a margem maior da SPEC-030.
+- **Divergências do contrato** (nenhuma de comportamento):
+  - o `RoomScanRepositoryTest` tem 7 cenários, e não 6 (emenda 1.1);
+  - o caso de acento ganhou "Alto" para pegar a M3.
