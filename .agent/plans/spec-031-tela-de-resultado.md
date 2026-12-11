@@ -146,9 +146,54 @@ S1, S6 e S9 descrevem um fato, e S4 e S7 um estado do aparelho, por isso não le
 | BATCH-04 | **Ligação e fecho:** <br>• código: o cache e o `AppIcon`; a tela com estado; o `scanResultScreen`, com a T3 abrindo a T4; o ajuste da T2; <br>• testes: `CachedAppIconLoaderTest` (2), `ScanResultContentTest` +4 (300 itens e ícones), `TapGuardNavHostTest`, `HomeContentTest` +1, `HomeScreenTest` +1; <br>• à mão e no papel: a C-10 no emulador, a rodada no A54 e a documentação; a SPEC-031 concluída | 81 | 205 | 64 (25% e 32%) | **~350** | fecha a #19 |
 | **Total** | | **537** | **796** | **237** | **~1.570** | |
 
+> **Reestimativa depois do BATCH-01 (2026-12-11):** com a base real, o BATCH-02 e o BATCH-03 passam de 500. A divisão proposta, em seis batches, está em "Reestimativa com a base real do BATCH-01", logo abaixo. A tabela acima fica como a estimativa da versão 1.1.
+
 Cada batch compila e passa no `./gradlew build` sozinho. O ViewModel, o carregador e a tela ficam sem uso até o BATCH-04, como na SPEC-030.
 
 Nos PRs do BATCH-01 ao BATCH-03, só "Refs #19": nenhum Closes, Fixes ou Resolves seguido do número, nem em tabela.
+
+## Reestimativa com a base real do BATCH-01 (2026-12-11, proposta para o usuário conferir no relatório do BATCH-02)
+
+**A base:**
+- **BATCH-01:**
+  - testes de domínio e de banco: 290 linhas contra 185 estimadas, **×1,57**;
+  - código Kotlin: 141 contra 95, **×1,48** (os KDocs e as quebras do detekt).
+- **SPEC-030 BATCH-02:** os testes de ViewModel deram ×1,63 (375 contra 230), mais que o ×1,57. Para o `ScanResultViewModelTest` fica o maior dos dois.
+- **Como se aplica:** os fatores entram sobre as linhas por arquivo do documento de arquitetura, sem a margem antiga, porque o fator real já cobre o que a margem cobria.
+- **O que não escala:** o `strings.xml` (~22 linhas) entra sem fator.
+- **Os testes de Compose:** na SPEC-030 eles deram ×1,32 e ×0,97. Aqui fica o ×1,57 do BATCH-01, mais conservador, como pedido.
+
+**Com o escopo da versão 1.1:**
+
+| Batch | Código | Testes | Total | Limite |
+| --- | --- | --- | --- | --- |
+| BATCH-02 (estado e carregador) | 161 × 1,48 = 238 | 165 × 1,63 + 45 × 1,57 = 340 | **~578** | passa de 500 |
+| BATCH-03 (tela sem estado) | 178 × 1,48 + 22 = 285 | 196 × 1,57 = 308 | **~593** | passa de 500 |
+
+O corte de reserva da arquitetura (a lista recolhida para o BATCH-04) tira só ~120 linhas do BATCH-03. Ele ficaria em ~470, sem folga. O BATCH-04, que com a base real já fica em ~442 (81 × 1,48 + 205 × 1,57), iria a ~565. Não basta.
+
+**Divisão proposta: seis batches, sem mudar o comportamento nem os arquivos do contrato, só a ordem.**
+
+| Novo | Escopo | Código | Testes | Total | PR |
+| --- | --- | --- | --- | --- | --- |
+| BATCH-01 | Feito: domínio e dados | 141 | 290 | **435** (real) | Refs #19 |
+| BATCH-02 | **Ícones:** `AppIconLoader`, `PackageManagerAppIconLoader`, `AppIconModule` e o `CachedAppIconLoader`, que vem do BATCH-04; `PackageManagerAppIconLoaderTest` (2) e `CachedAppIconLoaderTest` (2) | 87 × 1,48 = 129 | 75 × 1,57 = 118 | **~247** | Refs #19 |
+| BATCH-03 | **Estado da T3:** `ExpectedFailure.kt` e o `HomeViewModel` usando-o; `ScanResultUiState` e `ScanResultViewModel`, já com o cache (o "+2" do BATCH-04); `ScanResultViewModelTest` (8) | 88 × 1,48 = 130 | 165 × 1,63 = 269 | **~399** | Refs #19 |
+| BATCH-04 | **Linha da T3:** `RiskLevelBadge`, `Signal.labelRes()`, `AppIconPlaceholder`, o `iconRes()` interno, os textos e a linha (nome, selo, motivos com a junção, um nó só e o clique); `ScanResultContentTest` com os 5 casos da linha (motivos com um, dois e muitos rótulos; a `lookalike` na ordem dos sinais; o verde sem motivos; um nó só; o clique pelo pacote em cada nível) | 105 × 1,48 + 22 = 177 | 82 × 1,57 = 128 | **~305** | Refs #19 |
+| BATCH-05 | **Conteúdo da T3:** `ScanResultContent` com o título, os quatro estados, a lista dos alertas, a mensagem sem alertas e a lista recolhida com o estado salvo; `ScanResultContentTest` +7 (carregando; vazio; erro e tentar de novo; só verdes; alertas na ordem dada com os selos; recolhida e aberta; restauração do estado) | 95 × 1,48 = 141 | 114 × 1,57 = 179 | **~320** | Refs #19 |
+| BATCH-06 | **Ligação e fecho:** o resto do antigo BATCH-04 (o `AppIcon` com o carregador, a tela com estado, o `scanResultScreen`, a T3 abrindo a T4, o ajuste da T2, os 300 itens, a navegação, o `HomeContentTest`, o instrumentado, a C-10, o A54 e a documentação) | 55 × 1,48 = 81 | 175 × 1,57 = 275 | **~356** | fecha a #19 |
+| **Total** | | **~799** | **~1.259** | **~2.058** (contra ~1.570) | |
+
+**Por que essa ordem:**
+- **Os ícones vêm antes do ViewModel:** o `ScanResultViewModel` recebe um `AppIconLoader`. Sem o `@Binds` no mesmo PR ou num PR anterior, o grafo do Hilt do `app` não compila.
+- **O cache sai do último batch** e vai para junto do carregador: os dois são do mesmo assunto e têm testes parecidos. O ViewModel já nasce com o cache.
+- **A linha e o conteúdo se separam pela fronteira que os testes já têm:** os 5 casos da linha não dependem da lista, e os 7 do conteúdo usam a linha pronta.
+- **Nenhum batch fica acima de ~400**, e o maior é o do ViewModel, que é o que mais erra na estimativa.
+
+**O que muda além da ordem:**
+- **A emenda 1.2 do contrato**, no início do novo BATCH-02, depois da sua conferência: só os rótulos de batch dos arquivos e das estratégias de teste. Nenhum cenário muda.
+- **As tarefas abaixo** passam a ter seis itens.
+- **Nos PRs do BATCH-02 ao BATCH-05**, só "Refs #19", sem nenhuma palavra de fechamento seguida do número. Só o BATCH-06 fecha a issue.
 
 ## Tarefas
 
