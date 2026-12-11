@@ -25,7 +25,10 @@ enum class Signal(
     /** S5: pede permissão de sobreposição de tela. */
     OVERLAY_PERMISSION(bit = 4),
 
-    /** S6: instalado ou atualizado nos últimos 7 dias. */
+    /**
+     * S6: instalado nos últimos 7 dias; a atualização não conta. Até a SPEC-023 o mesmo bit queria dizer
+     * "instalado ou atualizado" (ADR-026).
+     */
     RECENTLY_INSTALLED(bit = 5),
 
     /** S7: é o app de pagamento padrão e não está na lista de carteiras conhecidas. */
