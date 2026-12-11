@@ -1,0 +1,132 @@
+# TOON v3.0 – Architecture Contract
+# .agent/specs/contracts/spec-023-calibrar-regra-4.contract.toon
+# SPEC-023 (issue #94) – alternativa B decidida pelo usuario: S6 so por instalacao com peso 15 e regra 4 com acompanhante para o S2
+# Renomeados (mesmo bit 5): Signal.RECENTLY_INSTALLED_OR_UPDATED -> RECENTLY_INSTALLED; RecentInstallOrUpdateCollector -> RecentInstallCollector (git mv); RECENTLY_INSTALLED_OR_UPDATED_WEIGHT -> RECENTLY_INSTALLED_WEIGHT
+# Sem arquivo novo de producao; sem @Suppress novo; sem dependencia nova; sem import android.*; core-data e decoy-app sem mudanca; 1.json igual
+# Estimativa pelos arquivos: ~155 linhas de codigo e testes (~40 de codigo e ~115 de testes); spec mantem 300 com margem; um PR com Closes #94
+
+contract:
+  feature-ref: FT-023
+  version: 1.0
+
+layers:
+  core-domain-signal:
+    files[1]{path,action,description}:
+      core-domain/src/main/kotlin/io/github/valossa515/tapguard/core/domain/signal/Signal.kt,modify,RECENTLY_INSTALLED_OR_UPDATED(bit = 5) vira RECENTLY_INSTALLED(bit = 5); KDoc da entrada: S6 instalado nos ultimos 7 dias (a atualizacao nao conta; SPEC-023); bits e ordem sem mudanca
+  core-domain-risk:
+    files[2]{path,action,description}:
+      core-domain/src/main/kotlin/io/github/valossa515/tapguard/core/domain/risk/RiskScoreConfig.kt,modify,RECENTLY_INSTALLED_OR_UPDATED_WEIGHT = 10 vira RECENTLY_INSTALLED_WEIGHT = 15 com KDoc (S6 instalado nos ultimos 7 dias); ramo do when de weightOf com Signal.RECENTLY_INSTALLED; NO_NFC_SIGNAL_CAP mantem nome e valor 59 e a KDoc passa a teto da regra 4 (sem S1 junto com S3 ou S7 ou com S2 e um de S4 S6 S9); outros pesos e limites sem mudanca
+      core-domain/src/main/kotlin/io/github/valossa515/tapguard/core/domain/risk/WeightedRiskScorer.kt,modify,canBeRed(signals) = UNTRUSTED_INSTALL_SOURCE em signals e (algum de CARD_SIGNALS em signals ou (NFC_PERMISSION em signals e algum de NFC_PERMISSION_COMPANIONS em signals)); companion privado: CARD_SIGNALS = CARD_EMULATION_SERVICE e UNKNOWN_DEFAULT_PAYMENT_APP (substitui NFC_SIGNALS) e NFC_PERMISSION_COMPANIONS = ACCESSIBILITY_SERVICE_ENABLED e RECENTLY_INSTALLED e BANK_LOOKALIKE com KDoc (sinais de golpe com fonte no ADR-026; S5 e S8 nao liberam); KDoc da classe com a regra 4 nova; regras 2 e 3 e soma e nivel sem mudanca
+  core-detection-signal:
+    files[1]{path,action,description}:
+      core-detection/src/main/kotlin/io/github/valossa515/tapguard/core/detection/signal/RecentInstallCollector.kt,modify,renomeado com git mv de RecentInstallOrUpdateCollector.kt; class RecentInstallCollector(private val clock: Clock) : SignalCollector; collect devolve setOf(Signal.RECENTLY_INSTALLED) quando app.firstInstallTime nao e anterior a clock.instant() menos Duration.ofDays(7) e conjunto vazio senao; lastUpdateTime nao e lido; WINDOW e DETECTED privados; KDoc: inclusivo; horario no futuro conta; atualizacao nao conta (ADR-026); relogio atrasado (ADR-019); sem android.*
+  app:
+    files[1]{path,action,description}:
+      app/src/main/kotlin/io/github/valossa515/tapguard/di/DetectionModule.kt,modify,import e construcao RecentInstallCollector(clock) no lugar de RecentInstallOrUpdateCollector(clock); mesma posicao (S6) na lista dos nove coletores
+  tests:
+    files[9]{path,action,description}:
+      core-domain/src/test/kotlin/io/github/valossa515/tapguard/core/domain/risk/WeightedRiskScorerExamplesTest.kt,modify,KDoc (exemplos da secao 5 e os perfis da SPEC-023); exemplo 2 com Signal.RECENTLY_INSTALLED e o mesmo resultado; cinco testes novos (ver test-strategy)
+      core-domain/src/test/kotlin/io/github/valossa515/tapguard/core/domain/risk/WeightedRiskScorerTableTest.kt,modify,mapa S6 -> Signal.RECENTLY_INSTALLED; P6 15 GREEN; C06 vira S9 exception reaches 30 com S9 S5 = 30 YELLOW; C12 vira exactly 60 with S3 com S1 S3 S5 = 60 RED; C14 vira S2 needs a companion com S1 S2 S5 S8 = 59 YELLOW; C15 vira exactly 60 without card signal or S2 com S1 S5 S9 = 59 YELLOW; demais linhas e T1 a T8 com o mesmo resultado; linhas novas C20 a C25 (ver test-strategy)
+      core-domain/src/test/kotlin/io/github/valossa515/tapguard/core/domain/signal/SignalTest.kt,modify,RECENTLY_INSTALLED to 5 na lista esperada
+      core-detection/src/test/kotlin/io/github/valossa515/tapguard/core/detection/signal/RecentInstallCollectorTest.kt,modify,renomeado com git mv de RecentInstallOrUpdateCollectorTest.kt; collectorAt com RecentInstallCollector; S6 com Signal.RECENTLY_INSTALLED; old install with update two days ago yields nothing; old install with update in the future yields nothing; testes de instalacao (1 dia; 30 dias; exatamente 7 dias; 7 dias e 1 ms; futuro; dois relogios; so S6 com os outros sinais) com os mesmos resultados; nomes que diziam latest passam a install
+      app/src/test/kotlin/io/github/valossa515/tapguard/di/DetectionModuleTest.kt,modify,RecentInstallCollector::class na lista das nove classes
+      app/src/test/kotlin/io/github/valossa515/tapguard/scan/ScanDeviceEndToEndTest.kt,modify,Signal.RECENTLY_INSTALLED; nove sinais continuam 100 e RED
+      app/src/androidTest/kotlin/io/github/valossa515/tapguard/scan/DecoyVariant.kt,modify,KDoc (NFC_ONLY exige o S6 porque o nivel depende dele; nas outras o S6 e aceito; com S6 mais 15); NFC_ONLY: expected = S1 S2 e RECENTLY_INSTALLED; level = RED; baseScore = 45 sem mudanca; outras variantes sem mudanca
+      app/src/androidTest/kotlin/io/github/valossa515/tapguard/scan/DecoyScan.kt,modify,RECENT_WEIGHT = 15; Signal.RECENTLY_INSTALLED; KDoc de assertDecoy com min(100; baseScore + 15 se S6)
+      app/src/androidTest/kotlin/io/github/valossa515/tapguard/scan/DecoyScanTest.kt,modify,nfcOnlyIsYellowWithS1AndS2 vira nfcOnlyIsRedWithS1S2AndRecentInstall (assertScan(DecoyVariant.NFC_ONLY)); outros quatro testes sem mudanca
+  docs:
+    files[16]{path,action,description}:
+      docs/especificacao.md,modify,secao 5: S6 instalado nos ultimos 7 dias (atualizacao nao conta) peso 15; regra 4 nova; paragrafo de combinacao (S2 com S1 so com sinal de golpe; ADR-026); exemplos 6 7 e 8; secao 11: nfcOnly e lookalike no release vermelhas recem-instaladas; frase do S6 refeita; ponta a ponta sem isca amarela e amarelo coberto pelos testes de unidade; C-10 confere a ausencia do S9
+      .agent/decisions.md,modify,ADR-026 (S6 por instalacao e peso 15 e regra 4 com acompanhante; fontes da pesquisa; mudanca de sentido do S6; frase do usuario: as varreduras gravadas antes da SPEC-023 tem o bit 5 com o sentido antigo (instalado ou atualizado) e a SPEC-050 ao comparar varreduras precisa saber disso; hoje nao afeta nada porque o app nao foi lancado e o banco guarda so as ultimas 10; limitacao da semana de instalacao e da transferencia de aparelho; ponta a ponta sem isca amarela; alternativas A e C e as rejeitadas); emendas SPEC-023 no ADR-019 e no ADR-022 e no ADR-024
+      .agent/SKILLS.md,modify,Score engine (rule 4 nova; NFC_SIGNALS -> CARD_SIGNALS e NFC_PERMISSION_COMPANIONS); S6 em Signal collectors (RecentInstallCollector; so firstInstallTime); Public API of core-detection com o nome novo; End-to-end (NFC_ONLY vermelha com S6 exigido; sem isca amarela)
+      .agent/project-reference.md,modify,S6 e peso 15 e regra 4 nova; nome do coletor
+      .agent/backlog_rules.md,modify,Score de risco: S6 por instalacao e regra 4 nova
+      .agent/glossary.md,modify,S6 instalado recentemente; regra 4
+      .agent/context.md,modify,SPEC-023 concluida; issue #96
+      .agent/architecture.md,modify,coletor do S6 com o nome novo; regra 4
+      .agent/runbook.md,modify,registro do A54 antes (1 e 12 e 98) e depois; nfcOnly esperada vermelha
+      core-domain/README.md,modify,motor: peso do S6 e regra 4 nova
+      core-detection/README.md,modify,RecentInstallCollector e o S6 por instalacao
+      .agent/plans/spec-022-ponta-a-ponta.md,modify,linha C-10: com a SPEC-023 a lookalike do release fica vermelha; conferir a ausencia do S9 e nao o nivel
+      .agent/plans/spec-022-ponta-a-ponta-tests.md,modify,nota na linha de nfcOnlyIsYellowWithS1AndS2: renomeado para nfcOnlyIsRedWithS1S2AndRecentInstall na SPEC-023
+      .agent/plans/spec-023-calibrar-regra-4.md,modify,marcar tarefas e registrar a conferencia dos criterios e do A54
+      .agent/plans/spec-023-calibrar-regra-4-tests.md,create,plano de testes (papel tester) com as mutacoes
+      .agent/specs/contracts/spec-023-calibrar-regra-4.contract.toon,create,este contrato
+
+migrations[0]:
+
+dependencies:
+  uses[6]:
+    WeightedRiskScorer e RiskScoreConfig (core-domain risk; SPEC-017 e ADR-022)
+    Signal e signalsFromBitMask e toBitMask (core-domain signal; SPEC-010; o bit 5 nao muda)
+    SignalCollector e InstalledApp.firstInstallTime (core-domain; SPEC-010 e SPEC-011)
+    anInstalledApp em core-domain/src/testFixtures (SPEC-012)
+    DecoyVariant e DecoyScan e DecoyScanTest (app androidTest; SPEC-022)
+    DetectionModule e ClockModule (app di; SPEC-018)
+  introduces[0]:
+
+test-strategy:
+  unit-tests:
+    - target: WeightedRiskScorer (exemplos e perfis com nome proprio)
+      file: core-domain/src/test/kotlin/io/github/valossa515/tapguard/core/domain/risk/WeightedRiskScorerExamplesTest.kt
+      type: junit5
+      helpers: anInstalledApp com packageName com.example.app; ScoringContext(emptySet()); RiskResult inteiro no assertEquals
+      scenarios[10]:
+        example-1-apk-outside-store-with-nfc-and-hce-is-65-red (sem mudanca)
+        example-2-same-app-installed-yesterday-with-accessibility-is-100-red (S6 renomeado; soma 105)
+        example-3-bank-app-from-store-with-nfc-and-hce-is-capped-at-29-green (sem mudanca)
+        example-4-game-installed-by-apk-without-nfc-is-30-yellow (sem mudanca)
+        example-5-app-outside-store-with-accessibility-and-sms-is-capped-at-59-yellow (sem mudanca)
+        minimal-ngate-profile-just-installed-is-exactly-60-red (S1 S2 S6)
+        minimal-ngate-profile-eight-days-later-is-45-yellow (S1 S2)
+        smart-home-app-only-updated-is-55-yellow (S1 S2 S5)
+        smart-home-app-in-its-install-week-is-70-red-known-limitation (S1 S2 S5 S6; KDoc com o ADR-026)
+        nfc-permission-with-overlay-and-sms-is-capped-at-59-yellow (S1 S2 S5 S8)
+    - target: WeightedRiskScorer (tabela)
+      file: core-domain/src/test/kotlin/io/github/valossa515/tapguard/core/domain/risk/WeightedRiskScorerTableTest.kt
+      type: junit5
+      helpers: Case e mapa S1..S9 escritos a mao; nunca le RiskScoreConfig
+      scenarios[3]:
+        single-signal-weights (P0 a P9; P6 = 15 GREEN)
+        adjustment-rules-3-and-4 (C01 a C19 com C06 C12 C14 C15 refeitas; C20 S1 S2 S5 = 55 YELLOW; C21 S2 companion S4 com S1 S2 S4 = 70 RED; C22 S2 companion S6 exactly 60 com S1 S2 S6 = 60 RED; C23 companions with overlay and sms com S1 S2 S5 S8 S6 = 80 RED; C24 companions need S1 com S2 S4 S9 = 59 YELLOW; C25 card signal needs no companion com S1 S3 S5 S8 = 70 RED)
+        trusted-app-rule-2 (T1 a T8 sem mudanca)
+    - target: RecentInstallCollector
+      file: core-detection/src/test/kotlin/io/github/valossa515/tapguard/core/detection/signal/RecentInstallCollectorTest.kt
+      type: junit4
+      helpers: Clock.fixed(NOW; UTC); appInstalledAt(instant) com as duas datas iguais; anInstalledApp com datas diferentes
+      scenarios[9]:
+        install-one-day-ago-yields-s6
+        install-thirty-days-ago-yields-nothing
+        old-install-with-update-two-days-ago-yields-nothing (invertido)
+        install-exactly-seven-days-ago-yields-s6
+        install-seven-days-and-one-milli-ago-yields-nothing
+        install-in-the-future-yields-s6
+        old-install-with-update-in-the-future-yields-nothing (invertido)
+        same-app-against-two-clocks
+        yields-only-s6-for-app-with-all-batch-signals
+  integration-tests:
+    - target: DecoyScanTest e HceCasesTest (instrumentados; job Ponta a ponta nas APIs 26 31 34 e roteiro do A54 sem a full)
+      file: app/src/androidTest/kotlin/io/github/valossa515/tapguard/scan/DecoyScanTest.kt
+      type: android-instrumented-junit4
+      scenarios[6]:
+        nfcOnlyIsRedWithS1S2AndRecentInstall (contem S1 S2 S6; nunca S3 S4 S5 S7 S8 S9; 60 RED)
+        hceIsRedWithS1S2AndS3AndNeverS7 (80 com S6)
+        hceDisabledIsRedWithS3FromTheDisabledService (80 com S6)
+        fullIsRedWithS1S2S3S5AndS8WithoutS4 (100 com S6)
+        lookalikeIsRedWithS9InTheDebugBuild (80 com S6)
+        HceCasesTest os dois casos (80 com S6; so o peso muda)
+  verification[10]{criterion,how}:
+    AC-005 e AC-003,Local e desfeito sem commit: voltar a regra 4 antiga (S1 com S2 ou S3 ou S7) derruba C14 e nfc-permission-with-overlay-and-sms; C20 (55) e C24 (sem S1) continuam passando
+    AC-001,Local e desfeito sem commit: tirar RECENTLY_INSTALLED de NFC_PERMISSION_COMPANIONS derruba minimal-ngate e C22 e C23 e smart-home-install-week
+    AC-006,Local e desfeito sem commit: tirar ACCESSIBILITY_SERVICE_ENABLED dos acompanhantes derruba C21
+    AC-006,Local e desfeito sem commit: tirar BANK_LOOKALIKE dos acompanhantes derruba C18
+    AC-001 e AC-008,Local e desfeito sem commit: RECENTLY_INSTALLED_WEIGHT = 10 derruba P6 e minimal-ngate (55) e C22 e smart-home-install-week (65)
+    AC-010,Local e desfeito sem commit: coletor com maxOf(firstInstallTime; lastUpdateTime) derruba old-install-with-update-two-days-ago e old-install-with-update-in-the-future
+    AC-005,Local e desfeito sem commit: OVERLAY_PERMISSION nos acompanhantes derruba C14 e nfc-permission-with-overlay-and-sms; C20 (55) continua passando
+    AC-007,Local e desfeito sem commit: exigir acompanhante tambem para S3 e S7 derruba C12 e C13 e C25
+    AC-012,Local no emulador API 37 e desfeito sem commit (opcional; nao instalar a full no A54): com RECENT_WEIGHT = 10 no DecoyScan o nfcOnlyIsRedWithS1S2AndRecentInstall cai (55 esperado contra 60)
+    AC-015,./gradlew build com koverVerify acima de 80% e sem aviso novo; validate-spec.sh nas specs; schema 1.json sem diff
+  excluded[3]{target,reason}:
+    core-data,A mascara usa o bit e o bit 5 nao muda; RoomScanRepository e ScanSummary sem mudanca
+    decoy-app,As iscas nao mudam; so a expectativa no app muda
+    Interface (T2),So mostra contagens; o nivel vem do motor ja testado
