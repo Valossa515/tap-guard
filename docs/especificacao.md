@@ -434,7 +434,7 @@ Ao fim da SPEC-032 já existe um app que instala, varre o aparelho e mostra a is
 | --- | --- | --- |
 | A Play Store recusar `QUERY_ALL_PACKAGES` | Sem publicação na loja | Declarar como app de segurança; distribuir por GitHub enquanto isso. O usuário precisará instalar por APK, o que o próprio app ensina a desconfiar: explicar isso no README |
 | O SDD ainda não ter skills de Android | Specs geradas com padrões de Spring ou .NET | SPEC-000 antes de qualquer outra |
-| Falsos positivos em apps legítimos instalados por APK | Usuário perde a confiança | Teto amarelo sem sinal de NFC, opção "confiável", pesos calibráveis |
+| Falsos positivos em apps legítimos instalados por APK | Usuário perde a confiança | Teto amarelo sem sinal de cartão nem acompanhante do S2, S6 só pela instalação, opção "confiável", pesos calibráveis |
 | Falsos negativos: golpe que não declara HCE nem pede acessibilidade | App malicioso fica amarelo | Texto do amarelo já orienta atenção; revisar pesos com amostras públicas de relatórios de segurança |
 | API de pagamento padrão mudar entre versões do Android | S7 e RF-303 falham em versões novas | API do Android 15+ confirmada nas fontes do AOSP (ADR-021, SPEC-016): `isDefaultServiceForCategory` responde pelo papel de carteira. Consulta isolada numa etapa do inventário; degrada sem erro (menos a falta da permissão `NFC`); testar em Android 8, 12, 14 e na versão mais recente na SPEC-022 |
 | Fabricantes matarem tarefas em segundo plano | Vigia atrasa | Varredura também ao abrir o app; orientar sobre economia de bateria nas configurações |

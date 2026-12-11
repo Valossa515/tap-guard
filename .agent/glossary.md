@@ -51,7 +51,7 @@
 
 Os pesos não ficam no enum: ficam no arquivo de configuração do motor de score, `RiskScoreConfig` (`core-domain`, SPEC-017, ADR-022).
 
-"Sinal de NFC" = S2, S3 ou S7.
+"Sinal de cartão" = S3 ou S7. "Acompanhante do S2" = S4, S6 ou S9. Na regra 4, S1 com um sinal de cartão, ou com S2 e um acompanhante, pode passar de 59 (SPEC-023, ADR-026). Até a SPEC-023 a regra usava "sinal de NFC" = S2, S3 ou S7; a constante `NO_NFC_SIGNAL_CAP` manteve esse nome.
 
 ## Business Terms
 - **Golpe de retransmissão (relay) de cartão por NFC:** app malicioso lê o cartão da vítima por aproximação e retransmite os comandos pela internet para o celular de um comparsa, que emula o cartão.
