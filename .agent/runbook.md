@@ -230,6 +230,15 @@ Verificações automáticas de privacidade **(planned)**:
 | Deslocamento | Durante a varredura, o indicador entra entre "Ver apps" e "Verificar agora" e empurra os botões de baixo. Fica para a SPEC-031 ou a SPEC-070 |
 | Fim | `adb uninstall`; nenhum pacote `tapguard` |
 
+**Registro da SPEC-023 (2026-12-11, A54, Android 17, depuração por Wi-Fi, só o app de debug, sem isca, desinstalado no mesmo dia; sem nomes de apps):**
+
+| Momento | Vermelho / amarelo / verde | Observação |
+| --- | --- | --- |
+| Antes (regras da SPEC-017) | 1 / 12 / 98 | 111 apps. O vermelho é o da #94 (S1 S2 S5 e S6 por atualização, 65) |
+| Depois (SPEC-023) | **0 / 13 / 98** | O mesmo app ficou S1 S2 S5, 55, amarelo. Nenhum app com score diferente da regra nova; 38 apps atualizados na semana sem S6. Amarelos: 9 só com S1, 2 com S1 S2, 1 com S1 S5, 1 com S1 S2 S5 (os só com S1: #96) |
+
+Cuidados: a contagem sai do banco do app (`run-as`, cópia apagada no fim), só números. A depuração sem fio do A54 volta sozinha pelo mDNS depois do `adb disconnect` e do `kill-server`: antes de usar o emulador, e no fim de cada sessão, **desligue a depuração sem fio no celular**.
+
 Com as iscas do roteiro acima, nunca a `full`, o `HomeScreenTest` roda pelo script: `INSTALAR=0 bash .github/scripts/ponta-a-ponta.sh rodar nfcOnly,hce,hceDisabled,lookalike io.github.valossa515.tapguard.ui.home.HomeScreenTest`.
 
 ## Build and Release

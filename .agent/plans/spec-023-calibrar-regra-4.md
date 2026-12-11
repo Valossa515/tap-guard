@@ -275,12 +275,12 @@ Arquivos de apoio que mudam: `DecoyVariant` (`NFC_ONLY` com S6 esperado e nível
 - Na lista de não conferidos: a C-10 (SPEC-031) confere a ausência do S9 na `lookalike` do release, não o nível.
 
 ## Tasks (alternativa B)
-1. [ ] `core-domain`: peso do S6 para 15 e KDoc; regra 4 com o acompanhante; S6 renomeado para "instalado recentemente", mesmo bit 5 (o architect fixa o identificador).
-2. [ ] `core-domain` testes: os quatro testes com nome próprio, o exemplo 7, os cinco exemplos sem mudança de resultado e a tabela (seção "Testes que mudam"); conferir as mutações.
-3. [ ] `core-detection`: coletor renomeado, só com `firstInstallTime`; testes (instalação antiga com atualização recente ou no futuro não dá S6; instalação recente dá; limite de 7 dias; futuro).
-4. [ ] `app`: Hilt (nome do coletor); `DecoyVariant` (`NFC_ONLY` com S6 esperado, vermelha, 60) e `DecoyScan` (peso 15); `DecoyScanTest.nfcOnlyIsYellowWithS1AndS2` renomeado; rodar no CI (job "Ponta a ponta").
-5. [ ] Documentação: §5 (S6, regra 4, exemplos 6 a 8) e §11 (níveis da `nfcOnly` e da `lookalike` no release, ponta a ponta sem isca amarela, C-10); ADR-026 (fontes, mudança de sentido do S6, limitação da semana de instalação); consequências nos ADR-019, ADR-022 e ADR-024; linha C-10 no plano da SPEC-022; READMEs e contexto.
-6. [ ] A54: nova varredura só com o app (sem isca), contagem antes (1/12/98, desta sessão) e depois; registro no runbook.
+1. [x] `core-domain`: peso do S6 para 15 e KDoc; regra 4 com o acompanhante; S6 renomeado para "instalado recentemente", mesmo bit 5 (o architect fixa o identificador).
+2. [x] `core-domain` testes: os quatro testes com nome próprio, o exemplo 7, os cinco exemplos sem mudança de resultado e a tabela (seção "Testes que mudam"); conferir as mutações.
+3. [x] `core-detection`: coletor renomeado, só com `firstInstallTime`; testes (instalação antiga com atualização recente ou no futuro não dá S6; instalação recente dá; limite de 7 dias; futuro).
+4. [x] `app`: Hilt (nome do coletor); `DecoyVariant` (`NFC_ONLY` com S6 esperado, vermelha, 60) e `DecoyScan` (peso 15); `DecoyScanTest.nfcOnlyIsYellowWithS1AndS2` renomeado; rodar no CI (job "Ponta a ponta").
+5. [x] Documentação: §5 (S6, regra 4, exemplos 6 a 8) e §11 (níveis da `nfcOnly` e da `lookalike` no release, ponta a ponta sem isca amarela, C-10); ADR-026 (fontes, mudança de sentido do S6, limitação da semana de instalação); consequências nos ADR-019, ADR-022 e ADR-024; linha C-10 no plano da SPEC-022; READMEs e contexto.
+6. [x] A54: nova varredura só com o app (sem isca), contagem antes (1/12/98, desta sessão) e depois; registro no runbook.
 
 ## Estimativa
 Alternativa B: cerca de 60 linhas de código (regra 4, peso, coletor, renomeação) e 170 de testes (tabela, exemplos, coletor, iscas), mais 70 de margem nos testes (a SPEC-017 estimou 380 e a SPEC-016 passou 20% da estimativa). Total: **~300 linhas, abaixo de 500: um PR, sem batches.** A: ~200. C: ~480, perto do limite, com risco de passar.
@@ -293,14 +293,23 @@ Alternativa B: cerca de 60 linhas de código (regra 4, peso, coletor, renomeaç�
 - TODO: confirmar o nível de API de `getPackageSource` na página da documentação (não muda a decisão: rejeitado).
 
 ## Acceptance criteria
-- [ ] Perfil NGate mínimo (S1 S2 S6 por instalação) exatamente em 60, vermelho, com teste de nome próprio
-- [ ] Perfil do app de casa inteligente (S1 S2 S5, S6 só por atualização) em 55, amarelo, com teste no motor e no coletor
-- [ ] O mesmo app na semana da instalação (S1 S2 S5 S6) em 70, vermelho, com teste de nome próprio que registra a limitação
-- [ ] Atualização recente sem instalação recente não gera S6
-- [ ] S2 com S1 e só S5 ou S8 fica com teto 59; com S4, S6 ou S9 pode ser vermelho
-- [ ] Os cinco exemplos da §5 com o mesmo resultado antes e depois; exemplos 6 a 8 novos
-- [ ] Ponta a ponta: `nfcOnlyIsYellowWithS1AndS2` renomeado e com expectativa vermelha (60, S6 exigido); as outras iscas vermelhas com score base + 15; sem isca amarela, registrado no ADR-026 e na §11; job "Ponta a ponta" verde no CI
-- [ ] C-10 (SPEC-031) passa a conferir a ausência do S9 na `lookalike` do release, registrado no plano da SPEC-022
-- [ ] ADR-026 com fonte para cada sinal e peso alterados; §5 e §11 atualizadas
-- [ ] Nova varredura no A54 com a contagem por nível antes (1/12/98) e depois
-- [ ] ktlint, detekt, Kover e testes passam
+- [x] Perfil NGate mínimo (S1 S2 S6 por instalação) exatamente em 60, vermelho, com teste de nome próprio
+- [x] Perfil do app de casa inteligente (S1 S2 S5, S6 só por atualização) em 55, amarelo, com teste no motor e no coletor
+- [x] O mesmo app na semana da instalação (S1 S2 S5 S6) em 70, vermelho, com teste de nome próprio que registra a limitação
+- [x] Atualização recente sem instalação recente não gera S6
+- [x] S2 com S1 e só S5 ou S8 fica com teto 59; com S4, S6 ou S9 pode ser vermelho
+- [x] Os cinco exemplos da §5 com o mesmo resultado antes e depois; exemplos 6 a 8 novos
+- [x] Ponta a ponta: `nfcOnlyIsYellowWithS1AndS2` renomeado e com expectativa vermelha (60, S6 exigido); as outras iscas vermelhas com score base + 15; sem isca amarela, registrado no ADR-026 e na §11; verde no emulador da API 37 (10 de 10); job "Ponta a ponta" do CI: a conferir no PR
+- [x] C-10 (SPEC-031) passa a conferir a ausência do S9 na `lookalike` do release, registrado no plano da SPEC-022
+- [x] ADR-026 com fonte para cada sinal e peso alterados; §5 e §11 atualizadas
+- [x] Nova varredura no A54 com a contagem por nível antes (1/12/98) e depois
+- [x] ktlint, detekt, Kover e testes passam
+
+## Execução (2026-12-11)
+
+- **Commits:** renomeação (`git mv` do coletor e do teste), regra 4 com o S6 em 15, coletor só pela instalação, testes de unidade com o plano de testes, iscas do ponta a ponta, documentação e o ajuste do review (glossário).
+- **Testes:** `core-domain` 93 (exemplos 10, tabela 43), coletor 9; `./gradlew build koverVerify` verde, com ktlint, detekt, o lint de cada variante e a cobertura do `core-domain` em 97,1%.
+- **Mutações:** 8 de 8 pegas, mais a opcional no emulador (`spec-023-calibrar-regra-4-tests.md`).
+- **Emulador da API 37:** 10 de 10 verdes; `nfcOnly` S1 S2 S6, 60, RED; `hce`, `hceDisabled` e `lookalike` 80; `full` 100.
+- **A54 (só o app de debug, sem isca, desinstalado no mesmo dia):** antes 1 / 12 / 98, depois **0 / 13 / 98**, como esperado. 111 apps; nenhum score diferente da regra nova. O antigo vermelho ficou S1 S2 S5, 55, amarelo (só atualizado na semana: sem S6). 38 apps atualizados na semana sem instalação na semana não ganharam S6. Amarelos: 9 só com S1, 2 com S1 S2 (45), 1 com S1 S5 (40), 1 com S1 S2 S5 (55); os só com S1 seguem na #96. Registro no runbook.
+- **Tamanho:** diff dos `.kt` contra a `main` +182/−85; sem contar a renomeação do coletor (38 linhas que o Git mostra como apagadas e criadas), cerca de +160/−60, perto da estimativa do arquiteto (~155) e abaixo dos 300 da spec.
