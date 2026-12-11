@@ -22,7 +22,7 @@ class RecentInstallCollectorTest {
         }
 
     @Test
-    fun `install and update thirty days ago yield nothing`() =
+    fun `install thirty days ago yields nothing`() =
         runTest {
             val app = appInstalledAt(NOW.minus(Duration.ofDays(30)))
 
@@ -30,7 +30,7 @@ class RecentInstallCollectorTest {
         }
 
     @Test
-    fun `old install with update two days ago yields s6`() =
+    fun `old install with update two days ago yields nothing`() =
         runTest {
             val app =
                 anInstalledApp(
@@ -38,11 +38,11 @@ class RecentInstallCollectorTest {
                     lastUpdateTime = NOW.minus(Duration.ofDays(2)),
                 )
 
-            assertEquals(S6, collector.collect(app))
+            assertEquals(emptySet<Signal>(), collector.collect(app))
         }
 
     @Test
-    fun `latest exactly seven days ago yields s6`() =
+    fun `install exactly seven days ago yields s6`() =
         runTest {
             val app = appInstalledAt(NOW.minus(Duration.ofHours(168)))
 
@@ -50,7 +50,7 @@ class RecentInstallCollectorTest {
         }
 
     @Test
-    fun `latest seven days and one milli ago yields nothing`() =
+    fun `install seven days and one milli ago yields nothing`() =
         runTest {
             val app = appInstalledAt(NOW.minus(Duration.ofDays(7)).minusMillis(1))
 
@@ -58,7 +58,7 @@ class RecentInstallCollectorTest {
         }
 
     @Test
-    fun `install and update in the future yield s6`() =
+    fun `install in the future yields s6`() =
         runTest {
             val app = appInstalledAt(NOW.plus(Duration.ofHours(1)))
 
@@ -66,7 +66,7 @@ class RecentInstallCollectorTest {
         }
 
     @Test
-    fun `old install with update in the future yields s6`() =
+    fun `old install with update in the future yields nothing`() =
         runTest {
             val app =
                 anInstalledApp(
@@ -74,7 +74,7 @@ class RecentInstallCollectorTest {
                     lastUpdateTime = NOW.plus(Duration.ofDays(3)),
                 )
 
-            assertEquals(S6, collector.collect(app))
+            assertEquals(emptySet<Signal>(), collector.collect(app))
         }
 
     @Test
