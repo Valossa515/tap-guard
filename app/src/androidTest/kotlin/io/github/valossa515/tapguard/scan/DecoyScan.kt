@@ -19,7 +19,7 @@ import org.junit.Assert.assertTrue
 internal const val TAG = "TapGuardE2E"
 
 private const val DECOYS_ARGUMENT = "decoys"
-private const val RECENT_WEIGHT = 10
+private const val RECENT_WEIGHT = 15
 private const val MAX_SCORE = 100
 
 /** O que o `adb install` grava como instalador, conforme a versão (ADR-017); o log mostra qual. */
@@ -49,7 +49,7 @@ internal fun ScanReport.decoy(variant: DecoyVariant): ScannedApp {
 
 /**
  * Regra “contém e nunca” do plano: os sinais contêm [expected] e não contêm [forbidden] (o S6 é aceito),
- * o nível é o da variante, o score é `min(100, baseScore + 10 se S6)` e o instalador é o do `adb install`.
+ * o nível é o da variante, o score é `min(100, baseScore + 15 se S6)` e o instalador é o do `adb install`.
  * Os padrões são os do [DecoyVariant]; o S4 da `full` passa outros.
  */
 internal fun assertDecoy(
