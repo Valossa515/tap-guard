@@ -96,4 +96,19 @@ Controle sem mutação primeiro. Uma mutação por vez, substituição exata (co
 | 6 | Coletor com `maxOf(firstInstallTime, lastUpdateTime)` | old install with update two days ago; old install with update in the future | **Pega:** caíram os 2 previstos (rodada só do `RecentInstallCollectorTest`) |
 | 7 | `OVERLAY_PERMISSION` nos acompanhantes | C14; NFC permission with overlay and SMS | **Pega:** caíram os 2 previstos |
 | 8 | Acompanhante exigido também para S3 e S7 | C12; C13; C25 | **Pega:** caíram os 3 previstos, mais o exemplo 1 e T1, T7 e T8 (S1 S2 S3, sem acompanhante) |
-| 9 (opcional) | `RECENT_WEIGHT = 10` no `DecoyScan`, emulador API 37 | `nfcOnlyIsRedWithS1S2AndRecentInstall` (e as outras com S6) | _a registrar_ |
+| 9 (opcional) | `RECENT_WEIGHT = 10` no `DecoyScan`, emulador API 37 | `nfcOnlyIsRedWithS1S2AndRecentInstall` (e as outras com S6) | **Pega (2026-12-11):** caíram os cinco do `DecoyScanTest`, cada um esperando 5 a menos (`nfcOnly` 55 contra 60; `hce`, `hceDisabled` e `lookalike` 75 contra 80; `full` 95 contra 100) |
+
+## Ponta a ponta no emulador (2026-12-11)
+
+`Medium_Phone_API_37.0` (API 37), sozinho no adb (o A54 com a depuração sem fio desligada), `bash .github/scripts/ponta-a-ponta.sh rodar` com as cinco iscas: **10 de 10 verdes** (`DecoyScanTest` 5, `HceCasesTest` 2, `FullAccessibilityScanTest` 1, `HomeScreenTest` 2), instalador `null` em todas.
+
+| Isca | Sinais | Score | Nível |
+| --- | --- | --- | --- |
+| `nfcOnly` | S1 S2 S6 | 60 | RED |
+| `hce` | S1 S2 S3 S6 | 80 | RED |
+| `hceDisabled` | S1 S2 S3 S6 | 80 | RED |
+| `lookalike` (debug) | S1 S2 S6 S9 | 80 | RED |
+| `full` | S1 S2 S3 S5 S6 S8 | 100 | RED |
+| `full` com a acessibilidade na chave | S1 S2 S3 S4 S5 S6 S8 | 100 | RED |
+
+No fim, as iscas foram desinstaladas e o emulador desligado.
