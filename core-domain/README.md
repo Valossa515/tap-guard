@@ -38,14 +38,14 @@ As cinco interfaces seguem as assinaturas da seção 7 da especificação.
 1. Soma os pesos dos sinais recebidos e limita a soma a 100.
 2. **Regra 1** (apps do sistema): não é do motor. O `AppInventory` não os devolve.
 3. **Regra 3:** sem S1 (loja confiável), sem S7 e sem S9, limita o score a 29.
-4. **Regra 4:** sem S1 junto com S2, S3 ou S7, limita o score a 59.
+4. **Regra 4 (SPEC-023, ADR-026):** limita o score a 59, a não ser que haja S1 junto com S3 ou S7, ou S1 junto com S2 e um de S4, S6 ou S9. Sobreposição (S5) e SMS (S8) não liberam o vermelho junto com só o S2.
 5. **Nível:** verde de 0 a 29, amarelo de 30 a 59, vermelho de 60 em diante. **Regra 2:** pacote em `ScoringContext.trustedPackages` (comparação exata) fica verde com qualquer score. A regra 2 só decide o nível: o score continua passando pelas regras 3 e 4.
 
 As regras 3 e 4 são tetos e comutam (quando as duas valem, vence 29). Sem S1 a regra 4 sempre vale: um app sem S1 nunca fica vermelho. `RiskResult.signals` são os sinais recebidos.
 
 **Configuração:** `RiskScoreConfig` (`internal object`) é o único arquivo de configuração: os nove pesos, os tetos (100, 29, 59) e o início das faixas (30, 60), como `const val`. `weightOf` usa `when` exaustivo: um sinal novo sem peso não compila. Mudar um peso exige atualizar, na mesma spec, os cinco exemplos da seção 5 e a tabela de testes.
 
-**Testes:** `WeightedRiskScorerExamplesTest` (os cinco exemplos da seção 5), `WeightedRiskScorerTableTest` (37 combinações das regras 2 a 4 e dos limites 29/30 e 59/60, com `@ParameterizedTest` e `@MethodSource`; os sinais são escritos como na seção 5 e traduzidos por um mapa escrito à mão, sem ler o `RiskScoreConfig`) e `RiskScoreConfigTest` (faixas).
+**Testes:** `WeightedRiskScorerExamplesTest` (os cinco exemplos da seção 5 e os perfis da SPEC-023: golpe tipo NGate recém-instalado em 60, o mesmo 8 dias depois em 45, casa inteligente só atualizada em 55 e na semana da instalação em 70, como limitação, e S1 S2 S5 S8 em 59), `WeightedRiskScorerTableTest` (43 combinações das regras 2 a 4 e dos limites 29/30 e 59/60, com `@ParameterizedTest` e `@MethodSource`; os sinais são escritos como na seção 5 e traduzidos por um mapa escrito à mão, sem ler o `RiskScoreConfig`) e `RiskScoreConfigTest` (faixas).
 
 A regra dos apps de clonagem não fica aqui: fica no coletor de S1 (SPEC-019).
 

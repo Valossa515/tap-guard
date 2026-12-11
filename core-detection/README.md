@@ -2,9 +2,9 @@
 
 Biblioteca Android com os coletores de sinais sobre as APIs do Android (`PackageManager`, `Settings.Secure`, `CardEmulation`) e o caso de uso de varredura `ScanDevice`. Implementa `AppInventory` e `SignalCollector` do `core-domain`.
 
-> **Estado (SPEC-019):** inventário de apps com os serviços de HCE, os de acessibilidade ligados e o serviço de pagamento padrão (`PackageManagerAppInventory`, SPEC-011, SPEC-013, SPEC-014 e SPEC-016), coletor do sinal S1 com a lista de lojas confiáveis (`InstallSourceCollector` e `TrustedStores`, SPEC-012), coletores dos sinais S2 e S3 (`NfcPermissionCollector` e `CardEmulationServiceCollector`, SPEC-013) coletores dos sinais S4, S5, S6 e S8 (`EnabledAccessibilityServiceCollector`, `OverlayPermissionCollector`, `RecentInstallOrUpdateCollector` e `SmsPermissionCollector`, SPEC-014) , listas de carteiras e de bancos conhecidos (`KnownWallets`, `KnownBankApp` e `KnownBanks`, SPEC-015 BATCH-01), a comparação de nomes do S9 (`BankNameMatcher`, `internal`, SPEC-015 BATCH-02) o coletor do sinal S9 (`BankLookalikeCollector`, SPEC-015 BATCH-03) o coletor do sinal S7 (`DefaultPaymentAppCollector`, SPEC-016) e o caso de uso de varredura (`DefaultScanDevice`, SPEC-018 BATCH-03). Tudo ligado no Hilt do `app` pela SPEC-018 (BATCH-04, concluída).
+> **Estado (SPEC-019):** inventário de apps com os serviços de HCE, os de acessibilidade ligados e o serviço de pagamento padrão (`PackageManagerAppInventory`, SPEC-011, SPEC-013, SPEC-014 e SPEC-016), coletor do sinal S1 com a lista de lojas confiáveis (`InstallSourceCollector` e `TrustedStores`, SPEC-012), coletores dos sinais S2 e S3 (`NfcPermissionCollector` e `CardEmulationServiceCollector`, SPEC-013) coletores dos sinais S4, S5, S6 e S8 (`EnabledAccessibilityServiceCollector`, `OverlayPermissionCollector`, `RecentInstallCollector` e `SmsPermissionCollector`, SPEC-014) , listas de carteiras e de bancos conhecidos (`KnownWallets`, `KnownBankApp` e `KnownBanks`, SPEC-015 BATCH-01), a comparação de nomes do S9 (`BankNameMatcher`, `internal`, SPEC-015 BATCH-02) o coletor do sinal S9 (`BankLookalikeCollector`, SPEC-015 BATCH-03) o coletor do sinal S7 (`DefaultPaymentAppCollector`, SPEC-016) e o caso de uso de varredura (`DefaultScanDevice`, SPEC-018 BATCH-03). Tudo ligado no Hilt do `app` pela SPEC-018 (BATCH-04, concluída).
 
-**API pública:** `PackageManagerAppInventory`, `InstallSourceCollector`, `TrustedStores`, `NfcPermissionCollector`, `CardEmulationServiceCollector`, `OverlayPermissionCollector`, `SmsPermissionCollector`, `RecentInstallOrUpdateCollector`, `EnabledAccessibilityServiceCollector`, `KnownWallets`, `KnownBankApp`, `KnownBanks`, `BankLookalikeCollector`, `DefaultPaymentAppCollector`, `KnownCloneApps` e `DefaultScanDevice` (dezesseis classes). O resto é `internal` ou `private`.
+**API pública:** `PackageManagerAppInventory`, `InstallSourceCollector`, `TrustedStores`, `NfcPermissionCollector`, `CardEmulationServiceCollector`, `OverlayPermissionCollector`, `SmsPermissionCollector`, `RecentInstallCollector`, `EnabledAccessibilityServiceCollector`, `KnownWallets`, `KnownBankApp`, `KnownBanks`, `BankLookalikeCollector`, `DefaultPaymentAppCollector`, `KnownCloneApps` e `DefaultScanDevice` (dezesseis classes). O resto é `internal` ou `private`.
 
 ## Inventário de apps
 
@@ -137,13 +137,13 @@ DefaultPaymentAppCollector(KnownWallets.packageNames + "com.banco.app")   // amp
 
 ## Coletores dos sinais S5, S6 e S8 (controle)
 
-`OverlayPermissionCollector()`, `SmsPermissionCollector()` e `RecentInstallOrUpdateCollector(clock)`, no pacote `io.github.valossa515.tapguard.core.detection.signal`, implementam `SignalCollector`. Não usam API do Android e não chamam o `PackageManager`: leem o que o inventário já trouxe. Cada um devolve o seu sinal ou um conjunto vazio, nunca outro sinal.
+`OverlayPermissionCollector()`, `SmsPermissionCollector()` e `RecentInstallCollector(clock)`, no pacote `io.github.valossa515.tapguard.core.detection.signal`, implementam `SignalCollector`. Não usam API do Android e não chamam o `PackageManager`: leem o que o inventário já trouxe. Cada um devolve o seu sinal ou um conjunto vazio, nunca outro sinal.
 
 - **S5** (`OVERLAY_PERMISSION`): `requestedPermissions` contém `android.permission.SYSTEM_ALERT_WINDOW`, com comparação exata. Vale a permissão declarada, não a concedida (a seção 5 diz "pede"); o `AppOpsManager` não é lido.
 - **S8** (`SMS_PERMISSION`): `requestedPermissions` contém `android.permission.READ_SMS` ou `android.permission.RECEIVE_SMS`, com comparação exata; as duas juntas geram um só S8. Não contam `SEND_SMS`, `RECEIVE_MMS`, `RECEIVE_WAP_PUSH`, `READ_CELL_BROADCASTS` e `BROADCAST_SMS`.
-- **S6** (`RECENTLY_INSTALLED_OR_UPDATED`): o mais recente entre `firstInstallTime` e `lastUpdateTime` não é anterior ao agora menos 7 dias (168 horas corridas, sem fuso).
+- **S6** (`RECENTLY_INSTALLED`, SPEC-023): `firstInstallTime` não é anterior ao agora menos 7 dias (168 horas corridas, sem fuso). A atualização não conta: o golpe é instalado na hora e usado em seguida, e o app legítimo de fora da loja costuma ser antigo e só atualizado (ADR-026).
   - O agora vem só do `java.time.Clock` recebido no construtor, obrigatório. Quem usa a biblioteca passa `Clock.systemUTC()`; a SPEC-018 o liga pelo Hilt.
-  - O limite é inclusivo, e um horário no futuro conta. Com o relógio do aparelho atrasado, todos os apps ganham S6. Sozinho ele vale 10 e o app fica verde, mas somado a outros sinais pode mudar o nível.
+  - O limite é inclusivo, e um horário no futuro conta. Com o relógio do aparelho atrasado, todos os apps ganham S6. Sozinho ele vale 15 e o app fica verde, mas somado a outros sinais pode mudar o nível.
 - Motivos, exemplos e limitações no ADR-019.
 
 ## Listas de apoio (carteiras e bancos)
@@ -277,7 +277,7 @@ BankLookalikeCollector(KnownBanks.apps + KnownBankApp("Banco X", "com.bancox")) 
   - `SmsPermissionCollectorTest`: `READ_SMS`, `RECEIVE_SMS`, as duas, sem permissões, permissão sem relação, maiúsculas e minúsculas, só S8;
   - `SmsPermissionCollectorUnrelatedPermissionTest`: as cinco permissões de SMS que não contam, parametrizado sobre uma lista escrita à mão;
   - `EnabledAccessibilityServiceCollectorTest`: serviço ligado, sem serviço ligado, serviço só declarado, só S4;
-  - `RecentInstallOrUpdateCollectorTest`, com `Clock.fixed`: instalação recente, as duas datas antigas, só a atualização recente, exatamente 7 dias, 7 dias e 1 ms, futuro na instalação e só na atualização, o mesmo app contra dois relógios, só S6.
+  - `RecentInstallCollectorTest`, com `Clock.fixed`: instalação recente, instalação antiga, só a atualização recente (sem S6), exatamente 7 dias, 7 dias e 1 ms, futuro na instalação (S6) e só na atualização (sem S6), o mesmo app contra dois relógios, só S6.
 - Listas de apoio, também em JUnit 4 sem Robolectric:
   - `KnownWalletsTest` e `KnownBanksTest`: lista padrão igual à escrita à mão no teste (`ExpectedKnownWallets.kt`, `ExpectedKnownBankApps.kt`) e que não pode ser alterada por cast;
   - `KnownBankAppTest`: nome e pacote preenchidos criam a entrada; nome ou pacote vazio ou só com espaços é recusado.

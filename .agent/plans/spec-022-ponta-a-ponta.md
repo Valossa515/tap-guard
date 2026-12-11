@@ -18,6 +18,8 @@
 >
 > Entrega deste planejamento: o plano, a feature spec e os critérios de aceite. Nenhum código, teste, ADR ou documento do produto foi alterado. No A54, só foram feitas leituras por `adb` (`getprop`, contagem de pacotes e lista de recursos); nada foi instalado.
 
+> **Nota da SPEC-023 (#94, ADR-026):** desde a SPEC-023 o S6 vale 15 e conta só a instalação, e S1 com S2 só passa de 59 com S4, S6 ou S9. A `nfcOnly` recém-instalada (S1, S2 e S6) fica **vermelha em 60** e o teste passou a se chamar `nfcOnlyIsRedWithS1S2AndRecentInstall`; a `lookalike` no release também fica vermelha (60), então a C-10 confere a falta do S9, não o nível. O ponta a ponta fica sem isca amarela. Os valores abaixo são os da SPEC-022 e ficam como registro.
+
 ## Resumo e fontes
 
 A SPEC-022 fecha a Etapa 2. Ela prova que o núcleo de detecção funciona fora da JVM: as cinco variantes da isca são instaladas por `adb install`, o `ScanDevice` real do grafo do Hilt (com o inventário real, o `PackageManager`, o `Settings.Secure` e o sistema NFC de verdade) faz a varredura, e os sinais e o nível de cada isca são conferidos.
@@ -107,7 +109,7 @@ Os emuladores das APIs 26, 31 e 34 rodam no CI.
 | C-07 | `full` com S4 pela chave: o da isca é **acrescentado** a `enabled_accessibility_services`, dá S4 e score 100, e a chave volta ao valor anterior (ADR-019; runbook) | não conferido (idem) | ✔ | ✔ | ✔ | auto |
 | C-08 | `full`: S4 ligado **pela tela**; a “Configuração restrita” do Android 13+ para app instalado por `adb`; se o sistema liga o serviço exportado (`dumpsys accessibility`); desligar pela tela (SPEC-021; ADR-024) | não conferido (idem) | — | — | **não conferido no BATCH-02:** a imagem da API 34 não existe nesta máquina, que não tem `sdkmanager` | manual |
 | C-09 | `lookalike` vermelha com S9 no debug do Tap Guard. Prova também que o rótulo e o pacote escritos à mão nos dois módulos batem (ADR-020; SPEC-021) | ✔ | ✔ | ✔ | ✔ | auto |
-| C-10 | `lookalike` amarela no **release** do Tap Guard | **não conferido**: no release não há como disparar a varredura sem tela. Coberto pelo passo do dex do CI e pelo `FictitiousBankNameTest` (SPEC-021). **Vai para a SPEC-031** (decisão D10 da SPEC-030): a T2 só mostra contagens, sem dizer qual app está em cada nível, e o APK de release precisa ser assinado para instalar; o risco é o release sem assinatura não instalar no aparelho | — | — | — | — |
+| C-10 | `lookalike` amarela no **release** do Tap Guard (vermelha em 60 com o S6 desde a SPEC-023: a SPEC-031 confere a falta do S9) | **não conferido**: no release não há como disparar a varredura sem tela. Coberto pelo passo do dex do CI e pelo `FictitiousBankNameTest` (SPEC-021). **Vai para a SPEC-031** (decisão D10 da SPEC-030): a T2 só mostra contagens, sem dizer qual app está em cada nível, e o APK de release precisa ser assinado para instalar; o risco é o release sem assinatura não instalar no aparelho | — | — | — | — |
 | C-11 | Instalador gravado pelo `adb install` (`null` ou `com.android.shell`) e S1 em toda isca. O valor de cada API é registrado (ADR-017; SPEC-020) | ✔ | ✔ | ✔ | ✔ | auto |
 | C-12 | A isca instala em emulador sem NFC (`uses-feature` com `required="false"`; SPEC-020). O `adb install` não filtra por `uses-feature`; o filtro da loja não se aplica à isca | — | ✔ | ✔ | ✔ | auto (passo de instalação do CI) |
 | C-13 | Visibilidade com `QUERY_ALL_PACKAGES` e limite de transferência do Binder com muitos pacotes (ADR-016) | ✔ (551 pacotes) | ✔ | ✔ | ✔ | auto |

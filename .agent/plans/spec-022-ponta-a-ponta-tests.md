@@ -31,7 +31,7 @@
 
 | Teste | Isca | Confere | Critério |
 | --- | --- | --- | --- |
-| `nfcOnlyIsYellowWithS1AndS2` | `nfcOnly` | contém S1 S2; nunca S3 S4 S5 S7 S8 S9; 45 ou 55; `YELLOW` | AC-002 |
+| `nfcOnlyIsYellowWithS1AndS2` (desde a SPEC-023, `nfcOnlyIsRedWithS1S2AndRecentInstall`: contém S1 S2 S6; 60; `RED`) | `nfcOnly` | contém S1 S2; nunca S3 S4 S5 S7 S8 S9; 45 ou 55; `YELLOW` | AC-002 |
 | `hceIsRedWithS1S2AndS3AndNeverS7` | `hce` | contém S1 S2 S3; nunca S4 S5 S7 S8 S9; 65 ou 75; `RED` | AC-001 |
 | `hceDisabledIsRedWithS3FromTheDisabledService` | `hceDisabled` | contém S1 S2 S3; nunca S4 S5 S7 S8 S9; 65 ou 75; `RED` (caso 1 da #17) | AC-003 |
 | `fullIsRedWithS1S2S3S5AndS8WithoutS4` | `full` | contém S1 S2 S3 S5 S8; nunca S4 S7 S9; 85 ou 95; `RED` | AC-006 |

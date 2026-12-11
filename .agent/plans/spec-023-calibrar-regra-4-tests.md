@@ -83,17 +83,17 @@ Arquivos de apoio: `DecoyVariant` (`NFC_ONLY` com `RECENTLY_INSTALLED` em `expec
 - Motor e coletor: JVM, sem Robolectric. Ponta a ponta: emulador (CI e API 37 local) com as iscas por `adb install`; nunca a `full` no A54.
 
 ## Mutation Check
-Controle sem mutação primeiro. Uma mutação por vez, substituição exata, resultados anteriores apagados, arquivo restaurado com `trap`. Nenhuma é commitada.
+Controle sem mutação primeiro. Uma mutação por vez, substituição exata (com o fim de linha do arquivo), resultados anteriores apagados, só valem os XML mais novos que o início da rodada, e o arquivo é restaurado em `finally`. Script em Python fora do repositório; nenhuma mutação é commitada, e o `git status` ficou limpo no fim. Rodada em 2026-12-11: **8 de 8 pegas**, nenhuma sobreviveu, nenhuma parou na compilação.
 
 | # | Mutação (produção) | Têm de cair | Resultado |
 |---|---|---|---|
-| 0 | Controle, sem mutação | nada | _a registrar_ |
-| 1 | Regra 4 antiga: S1 com S2, S3 ou S7 | C14; NFC permission with overlay and SMS | _a registrar_ |
-| 2 | Sem `RECENTLY_INSTALLED` nos acompanhantes | minimal NGate; C22; C23; smart home in its install week | _a registrar_ |
-| 3 | Sem `ACCESSIBILITY_SERVICE_ENABLED` nos acompanhantes | C21 | _a registrar_ |
-| 4 | Sem `BANK_LOOKALIKE` nos acompanhantes | C18 | _a registrar_ |
-| 5 | `RECENTLY_INSTALLED_WEIGHT = 10` | P6; minimal NGate; C22; smart home in its install week | _a registrar_ |
-| 6 | Coletor com `maxOf(firstInstallTime, lastUpdateTime)` | old install with update two days ago; old install with update in the future | _a registrar_ |
-| 7 | `OVERLAY_PERMISSION` nos acompanhantes | C14; NFC permission with overlay and SMS | _a registrar_ |
-| 8 | Acompanhante exigido também para S3 e S7 | C12; C13; C25 | _a registrar_ |
+| 0 | Controle, sem mutação | nada | `core-domain` 93 testes e coletor 9, nenhum caiu |
+| 1 | Regra 4 antiga: S1 com S2, S3 ou S7 | C14; NFC permission with overlay and SMS | **Pega:** caíram os 2 previstos; C20 (55) e C24 (sem S1) passaram, como previsto |
+| 2 | Sem `RECENTLY_INSTALLED` nos acompanhantes | minimal NGate; C22; C23; smart home in its install week | **Pega:** caíram os 4 previstos |
+| 3 | Sem `ACCESSIBILITY_SERVICE_ENABLED` nos acompanhantes | C21 | **Pega:** caiu C21 |
+| 4 | Sem `BANK_LOOKALIKE` nos acompanhantes | C18 | **Pega:** caiu C18 |
+| 5 | `RECENTLY_INSTALLED_WEIGHT = 10` | P6; minimal NGate; C22; smart home in its install week | **Pega:** caíram os 4 previstos e C23 (75 contra 80). A semana da instalação cai pelo score (65 contra 70), com o mesmo nível |
+| 6 | Coletor com `maxOf(firstInstallTime, lastUpdateTime)` | old install with update two days ago; old install with update in the future | **Pega:** caíram os 2 previstos (rodada só do `RecentInstallCollectorTest`) |
+| 7 | `OVERLAY_PERMISSION` nos acompanhantes | C14; NFC permission with overlay and SMS | **Pega:** caíram os 2 previstos |
+| 8 | Acompanhante exigido também para S3 e S7 | C12; C13; C25 | **Pega:** caíram os 3 previstos, mais o exemplo 1 e T1, T7 e T8 (S1 S2 S3, sem acompanhante) |
 | 9 (opcional) | `RECENT_WEIGHT = 10` no `DecoyScan`, emulador API 37 | `nfcOnlyIsRedWithS1S2AndRecentInstall` (e as outras com S6) | _a registrar_ |

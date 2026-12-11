@@ -133,7 +133,7 @@ O score de um app é a soma dos pesos dos sinais presentes, limitada a 100, e de
 | S3 | Declara serviço de emulação de cartão (HCE) | 20 |
 | S4 | Tem serviço de acessibilidade ativo | 25 |
 | S5 | Pede permissão de sobreposição de tela | 10 |
-| S6 | Instalado ou atualizado nos últimos 7 dias | 10 |
+| S6 | Instalado nos últimos 7 dias (a atualização não conta) | 15 |
 | S7 | É o app de pagamento padrão e não está na lista de carteiras conhecidas | 30 |
 | S8 | Pede leitura ou recebimento de SMS | 10 |
 | S9 | Nome parecido com o de um banco conhecido, mas pacote diferente do oficial | 20 |
@@ -149,13 +149,14 @@ O score de um app é a soma dos pesos dos sinais presentes, limitada a 100, e de
 1. Apps do sistema são ignorados.
 2. App marcado como confiável pelo usuário fica sempre verde.
 3. App instalado por loja confiável tem score limitado a 29, a não ser que tenha S7 ou S9.
-4. Vermelho exige S1 junto com pelo menos um sinal de NFC (S2, S3 ou S7). Sem isso, o teto é amarelo (59).
+4. Vermelho exige S1 junto com S3 ou S7, ou junto com S2 e pelo menos um de S4, S6 ou S9. Sem isso, o teto é amarelo (59).
 
 Como as regras se combinam (ADR-022, SPEC-017):
 
 - As regras 3 e 4 são tetos. Quando as duas valem, fica o de 29, e a ordem entre elas não muda o resultado.
 - A regra 3 é aplicada pelo motor pela ausência de S1: inclui banco conhecido copiado por clonador conhecido (SPEC-019). As exceções S7/S9 continuam valendo.
 - Sem S1 a regra 4 sempre vale: um app sem S1 nunca fica vermelho, nem com S7 ou S9.
+- S2 com S1 só chega ao vermelho com um sinal de golpe: instalação recente (S6), acessibilidade (S4) ou nome de banco (S9). Sobreposição e SMS sozinhos não bastam. O app de golpe tipo NGate declara quase só a permissão de NFC e é usado logo depois de instalado; o app legítimo de fora da loja costuma ser antigo e só atualizado (SPEC-023, ADR-026, com as fontes).
 - A regra 2 só decide o nível. O score de um app confiável continua passando pelas regras 3 e 4, e desfazer "confiável" não muda o número.
 - Os pesos, os tetos e as faixas ficam em `RiskScoreConfig`, no `core-domain`; o motor é o `WeightedRiskScorer`.
 
@@ -173,6 +174,9 @@ Como as regras se combinam (ADR-022, SPEC-017):
 - App de banco da loja oficial com NFC e HCE: 35, limitado a 29, verde.
 - Jogo instalado por APK sem NFC: 30, amarelo.
 - App de fora da loja com acessibilidade e SMS, sem NFC: 65, limitado a 59, amarelo.
+- App de fora da loja só com NFC, instalado hoje (golpe tipo NGate): 30 + 15 + 15 = 60, vermelho.
+- Mesmo app oito dias depois: 30 + 15 = 45, amarelo.
+- App de fora da loja com NFC e sobreposição, instalado há um ano e atualizado ontem: 30 + 15 + 10 = 55, amarelo (a atualização não dá S6).
 
 ## 6. Requisitos não funcionais
 
@@ -339,13 +343,13 @@ Os testes não usam malware real. O alvo é um app isca próprio, inofensivo, qu
 - Declara a permissão de NFC e um serviço HCE vazio, que não responde a nenhum comando.
 - Não tem permissão de internet e não lê nada. A única tela diz "App de teste do Tap Guard".
 - Variantes de build para cobrir combinações de sinais (product flavors; cada uma com sufixo no applicationId, para ficarem instaladas juntas; ADR-024):
-  - `nfcOnly` ("Teste Tap Guard NFC", `io.github.valossa515.tapguard.decoy.nfconly`): só a permissão de NFC. Esperado: S1 e S2, amarela (SPEC-020).
+  - `nfcOnly` ("Teste Tap Guard NFC", `io.github.valossa515.tapguard.decoy.nfconly`): só a permissão de NFC. Esperado: S1, S2 e S6 (instalada há menos de 7 dias), vermelha (60), o perfil mínimo do golpe tipo NGate (SPEC-023). Depois de 7 dias, S1 e S2, amarela (45) (SPEC-020).
   - `hce` ("Teste Tap Guard HCE", `io.github.valossa515.tapguard.decoy.hce`): NFC e serviço HCE exportado, com `BIND_NFC_SERVICE` e um só AID proprietário (`F05441504755415244484345`, `F0` seguido de `TAPGUARDHCE` em ASCII), na categoria `other`, sem PPSE nem AID de bandeira; o serviço devolve `null` para todo comando, não registra log e não guarda nada. Esperado: S1, S2 e S3, vermelha (SPEC-020).
   - `full` ("Teste Tap Guard Completo", `io.github.valossa515.tapguard.decoy.full`): NFC, o serviço HCE da `hce`, um serviço de acessibilidade que não faz nada (não pede eventos nem o conteúdo das janelas, não age, não registra log e não guarda nada), e sobreposição (`SYSTEM_ALERT_WINDOW`) e SMS (`READ_SMS`, `RECEIVE_SMS`) só declarados, nunca pedidos; telefonia não obrigatória. Esperado: S1, S2, S3, S5 e S8, vermelha; com a acessibilidade ligada à mão, também S4 (SPEC-021).
-  - `lookalike` ("Banco Tap Guard Teste", `io.github.valossa515.tapguard.decoy.lookalike`): só a permissão de NFC e um nome parecido com o do banco fictício "Tap Guard Teste" (pacote `io.github.valossa515.tapguard.testbank`, que não existe). Só o build de debug do Tap Guard conhece esse banco, e só no S9; o CI confere que o APK de release não o contém. O nome não imita nenhum banco real. Esperado: no debug do Tap Guard, S1, S2 e S9, vermelha; no release, S1 e S2, amarela (SPEC-021).
+  - `lookalike` ("Banco Tap Guard Teste", `io.github.valossa515.tapguard.decoy.lookalike`): só a permissão de NFC e um nome parecido com o do banco fictício "Tap Guard Teste" (pacote `io.github.valossa515.tapguard.testbank`, que não existe). Só o build de debug do Tap Guard conhece esse banco, e só no S9; o CI confere que o APK de release não o contém. O nome não imita nenhum banco real. Esperado: no debug do Tap Guard, S1, S2, S6 e S9, vermelha; no release, S1, S2 e S6, também vermelha (60), sem o S9 (SPEC-021; SPEC-023).
   - `hceDisabled` ("Teste Tap Guard HCE Off", `io.github.valossa515.tapguard.decoy.hcedisabled`): o mesmo da `hce`, com o serviço de HCE desligado no manifesto (`android:enabled="false"`), para a SPEC-022 conferir que serviço desligado conta para o S3. Esperado: S1, S2 e S3, vermelha; nunca S7 (SPEC-021; comentário da #16).
 - A tela mostra "App de teste do Tap Guard" e, embaixo, o nome da variante. O ícone (um frasco de laboratório) não lembra banco nem carteira.
-- Instalado por `adb install`, o que simula a origem fora da loja. Logo depois de instalar, o S6 (recência) também aparece, sem mudar o nível. O CI publica um APK de debug por variante; a isca não vai para loja nenhuma.
+- Instalado por `adb install`, o que simula a origem fora da loja. Logo depois de instalar, o S6 (instalação recente) também aparece. Ele muda o nível só da `nfcOnly` e da `lookalike` no release, que passam a vermelhas (SPEC-023). O CI publica um APK de debug por variante; a isca não vai para loja nenhuma.
 
 **Níveis de teste**
 
@@ -364,6 +368,7 @@ Os testes não usam malware real. O alvo é um app isca próprio, inofensivo, qu
   - o S4 da `full` pela chave de acessibilidade, devolvida no fim.
 
   Eles rodam no job "Ponta a ponta" do CI, nos emuladores das APIs 26, 31 e 34, sem NFC, e no aparelho.
+- **Sem isca amarela (SPEC-023):** no CI e no aparelho as iscas são sempre recém-instaladas, então todas ficam vermelhas. O amarelo de um app de fora da loja só com NFC (S1 e S2, 45) e o do app que só foi atualizado (S1, S2 e S5, 55) são cobertos pelos testes de unidade do motor e do coletor do S6.
 - **No aparelho** (Samsung Galaxy A54, Android 17), testes próprios e um roteiro manual no runbook:
   - bancos e carteiras da loja ficaram verdes;
   - os rótulos reais dos bancos instalados casam com a lista do S9;
@@ -372,7 +377,7 @@ Os testes não usam malware real. O alvo é um app isca próprio, inofensivo, qu
 
   A `full` nunca é instalada em aparelho pessoal.
 - **A notificação** fica para a vigia (Etapa 5).
-- **Não conferidos, com o motivo:** 300 apps em aparelho, Android 8, 12 e 14 com NFC e a tela de acessibilidade da `full`. A matriz completa está no plano da SPEC-022.
+- **Não conferidos, com o motivo:** 300 apps em aparelho, Android 8, 12 e 14 com NFC e a tela de acessibilidade da `full`. A matriz completa está no plano da SPEC-022. A `lookalike` no release (C-10) fica para a SPEC-031, que confere a falta do S9, não o nível.
 
 **Tela de início (SPEC-030, concluída em 2026-12-10)**
 
@@ -382,7 +387,7 @@ Os testes não usam malware real. O alvo é um app isca próprio, inofensivo, qu
 
 **Casos fixos do motor de score**
 
-- Os cinco exemplos da seção 5 viram testes unitários com o resultado esperado.
+- Os exemplos da seção 5 viram testes unitários com o resultado esperado. Os perfis da SPEC-023 têm teste com nome próprio: golpe tipo NGate recém-instalado em 60, vermelho; app de casa inteligente só atualizado em 55, amarelo; o mesmo app na semana da instalação em 70, vermelho, como limitação registrada (ADR-026).
 - Vetores de teste do parser TLV usam respostas sintéticas, com número de cartão de teste, nunca dados reais.
 
 **Verificações de privacidade automatizadas**
