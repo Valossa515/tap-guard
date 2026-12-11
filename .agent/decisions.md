@@ -691,6 +691,36 @@
   - **Os 12 amarelos do A54** são todos apps com S1 (8 só com S1, exemplo 4 da §5) e ficam na issue #96.
   - **Conferência por mutação** (nenhuma commitada): as oito do contrato caíram. Detalhe em `spec-023-calibrar-regra-4-tests.md`.
 
+## ADR-027 — Tela de resultado: ordem no domínio e os apps da última varredura lidos numa transação
+- **Date:** 2026-12-11
+- **Status:** Aceita (SPEC-031 BATCH-01, #19). Estende o ADR-025.
+- **Context:**
+  - A T3 (RF-105) mostra os apps da última varredura: os amarelos e os vermelhos primeiro, "ordenados por score decrescente", e os verdes numa lista recolhida.
+  - A T2 já mostra as contagens dessa varredura (ADR-025). Se a T3 lesse outra varredura, a lista não bateria com o semáforo.
+  - Regras do usuário: nenhuma regra de nível fora do `core-domain`; nenhuma permissão nova; os verdes em ordem alfabética (Q2 da revisão do arquiteto).
+- **Decision:**
+  - **`ScanResult` no `core-domain` (`scan`)**, função pura sem dependências: separa pelo nível (`GREEN` vai para os verdes, inclusive o confiável com score alto) e ordena.
+    - Alertas: score decrescente.
+    - Verdes: ordem alfabética.
+    - Desempate e ordem do nome: o nome sem caixa (`lowercase()`, que usa `Locale.ROOT`) e sem acento (NFD e sem as marcas `\p{Mn}`); depois o nome gravado; depois o pacote.
+  - **Ordem total:** um pacote repetido lança `IllegalArgumentException` com mensagem fixa. A chave primária de `app_snapshot` (`scanId`, `packageName`) já não deixa isso acontecer no banco; o `require` vale para quem montar um `ScanResult` de outra fonte.
+  - **Sem `Collator` nem o `Locale` do aparelho:** a ordem é a mesma em qualquer aparelho e testável na JVM. A desvantagem: uma letra que não se decompõe (o "ø", o "ß") e um alfabeto com regra própria de ordem seguem a ordem dos pontos Unicode. O "ç" se decompõe em "c" e cedilha e fica junto do "c". Para os nomes de apps em português, basta.
+  - **`ScanResultRepository.observeLatestResult()` no `core-data`**, ao lado do `ScanSummaryRepository` e pelo mesmo motivo (o domínio não depende de corrotinas).
+    - Implementada pelo `RoomScanRepository` com `ScanRunDao.observeLatestFinishedWithApps()`: a mesma cláusula do resumo (`WHERE finishedAt IS NOT NULL ORDER BY id DESC LIMIT 1`).
+    - A consulta devolve `ScanRunWithApps` (`@Embedded` + `@Relation`) numa `@Transaction`: a linha e os apps dela vêm de uma leitura só. Assim, uma gravação no meio não mistura a varredura de um com os apps de outra.
+  - **O que a leitura emite:** `null` sem nenhuma varredura; um resultado vazio numa varredura sem apps. Um nível desconhecido ou uma máscara inválida lançam `IllegalArgumentException` dentro do fluxo, e a captura fica no `app`, como na T2.
+- **Alternatives:**
+  - **Ordenar no SQL** (`ORDER BY score DESC, label COLLATE NOCASE`): o `NOCASE` do SQLite só ignora a caixa do ASCII, e a regra de nível ficaria no `core-data`.
+  - **`Collator` do `Locale` padrão:** a ordem dependeria do aparelho, e o teste na JVM, do idioma da máquina.
+  - **Duas consultas (a varredura e depois os apps pelo `scanId`):** sem `@Transaction`, uma gravação entre as duas leituras pode dar os apps da varredura nova com a varredura antiga.
+  - **Ler os apps pelo `ScanSummaryRepository`:** mudaria a porta da T2 e o `HomeViewModel` sem necessidade.
+  - **Chamar a leitura de `observeLatest`:** a mesma classe implementa as duas portas, e o mesmo nome com retorno diferente não compila.
+- **Consequences:**
+  - **Schema igual:** o `ScanRunWithApps` não é tabela, e a relação usa o prefixo da chave primária de `app_snapshot`. O `1.json` não muda, e não há índice novo.
+  - **A mesma varredura na T2 e na T3**, com teste próprio (`result and summary read the same scan`) e mutações da cláusula pegas.
+  - **Os motivos, os ícones e a tela** vêm nos BATCH-02 a BATCH-04 da SPEC-031.
+  - **Conferência por mutação** (nenhuma commitada): detalhe em `spec-031-tela-de-resultado-tests.md`.
+
 ## Pending decisions (especificação, seção 13)
 - Nome de exibição em português. (Identificador do pacote: decidido no ADR-011.)
 - Licença do código.

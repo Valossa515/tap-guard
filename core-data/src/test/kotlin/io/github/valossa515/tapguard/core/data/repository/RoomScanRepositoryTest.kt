@@ -9,7 +9,9 @@ import io.github.valossa515.tapguard.core.data.database.entity.ScanRunEntity
 import io.github.valossa515.tapguard.core.domain.aRiskResult
 import io.github.valossa515.tapguard.core.domain.anInstalledApp
 import io.github.valossa515.tapguard.core.domain.risk.RiskLevel
+import io.github.valossa515.tapguard.core.domain.scan.ResultApp
 import io.github.valossa515.tapguard.core.domain.scan.ScanReport
+import io.github.valossa515.tapguard.core.domain.scan.ScanResult
 import io.github.valossa515.tapguard.core.domain.scan.ScanSummary
 import io.github.valossa515.tapguard.core.domain.scan.ScanTrigger
 import io.github.valossa515.tapguard.core.domain.scan.ScannedApp
@@ -318,6 +320,139 @@ class RoomScanRepositoryTest {
             assertEquals(Instant.ofEpochMilli(11_001), repository.observeLatest().first()?.finishedAt)
         }
 
+    @Test
+    fun `latest result is null without any scan`() =
+        runTest {
+            assertNull(repository.observeLatestResult().first())
+        }
+
+    @Test
+    fun `latest result maps label score level and signals in the domain order`() =
+        runTest {
+            val apps =
+                listOf(
+                    scanned("com.example.green", RiskLevel.GREEN, label = "Verde"),
+                    scanned("com.example.yellow", RiskLevel.YELLOW, score = 45, label = "Amarelo", signals = S1_S2),
+                    scanned("com.example.red", RiskLevel.RED, score = 65, label = "Vermelho", signals = S1_S2_S3),
+                )
+
+            repository.save(report(apps = apps))
+
+            val result = repository.observeLatestResult().first()
+            assertEquals(
+                listOf(
+                    ResultApp("com.example.red", "Vermelho", aRiskResult(65, RiskLevel.RED, S1_S2_S3)),
+                    ResultApp("com.example.yellow", "Amarelo", aRiskResult(45, RiskLevel.YELLOW, S1_S2)),
+                ),
+                result?.alerts,
+            )
+            assertEquals(listOf(ResultApp("com.example.green", "Verde", aRiskResult())), result?.greens)
+        }
+
+    @Test
+    fun `scan without apps is an empty result and not null`() =
+        runTest {
+            repository.save(report(apps = emptyList()))
+
+            assertEquals(ScanResult(emptyList()), repository.observeLatestResult().first())
+        }
+
+    @Test
+    fun `latest result is the highest id and a row without finishedAt is ignored`() =
+        runTest {
+            val first = listOf(scanned("com.example.first", RiskLevel.RED))
+            val second = listOf(scanned("com.example.second", RiskLevel.YELLOW))
+            repository.save(report(apps = first, startedAt = 9_000, finishedAt = 9_500))
+            repository.save(report(apps = second, startedAt = 1_000, finishedAt = 1_500))
+            database.scanRunDao().insert(UNFINISHED)
+
+            val result = repository.observeLatestResult().first()
+
+            assertEquals(listOf("com.example.second"), result?.alerts?.map { it.packageName })
+        }
+
+    @Test
+    fun `result and summary read the same scan`() =
+        runTest {
+            val red = listOf(scanned("com.example.red", RiskLevel.RED))
+            repository.save(report(apps = red, startedAt = 9_000, finishedAt = 9_500))
+            val yellows =
+                listOf(
+                    scanned("com.example.yellow1", RiskLevel.YELLOW),
+                    scanned("com.example.yellow2", RiskLevel.YELLOW),
+                )
+            repository.save(report(apps = yellows, startedAt = 1_000, finishedAt = 1_500))
+            database.scanRunDao().insert(UNFINISHED)
+
+            val summary = repository.observeLatest().first()
+            val result = repository.observeLatestResult().first()
+
+            val expected = ScanSummary(Instant.ofEpochMilli(1_500), greenCount = 0, yellowCount = 2, redCount = 0)
+            assertEquals(expected, summary)
+            val levels = result?.let { it.alerts + it.greens }?.groupingBy { it.risk.level }?.eachCount()
+            assertEquals(mapOf(RiskLevel.YELLOW to 2), levels)
+            assertEquals(listOf("com.example.yellow1", "com.example.yellow2"), result?.alerts?.map { it.packageName })
+        }
+
+    @Test
+    fun `latest result is emitted again after a save`() =
+        runTest {
+            val firstEmission = CompletableDeferred<Unit>()
+            val emissions =
+                async(Dispatchers.Default) {
+                    repository
+                        .observeLatestResult()
+                        .onEach { firstEmission.complete(Unit) }
+                        .take(2)
+                        .toList()
+                }
+            firstEmission.await()
+
+            repository.save(report(apps = listOf(scanned("com.example.red", RiskLevel.RED, score = 65))))
+
+            val expected = ScanResult(listOf(ResultApp("com.example.red", "Example", aRiskResult(65, RiskLevel.RED))))
+            assertEquals(listOf(null, expected), emissions.await())
+        }
+
+    @Test
+    fun `unknown level and invalid signal mask make the latest result flow fail with IllegalArgumentException`() =
+        runTest {
+            insertFinishedScanWith(snapshot(level = "PURPLE", signals = 0))
+            val unknownLevel = runCatching { repository.observeLatestResult().first() }
+
+            insertFinishedScanWith(snapshot(level = "RED", signals = 1 shl 9))
+            val invalidMask = runCatching { repository.observeLatestResult().first() }
+
+            listOf(unknownLevel, invalidMask).forEach { result ->
+                val error = result.exceptionOrNull()
+                assertTrue("esperava IllegalArgumentException: $result", error is IllegalArgumentException)
+            }
+        }
+
+    private suspend fun insertFinishedScanWith(snapshot: (Long) -> AppSnapshotEntity) {
+        val scanId = database.scanRunDao().insert(UNFINISHED.copy(finishedAt = 2_500, totalApps = 1))
+        database.appSnapshotDao().insertAll(listOf(snapshot(scanId)))
+    }
+
+    private fun snapshot(
+        level: String,
+        signals: Int,
+    ): (Long) -> AppSnapshotEntity =
+        { scanId ->
+            AppSnapshotEntity(
+                scanId = scanId,
+                packageName = "com.example.broken",
+                label = "Quebrado",
+                versionCode = 1,
+                installer = null,
+                firstInstallTime = 0,
+                lastUpdateTime = 0,
+                signals = signals,
+                score = 0,
+                level = level,
+            )
+        }
+
     private fun onlyScanId(): Long = scanIds().single()
 
     private fun scanIds(): List<Long> {
@@ -337,7 +472,12 @@ class RoomScanRepositoryTest {
         packageName: String,
         level: RiskLevel,
         score: Int = 0,
-    ) = ScannedApp(app = anInstalledApp(packageName = packageName), risk = aRiskResult(score = score, level = level))
+        label: String = "Example",
+        signals: Set<Signal> = emptySet(),
+    ) = ScannedApp(
+        app = anInstalledApp(packageName = packageName, label = label),
+        risk = aRiskResult(score = score, level = level, signals = signals),
+    )
 
     private fun report(
         trigger: ScanTrigger = ScanTrigger.MANUAL,
@@ -355,5 +495,15 @@ class RoomScanRepositoryTest {
         const val STARTED_AT_MILLIS = 1_000L
         const val FINISHED_AT_MILLIS = 1_500L
         val S1_S2_S3 = setOf(Signal.UNTRUSTED_INSTALL_SOURCE, Signal.NFC_PERMISSION, Signal.CARD_EMULATION_SERVICE)
+        val S1_S2 = setOf(Signal.UNTRUSTED_INSTALL_SOURCE, Signal.NFC_PERMISSION)
+        val UNFINISHED =
+            ScanRunEntity(
+                startedAt = 2_000,
+                finishedAt = null,
+                trigger = "MANUAL",
+                totalApps = 0,
+                redCount = 0,
+                yellowCount = 0,
+            )
     }
 }

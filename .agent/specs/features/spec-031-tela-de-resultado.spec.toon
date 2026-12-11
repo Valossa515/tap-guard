@@ -1,0 +1,76 @@
+# TOON v3.0 – Feature Specification
+# .agent/specs/features/spec-031-tela-de-resultado.spec.toon
+# SPEC-031 (issue #19) – interface ui: outputs.*.status e o caso do ScanResultUiState mostrado
+# Planejada em 2026-12-11
+# Emenda 1.1 (2026-12-11; decisoes do usuario Q1 a Q5 e revisao do architect): motivos com um rotulo curto por sinal reaproveitavel pela SPEC-032 e C-10 na T3; verdes em ordem alfabetica; rotulos de permissao com pode; botoes da T2 no ultimo batch; sem teste de travadas no CI; ordem sem Locale com pacote unico conferido; observeLatestResult com Relation; icones com cache em bytes no ViewModel; quatro batches e estimativa 1570
+
+feature:
+  id: FT-031
+  name: SPEC-031 Tela de resultado (T3)
+  version: 1.1
+  status: draft
+  interface: ui
+  estimate-lines: 1570
+
+requirement:
+  summary: A T3 mostra os apps da ultima varredura terminada; amarelos e vermelhos do maior score para o menor e os verdes em ordem alfabetica numa lista recolhida (RF-105). Cada linha tem o icone do app e o nome e o nivel em selo (cor e icone e texto) e nos alertas os motivos com um rotulo curto por sinal; o toque abre a T4 com o pacote. Estados carregando e vazio e conteudo (inclusive so verdes) e erro com Tentar de novo. A lista de 300 itens rola sem travar. Fecha a C-10 da SPEC-022 (lookalike sem S9 no release conferida na T3) e o deslocamento dos botoes da T2 durante a varredura
+  actor: Usuario do Tap Guard
+  trigger: Usuario toca em Ver apps na T2 (estado de conteudo)
+
+inputs[5]{name,type,required,constraints}:
+  apps-da-ultima-varredura,Flow<ScanResult?> do ScanResultRepository.observeLatestResult (core-data),true,os app_snapshot da varredura de maior id com finishedAt (a mesma que a T2 resume) lidos numa Relation com Transaction; null sem varredura; ScanResult vazio numa varredura sem apps; emite de novo a cada gravacao; nivel desconhecido ou mascara invalida ou score fora de 0 a 100 ou pacote repetido falham no fluxo
+  icone-do-app,AppIconLoader (PackageManagerAppIconLoader com o CachedAppIconLoader do ViewModel),false,so para as linhas compostas; no IoDispatcher; desenhado no tamanho da linha; cache LruCache de 4 MiB em bytes com chave pacote e tamanho; pacote ausente devolve null e a tela mostra o espaco neutro
+  toque-na-linha,acao do usuario,false,abre a T4 com AppDetailRoute(packageName) para amarelos e vermelhos e verdes
+  toque-no-cabecalho-dos-verdes,acao do usuario,false,abre ou recolhe a lista dos verdes; recolhida ao abrir; estado aberto salvo com rememberSaveable
+  toque-em-tentar-de-novo,acao do usuario,false,so no Error; assina a leitura de novo (readAttempts)
+
+outputs:
+  success:
+    description: A T3 mostra os alertas ordenados e o cabecalho da lista recolhida dos verdes; sem alertas mostra Nada suspeito encontrado. no lugar deles
+    status: Content
+    body[5]{name,type,value}:
+      alertas,LazyColumn,amarelos e vermelhos em score decrescente e no empate pelo nome sem caixa nem acento e depois pelo nome cru e pelo pacote (ScanResult do core-domain); chave pelo pacote e contentType app
+      linha,linha clicavel com a semantica unida,icone do app decorativo ou o espaco neutro; nome do app_snapshot.label; RiskLevelBadge com cor e icone e texto Perfil de golpe ou Merece atencao ou Nada suspeito; nos alertas os rotulos dos sinais na ordem de S1 a S9 juntados com virgula e e com a primeira letra maiuscula sem cortar o texto
+      so-verdes,texto,Nada suspeito encontrado. (frase do nivel verde) no lugar dos alertas
+      cabecalho-dos-verdes,cabecalho clicavel,plurals home_count_green com o estado recolhida ou aberta e Role.Button; some sem verdes
+      verdes,LazyColumn,em ordem alfabetica pelas mesmas chaves do nome; so com a lista aberta; sem os motivos
+  errors[3]{code,status,when}:
+    READING_RESULT,Loading,primeira leitura ainda nao emitiu; progresso com a descricao Carregando
+    NO_SCAN_YET,Empty,nenhuma varredura terminada salva; mostra Ainda nao verificamos seu aparelho
+    RESULT_UNREADABLE,Error,a leitura lancou uma excecao esperada (SecurityException ou android.database.SQLException ou IllegalStateException que nao e cancelamento ou IllegalArgumentException); mostra Nao conseguimos mostrar a lista agora. Tente de novo. e o botao Tentar de novo que assina a leitura de novo
+
+business-rules[16]{id,rule}:
+  BR-001,Estado da T3 num ScanResultViewModel com Hilt no app com um StateFlow de um ScanResultUiState selado com Loading e Empty e Content(result) e Error; ScanResultScreen com estado e ScanResultContent sem estado (recebe o estado e os lambdas e o AppIconLoader); testes de tela sem Hilt e sem ViewModel no Robolectric
+  BR-002,Separacao e ordem no core-domain (ScanResult; sem dependencia nova): alertas sao amarelo e vermelho pelo nivel; alertas em score decrescente e depois pela ordem do nome; verdes pela ordem do nome; ordem do nome = label.lowercase() depois NFD sem marcas e depois label cru e depois pacote; sem Locale padrao nem Collator; pacote repetido lanca IllegalArgumentException; ordem total e estavel; o ViewModel e a tela nao separam nem ordenam
+  BR-003,Ordem dos alertas so pelo score (RF-105); com as faixas da secao 5 todo vermelho vem antes de todo amarelo; app confiavel e verde e fica fora dos alertas
+  BR-004,Porta ScanResultRepository.observeLatestResult no core-data implementada pelo RoomScanRepository sobre ScanRunWithApps (Embedded e Relation; nao e Entity) numa consulta com Transaction; a varredura de maior id com finishedAt (a mesma da T2); null sem varredura e ScanResult vazio sem apps; emite de novo a cada gravacao; nivel por RiskLevel.valueOf e sinais por signalsFromBitMask e score pelo RiskResult e linha incoerente falha no fluxo; sem mudanca de schema e 1.json igual
+  BR-005,Erro com o predicado da SPEC-030 movido para ui/ExpectedFailure.kt e usado pelos dois ViewModels; CancellationException testada primeiro e sempre relancada; excecao fora da lista relancada; mensagem unica sem o texto da excecao; Tentar de novo assina a leitura de novo; sem log e sem @Suppress
+  BR-006,A T3 nao varre; uma varredura gravada com a T3 aberta atualiza a lista pelo fluxo
+  BR-007,Linha com icone e nome e RiskLevelBadge (cor e icone e texto na tela; RNF-06; o texto curto e o que o leitor de tela le); nos alertas os motivos com os rotulos de Signal.labelRes (ui/components; reaproveitados pela SPEC-032) na ordem de S1 a S9 sem cortar o texto; verdes sem motivos; a linha e um no so para o leitor de tela; a frase completa de cada sinal (RF-106) e da T4
+  BR-008,Textos novos em strings.xml em portugues simples sem S1 a S9 nem HCE nem score nem APDU; rotulos de declaracao ou de permissao dizem o que o app pode fazer (pode usar NFC; pode se passar por cartao; pode aparecer por cima de outros apps; pode ler ou receber SMS); juncao por recursos e nao por ListFormatter; reaproveita Carregando e Ainda nao verificamos seu aparelho e Nada suspeito encontrado. e o plurals home_count_green; sai o item provisorio App de teste
+  BR-009,Lista dos verdes recolhida ao abrir com cabecalho clicavel e estado recolhida ou aberta para o leitor de tela; estado aberto em rememberSaveable fora da lista e mantido na rotacao; sem verdes o cabecalho some
+  BR-010,Toque na linha abre a T4 com o pacote (AppDetailRoute); parametro scanResultScreen no TapGuardNavHost com padrao na ScanResultScreen com estado; hiltViewModel so nos padroes de homeScreen e scanResultScreen; TapGuardNavHostTest sem Hilt
+  BR-011,Icone do app no app (nunca no core-domain): AppIconLoader (fun interface em ui/components) e PackageManagerAppIconLoader no IoDispatcher com catch (expected: PackageManager.NameNotFoundException) devolvendo null e qualquer outra excecao subindo; CachedAppIconLoader com LruCache de 4 MiB em bytes e chave pacote e tamanho como campo do ScanResultViewModel (morre com ele); AppIcon com produceState e o espaco neutro enquanto null; nenhuma biblioteca nova
+  BR-012,Lista de 300 itens rola sem travar: LazyColumn com chave pelo pacote e contentType por tipo de item; nada pesado na composicao; provado no Robolectric com 300 itens sinteticos (janela de ate 40 linhas e rolagem ate o fim e chave estavel numa nova emissao e icones so das linhas compostas); jank com dumpsys gfxinfo e tempo dos icones no A54 registrados sem ser gate; nenhum teste de travadas no CI
+  BR-013,Um teste instrumentado no HomeScreenTest (job Ponta a ponta; APIs 26 31 34; e roteiro do aparelho) passa a T1 e espera a varredura e abre a T3 por Ver apps; cada isca esperada com o selo Perfil de golpe; a lookalike com o motivo nome parecido com o de um banco (build de debug); nenhuma isca depois de um verde; o toque numa isca abre a T4 com o pacote dela
+  BR-014,C-10 da SPEC-022: o APK de release assinado com apksigner e a chave de debug local (saida no scratchpad fora do repositorio; so instalado por adb no emulador local; apagado depois; nunca em commit ou PR ou issue ou artefato); sem mudanca no build nem no CI; com a lookalike instalada a linha Banco Tap Guard Teste da T3 nao tem o motivo nome parecido com o de um banco e tem instalado fora da loja e pode usar NFC e instalado ha poucos dias; o nivel nao e conferido; evidencia de uiautomator dump e registro no runbook e na linha C-10 do plano da SPEC-022
+  BR-015,T2 sem deslocamento: o lugar do indicador fica sempre ocupado pela mesma Row (sem varredura com Box de 24 dp e o texto invisivel fora da semantica); Verificar agora e Acho que cai em um golpe ficam na mesma posicao com e sem varredura; o texto Verificando seu aparelho continua na tela durante a varredura; os testes da SPEC-030 continuam valendo
+  BR-016,Nenhuma permissao nova; nunca INTERNET; nenhum dado de cartao; nenhuma regra de nivel ou de score fora do core-domain; nenhuma biblioteca nova; ktlint e detekt (sem @Suppress novo) e lint de cada variante e testes passam; Kover do core-domain acima de 80 por cento; ADR-027 e documentacao do modulo atualizados
+
+assumptions[10]:
+  Decisoes do usuario em 2026-12-11: Q1 motivos com rotulo curto por sinal reaproveitavel pela SPEC-032 e C-10 na T3; Q2 verdes em ordem alfabetica; Q3 rotulos de permissao com pode e os tres selos mantidos; Q4 botoes da T2 no ultimo batch com teste de posicao; Q5 sem teste de travadas no CI
+  A porta fica no core-data pelo mesmo motivo do ADR-025: core-domain sem corrotinas e o SDK sem leitura; observeLatestResult e nao observeLatest porque o RoomScanRepository implementa as duas portas
+  O label do app vem de app_snapshot.label gravado na varredura no idioma do aparelho naquela hora; a ordem nao localiza nada; so o icone vem do PackageManager na hora
+  A QUERY_ALL_PACKAGES do app ja da a visibilidade dos pacotes para getApplicationIcon; catch (expected: ...) passa na allowedExceptionNameRegex padrao do detekt como no PackageManagerAppInventory
+  Um icone de 40 dp tem de 6.4 KB (mdpi) a 100 KB (xxxhdpi); 4 MiB dao cerca de 72 icones em xxhdpi; tempo por icone no A54 nao medido (medir no BATCH-04)
+  O S9 e a unica diferenca entre o debug e o release (TestBanks em src/debug e src/release); o APK de release sai sem assinatura e sem R8; o CI ja confere pelo dex que o banco ficticio nao esta no release; build-tools 36.0.0 com apksigner no SDK local
+  A C-10 roda no emulador e nao no A54 porque a lookalike imita banco; antes do emulador o usuario desliga a depuracao sem fio do A54
+  NFC fica na interface (nome que o Android usa nas configuracoes); o RNF-07 barra HCE e APDU
+  Estimativa 1570 = 537 de codigo e recursos mais 796 de testes mais 237 de margem; testes por caso pela base real da SPEC-030 (dominio 10 e repositorio 15 e Compose 13 por caso mais o preparo); margem 25 por cento em dominio e dados e icones e 32 por cento em Compose e no ViewModel (sem varredura; os 63 por cento eram do ViewModel com varredura); sem Markdown nem artefatos do SDD; corte de reserva do BATCH-03 para o BATCH-04 (lista recolhida) se passar de 500
+  outputs.*.status e o caso do ScanResultUiState mostrado (feature.interface ui)
+
+batches[4]{id,scope,estimate}:
+  BATCH-01,ResultApp e ScanResult com testes JUnit 5 no core-domain; ScanRunWithApps e consulta com Relation e ScanResultRepository e implementacao e Binds no core-data com testes do repositorio e do grafo; ADR-027; plano de testes; Refs #19,330 lines
+  BATCH-02,ExpectedFailure compartilhado e HomeViewModel usando-o; ScanResultUiState e ScanResultViewModel (leitura e Tentar de novo e erro); AppIconLoader e PackageManagerAppIconLoader e AppIconModule; ScanResultViewModelTest e PackageManagerAppIconLoaderTest; Refs #19,435 lines
+  BATCH-03,ScanResultContent com os quatro estados e so verdes e linha com selo e motivos e lista recolhida e chaves e contentType; RiskLevelBadge; Signal.labelRes; espaco neutro do icone; textos; ScanResultContentTest; Refs #19,460 lines
+  BATCH-04,CachedAppIconLoader e AppIcon; ScanResultScreen com estado; scanResultScreen no TapGuardNavHost e T3 para T4; T2 sem deslocamento; testes do cache e dos 300 itens e da navegacao e da T2 e o instrumentado; C-10 no emulador; rodada no A54; documentacao; SPEC-031 concluida; fecha a #19,350 lines

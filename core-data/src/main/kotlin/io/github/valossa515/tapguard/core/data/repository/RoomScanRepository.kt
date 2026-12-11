@@ -6,11 +6,16 @@ import io.github.valossa515.tapguard.core.data.database.dao.AppSnapshotDao
 import io.github.valossa515.tapguard.core.data.database.dao.ScanRunDao
 import io.github.valossa515.tapguard.core.data.database.entity.AppSnapshotEntity
 import io.github.valossa515.tapguard.core.data.database.entity.ScanRunEntity
+import io.github.valossa515.tapguard.core.data.database.entity.ScanRunWithApps
 import io.github.valossa515.tapguard.core.domain.risk.RiskLevel
+import io.github.valossa515.tapguard.core.domain.risk.RiskResult
+import io.github.valossa515.tapguard.core.domain.scan.ResultApp
 import io.github.valossa515.tapguard.core.domain.scan.ScanReport
 import io.github.valossa515.tapguard.core.domain.scan.ScanRepository
+import io.github.valossa515.tapguard.core.domain.scan.ScanResult
 import io.github.valossa515.tapguard.core.domain.scan.ScanSummary
 import io.github.valossa515.tapguard.core.domain.scan.ScannedApp
+import io.github.valossa515.tapguard.core.domain.signal.signalsFromBitMask
 import io.github.valossa515.tapguard.core.domain.signal.toBitMask
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -30,6 +35,11 @@ import javax.inject.Inject
  * Também é o [ScanSummaryRepository]: o resumo da última varredura terminada pelo maior `id`, com
  * os verdes calculados como `totalApps - redCount - yellowCount`. Uma linha com contagens
  * incoerentes faz o [ScanSummary] lançar [IllegalArgumentException] dentro do fluxo.
+ *
+ * E é o [ScanResultRepository]: os apps da mesma varredura, lidos com a linha numa só transação e
+ * entregues ao [ScanResult] do domínio, que separa e ordena. Um nível desconhecido, uma máscara de
+ * sinais inválida, um score fora de 0 a 100 ou um pacote repetido lançam [IllegalArgumentException]
+ * dentro do fluxo.
  */
 class RoomScanRepository
     @Inject
@@ -38,7 +48,8 @@ class RoomScanRepository
         private val scanRunDao: ScanRunDao,
         private val appSnapshotDao: AppSnapshotDao,
     ) : ScanRepository,
-        ScanSummaryRepository {
+        ScanSummaryRepository,
+        ScanResultRepository {
         override suspend fun save(report: ScanReport) {
             database.withTransaction {
                 val scanId = scanRunDao.insert(report.toScanRunEntity())
@@ -51,6 +62,11 @@ class RoomScanRepository
             scanRunDao
                 .observeLatestFinished()
                 .map { it?.toScanSummary() }
+
+        override fun observeLatestResult(): Flow<ScanResult?> =
+            scanRunDao
+                .observeLatestFinishedWithApps()
+                .map { it?.toScanResult() }
 
         private fun ScanReport.toScanRunEntity(): ScanRunEntity =
             ScanRunEntity(
@@ -82,6 +98,20 @@ class RoomScanRepository
                 greenCount = totalApps - redCount - yellowCount,
                 yellowCount = yellowCount,
                 redCount = redCount,
+            )
+
+        private fun ScanRunWithApps.toScanResult(): ScanResult = ScanResult(apps.map { it.toResultApp() })
+
+        private fun AppSnapshotEntity.toResultApp(): ResultApp =
+            ResultApp(
+                packageName = packageName,
+                label = label,
+                risk =
+                    RiskResult(
+                        score = score,
+                        level = RiskLevel.valueOf(level),
+                        signals = signalsFromBitMask(signals),
+                    ),
             )
 
         private companion object {

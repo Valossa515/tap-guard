@@ -1,0 +1,200 @@
+# TOON v3.0 – Architecture Contract
+# .agent/specs/contracts/spec-031-tela-de-resultado.contract.toon
+# SPEC-031 (issue #19) – camadas = modelo do core-domain e porta de observacao do core-data e estado e icones e tela e navegacao do app e testes e docs
+# Revisao do architect em 2026-12-11 sobre o plano v1.0 e as decisoes do usuario Q1 a Q5: rotulos curtos por sinal em ui/components (SPEC-032 reaproveita); verdes em ordem alfabetica; rotulos de permissao com pode; botoes da T2 no ultimo batch; sem teste de travadas no CI
+# Publicos novos: ResultApp e ScanResult (core-domain); ScanResultRepository e ScanRunWithApps (core-data); ScanResultViewModel e ScanResultUiState e ScanResultContent e AppIconLoader e PackageManagerAppIconLoader e CachedAppIconLoader e AppIcon e RiskLevelBadge e Signal.labelRes (app)
+# Sem @Suppress novo; sem mudanca de schema (1.json igual); sem permissao nova; sem biblioteca nova; core-domain sem dependencia nova; nada muda no build nem no CI para a C-10
+# Estimativa pelos arquivos: cerca de 1570 linhas de codigo e testes com a margem (330 no BATCH-01 e 435 no BATCH-02 e 460 no BATCH-03 e 350 no BATCH-04; tabela no documento de arquitetura)
+# Emenda 1.1 (2026-12-11; BATCH-01, pedido do usuario antes dos testes): cenario result-and-summary-read-the-same-scan-AC-004 no RoomScanRepositoryTest (a T2 e a T3 lendo a mesma varredura; o resumo e o resultado contam o mesmo); 7 cenarios
+# Cada linha diz o batch
+
+contract:
+  feature-ref: FT-031
+  version: 1.1
+
+layers:
+  core-domain-model:
+    files[2]{path,action,description}:
+      core-domain/src/main/kotlin/io/github/valossa515/tapguard/core/domain/scan/ResultApp.kt,create,BATCH-01: data class ResultApp(packageName: String; label: String; risk: RiskResult); KDoc: um app da ultima varredura como a T3 o mostra; o label e o gravado na varredura
+      core-domain/src/main/kotlin/io/github/valossa515/tapguard/core/domain/scan/ScanResult.kt,create,BATCH-01: @ConsistentCopyVisibility data class ScanResult private constructor(alerts: List<ResultApp>; greens: List<ResultApp>); companion operator fun invoke(apps: List<ResultApp>): ScanResult com require de pacotes distintos (mensagem fixa Pacote repetido no resultado da varredura sem repetir valores); alerts = nivel diferente de GREEN ordenados por score decrescente e depois pela ordem do nome; greens = GREEN pela ordem do nome; ordem do nome = chave (label.lowercase() depois Normalizer.normalize NFD depois sem as marcas \p{Mn}) e depois label cru (compareTo) e depois packageName; sortedWith; copias com unmodifiableCopy; sem Locale padrao nem Collator; KDoc com a regra (RF-105) e a ordem total
+  core-data-persistence:
+    files[4]{path,action,description}:
+      core-data/src/main/kotlin/io/github/valossa515/tapguard/core/data/database/entity/ScanRunWithApps.kt,create,BATCH-01: data class ScanRunWithApps(@Embedded val scanRun: ScanRunEntity; @Relation(parentColumn = id; entityColumn = scanId) val apps: List<AppSnapshotEntity>); nao e @Entity (schema igual); KDoc
+      core-data/src/main/kotlin/io/github/valossa515/tapguard/core/data/database/dao/ScanRunDao.kt,modify,BATCH-01: @Transaction @Query("SELECT * FROM scan_run WHERE finishedAt IS NOT NULL ORDER BY id DESC LIMIT 1") abstract fun observeLatestFinishedWithApps(): Flow<ScanRunWithApps?> com KDoc (mesma linha do observeLatestFinished; snapshots lidos na mesma transacao)
+      core-data/src/main/kotlin/io/github/valossa515/tapguard/core/data/repository/ScanResultRepository.kt,create,BATCH-01: interface ScanResultRepository com fun observeLatestResult(): Flow<ScanResult?>; KDoc: os apps da mesma varredura do ScanSummaryRepository; null sem varredura e ScanResult vazio numa varredura sem apps; emite de novo a cada gravacao; erro do banco e linha incoerente saem pelo fluxo; nome diferente de observeLatest porque o RoomScanRepository implementa as duas portas
+      core-data/src/main/kotlin/io/github/valossa515/tapguard/core/data/repository/RoomScanRepository.kt,modify,BATCH-01: implementa tambem ScanResultRepository; observeLatestResult = scanRunDao.observeLatestFinishedWithApps().map { it?.toScanResult() }; toScanResult privado: ScanResult(apps.map { ResultApp(packageName; label; RiskResult(score; RiskLevel.valueOf(level); signalsFromBitMask(signals))) }); nivel desconhecido e mascara invalida e score fora de 0 a 100 lancam IllegalArgumentException dentro do fluxo; KDoc atualizado
+  core-data-di:
+    files[1]{path,action,description}:
+      core-data/src/main/kotlin/io/github/valossa515/tapguard/core/data/di/RepositoryModule.kt,modify,BATCH-01: @Binds abstract fun bindScanResultRepository(impl: RoomScanRepository): ScanResultRepository; KDoc atualizado
+  app-state:
+    files[4]{path,action,description}:
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/ExpectedFailure.kt,create,BATCH-02: internal fun Throwable.isExpectedFailure(): Boolean movida sem mudanca do HomeViewModel (CancellationException testada primeiro; SecurityException ou android.database.SQLException ou IllegalStateException ou IllegalArgumentException); KDoc da SPEC-030 e que os dois ViewModels a usam
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeViewModel.kt,modify,BATCH-02: tira o predicado privado e usa o de ui/ExpectedFailure.kt; nada mais muda
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/scanresult/ScanResultUiState.kt,create,BATCH-02: sealed interface ScanResultUiState com data object Loading e data object Empty e data class Content(result: ScanResult) e data object Error; KDoc dos quatro estados da secao 10
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/scanresult/ScanResultViewModel.kt,create,BATCH-02: @HiltViewModel class ScanResultViewModel @Inject constructor(results: ScanResultRepository; iconLoader: AppIconLoader) : ViewModel; readAttempts MutableStateFlow(0) com flatMapLatest (OptIn ExperimentalCoroutinesApi so nele) para observeLatestResult mapeado para Content ou Empty e .catch que emite Error so quando isExpectedFailure e relanca o resto; uiState = stateIn(viewModelScope; WhileSubscribed(5_000); Loading); fun onRetryClick() incrementa readAttempts; val icons: AppIconLoader = iconLoader; nao varre; sem log; BATCH-04: val icons = CachedAppIconLoader(iconLoader) (cache vive e morre com o ViewModel)
+  app-icons:
+    files[5]{path,action,description}:
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/components/AppIconLoader.kt,create,BATCH-02: fun interface AppIconLoader { suspend fun load(packageName: String; sizePx: Int): ImageBitmap? }; KDoc: null quando o pacote nao existe mais
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/components/PackageManagerAppIconLoader.kt,create,BATCH-02: class PackageManagerAppIconLoader @Inject constructor(@ApplicationContext context: Context; @IoDispatcher ioDispatcher: CoroutineDispatcher) : AppIconLoader; guarda so o packageManager; load = withContext(ioDispatcher) { getApplicationIcon(packageName) com catch (expected: PackageManager.NameNotFoundException) devolvendo null; Bitmap.createBitmap(sizePx; sizePx; ARGB_8888) e Canvas e setBounds e draw e asImageBitmap }; outras excecoes sobem; KDoc com a QUERY_ALL_PACKAGES do app e o desenho fora da thread principal
+      app/src/main/kotlin/io/github/valossa515/tapguard/di/AppIconModule.kt,create,BATCH-02: @Module @InstallIn(SingletonComponent::class) abstract class AppIconModule com @Binds abstract fun bindAppIconLoader(impl: PackageManagerAppIconLoader): AppIconLoader
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/components/CachedAppIconLoader.kt,create,BATCH-04: class CachedAppIconLoader(delegate: AppIconLoader; maxBytes: Int = 4 MiB) : AppIconLoader; android.util.LruCache<String; ImageBitmap> com sizeOf = asAndroidBitmap().byteCount; chave pacote@sizePx; null nao e guardado; KDoc: em bytes porque o tamanho do icone depende da densidade; vive no ViewModel da T3
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/components/AppIcon.kt,create,BATCH-03: internal AppIconPlaceholder(modifier) quadrado arredondado de 40 dp na cor surfaceVariant sem semantica; BATCH-04: @Composable fun AppIcon(packageName: String; loader: AppIconLoader; modifier) com produceState<ImageBitmap?>(null; packageName; sizePx) chamando loader.load com sizePx de 40 dp pela LocalDensity; Image decorativa (contentDescription null) ou o AppIconPlaceholder enquanto null
+  app-ui:
+    files[5]{path,action,description}:
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/components/RiskLevelBadge.kt,create,BATCH-03: @Composable fun RiskLevelBadge(level: RiskLevelUi; modifier) com riskLevelColors e o icone do nivel sem contentDescription e o texto curto (risk_level_*_short); KDoc: cor e icone e texto na tela (RNF-06) e o texto e o que o leitor de tela le
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/components/RiskLevelIndicator.kt,modify,BATCH-03: iconRes() passa de private a internal para o RiskLevelBadge; nada mais muda
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/components/SignalLabel.kt,create,BATCH-03: @StringRes fun Signal.labelRes(): Int com when exaustivo para os nove sinais; KDoc: rotulo curto que a T3 junta e que a SPEC-032 reaproveita; a frase completa de cada sinal (RF-106) fica na T4
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/scanresult/ScanResultScreen.kt,modify,BATCH-03: ScanResultContent(uiState; onAppClick: (String) -> Unit; onRetryClick: () -> Unit; modifier; listState: LazyListState = rememberLazyListState()) sem estado: titulo; Loading com progresso descrito home_loading_description; Empty com home_first_time; Error com scan_result_error e botao scan_result_retry; Content com um LazyColumn: alertas (key packageName; contentType app) ou o item message:no-alerts com risk_level_green_text; cabecalho header:greens clicavel com pluralStringResource(home_count_green) e stateDescription recolhida ou aberta e Role.Button (some sem verdes); verdes so com a lista aberta (rememberSaveable fora da lista); linha clicavel (o clickable une a semantica da linha num no so) com AppIconPlaceholder e nome e RiskLevelBadge(level.toUi()) e nos alertas a frase dos motivos (labelRes na ordem de Signal.entries juntados por scan_result_reasons_join e scan_result_reasons_join_last com a primeira letra maiuscula; sem maxLines); a ScanResultScreen antiga com lambda continua para o TapGuardNavHost ate o BATCH-04; BATCH-04: ScanResultContent ganha iconLoader: AppIconLoader e a linha usa AppIcon; ScanResultScreen(onAppClick: (String) -> Unit; modifier; viewModel: ScanResultViewModel = hiltViewModel()) com collectAsStateWithLifecycle e ScanResultContent(uiState; onAppClick; viewModel::onRetryClick; iconLoader = viewModel.icons)
+      app/src/main/res/values/strings.xml,modify,BATCH-03: risk_level_red_short Perfil de golpe e risk_level_yellow_short Merece atencao e risk_level_green_short Nada suspeito; signal_untrusted_install_source_label instalado fora da loja e signal_nfc_permission_label pode usar NFC e signal_card_emulation_service_label pode se passar por cartao e signal_accessibility_service_enabled_label tem acessibilidade ligada e signal_overlay_permission_label pode aparecer por cima de outros apps e signal_recently_installed_label instalado ha poucos dias e signal_unknown_default_payment_app_label e o app de pagamento por aproximacao e signal_sms_permission_label pode ler ou receber SMS e signal_bank_lookalike_label nome parecido com o de um banco; scan_result_reasons_join %1$s; %2$s (virgula) e scan_result_reasons_join_last %1$s e %2$s; scan_result_error Nao conseguimos mostrar a lista agora. Tente de novo.; scan_result_retry Tentar de novo; scan_result_greens_collapsed recolhida e scan_result_greens_expanded aberta; com acentos no arquivo; BATCH-04: sai scan_result_provisional_app
+  app-navigation:
+    files[2]{path,action,description}:
+      app/src/main/kotlin/io/github/valossa515/tapguard/navigation/TapGuardNavHost.kt,modify,BATCH-04: parametro scanResultScreen: @Composable ((String) -> Unit) -> Unit = { ScanResultScreen(onAppClick = it) } depois de homeScreen; composable<ScanResultRoute> chama scanResultScreen { navController.navigate(AppDetailRoute(it)) }; PROVISIONAL_PACKAGE_NAME so para a T9 (KDoc); KDoc: os dois hiltViewModel do app so nos padroes de homeScreen e scanResultScreen
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeScreen.kt,modify,BATCH-04: o lugar do indicador fica sempre ocupado: com isScanning a Row atual; sem varredura a mesma Row com Box de 24 dp no lugar do progresso e o mesmo Text com alpha(0f) e clearAndSetSemantics {} na Row (sem progresso composto e sem texto na semantica); KDoc: os botoes nao mudam de lugar quando a varredura comeca (SPEC-031)
+  docs:
+    files[13]{path,action,description}:
+      .agent/decisions.md,modify,BATCH-01: ADR-027 (lista no dominio com ordem total sem Locale; porta no core-data com Relation; icones no app com cache em bytes no ViewModel; rotulos curtos para a SPEC-032; C-10 pela T3 com o release assinado so na maquina) com status por batch; BATCH-04: ADR-025 com os dois hiltViewModel
+      core-domain/README.md,modify,BATCH-01: ResultApp e ScanResult
+      core-data/README.md,modify,BATCH-01: ScanResultRepository e ScanRunWithApps
+      .agent/SKILLS.md,modify,BATCH-01: Persistence (segunda porta de observacao); BATCH-02: predicado compartilhado e ViewModel so de leitura; BATCH-04: dois parametros de tela no NavHost e icones
+      .agent/project-reference.md,modify,BATCH-01: ScanResult e porta; BATCH-04: T3
+      .agent/architecture.md,modify,BATCH-02: ViewModels e icones; BATCH-04: navegacao T3 para T4
+      .agent/glossary.md,modify,BATCH-01: motivo e lista recolhida e alerta
+      .agent/context.md,modify,BATCH-04: T3 com a lista
+      app/README.md,modify,BATCH-04: T3 e icones e testes
+      docs/especificacao.md,modify,BATCH-04: secao 11 bloco Tela de resultado (SPEC-031) e a C-10 conferida
+      .agent/runbook.md,modify,BATCH-04: C-10 no emulador (passos da resposta 4 do documento de arquitetura) e o teste novo no roteiro do A54 e a medida de gfxinfo e dos icones
+      .agent/plans/spec-022-ponta-a-ponta.md,modify,BATCH-04: linha C-10 com o resultado
+      .agent/plans/spec-031-tela-de-resultado-tests.md,create,BATCH-01: plano de testes (papel tester) e resultados e mutacoes; secoes dos batches seguintes
+
+migrations[0]:
+
+dependencies:
+  uses[12]:
+    RiskResult e RiskLevel e Signal e signalsFromBitMask e unmodifiableCopy (core-domain; SPEC-010)
+    aRiskResult e anInstalledApp (core-domain testFixtures)
+    RoomScanRepository e ScanRunDao e ScanRunEntity e AppSnapshotEntity e RepositoryModule e DataModule (core-data; SPEC-004 e SPEC-018 e SPEC-030)
+    IoDispatcher (app; SPEC-018)
+    RiskLevelIndicator (iconRes) e riskLevelColors e RiskLevelUi e toUi e TapGuardTheme (app; SPEC-003 e SPEC-030)
+    TapGuardNavHost e AppDetailRoute e ScanResultRoute (app; SPEC-003)
+    HomeViewModel e HomeContent e HomeScreenTest e decoysArgument e DecoyVariant (app; SPEC-022 e SPEC-030)
+    lifecycle-viewmodel-compose e lifecycle-runtime-compose e hilt-lifecycle-viewmodel-compose (catalogo; SPEC-030)
+    junit4 e robolectric e androidx.test.core e kotlinx.coroutines.test e ui-test-junit4 e compose-bom (catalogo)
+    junit-jupiter (core-domain; catalogo)
+    android.util.LruCache e android.graphics.Bitmap e Canvas (plataforma; API 26)
+    java.text.Normalizer (JDK; sem Android no core-domain)
+  introduces[0]:
+
+test-strategy:
+  unit-tests:
+    - target: ScanResult
+      file: core-domain/src/test/kotlin/io/github/valossa515/tapguard/core/domain/scan/ScanResultTest.kt
+      type: junit5
+      batch: BATCH-01
+      scenarios[8]:
+        splits-by-level-and-trusted-green-goes-to-greens-AC-001
+        empty-input-gives-empty-lists-AC-001
+        alerts-by-score-descending-red-before-yellow-AC-002
+        alerts-tie-by-name-then-package-AC-002
+        name-order-ignores-case-and-accents-AC-002
+        greens-alphabetical-then-package-AC-003
+        shuffled-input-gives-same-order-AC-002
+        duplicate-package-rejected-AC-002
+    - target: ScanResultViewModel
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/scanresult/ScanResultViewModelTest.kt
+      type: junit4
+      batch: BATCH-02
+      scenarios[8]:
+        loading-until-first-read-AC-006
+        no-scan-is-empty-AC-006
+        result-is-content-with-the-domain-result-AC-006
+        new-emission-updates-content-AC-006
+        each-expected-type-is-error-AC-007
+        retry-resubscribes-and-returns-to-content-AC-007
+        cancellation-never-becomes-error-AC-008
+        unexpected-exception-is-not-an-error-AC-008
+  integration-tests:
+    - target: RoomScanRepository (ScanResultRepository)
+      file: core-data/src/test/kotlin/io/github/valossa515/tapguard/core/data/repository/RoomScanRepositoryTest.kt
+      type: robolectric-room-in-memory
+      batch: BATCH-01
+      scenarios[7]:
+        latest-result-null-without-scan-AC-004
+        latest-result-maps-label-score-level-and-signals-in-domain-order-AC-004
+        scan-without-apps-is-empty-result-not-null-AC-004
+        latest-result-by-id-and-unfinished-row-ignored-AC-004
+        result-and-summary-read-the-same-scan-AC-004
+        latest-result-emitted-again-after-save-AC-004
+        unknown-level-or-invalid-mask-fails-in-flow-AC-005
+    - target: DataModule e RepositoryModule
+      file: core-data/src/test/kotlin/io/github/valossa515/tapguard/core/data/di/DataModuleTest.kt
+      type: robolectric-hilt
+      batch: BATCH-01
+      scenarios[1]:
+        graph-provides-scan-result-repository-AC-004
+    - target: PackageManagerAppIconLoader
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/components/PackageManagerAppIconLoaderTest.kt
+      type: robolectric
+      batch: BATCH-02
+      scenarios[2]:
+        icon-drawn-at-requested-size-AC-015
+        missing-package-gives-null-AC-015
+    - target: ScanResultContent
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/scanresult/ScanResultContentTest.kt
+      type: robolectric-compose
+      batch: BATCH-03
+      scenarios[12]:
+        loading-shows-described-progress-AC-009
+        empty-shows-first-time-message-AC-009
+        error-shows-message-and-retry-calls-lambda-AC-009
+        only-greens-shows-nothing-suspicious-and-header-AC-009
+        alerts-in-given-order-with-badge-texts-AC-010
+        reasons-with-one-two-and-many-labels-AC-010
+        lookalike-reasons-in-signal-order-with-pode-labels-AC-010-AC-011
+        green-row-has-no-reasons-AC-010
+        row-is-one-merged-node-AC-010
+        greens-collapsed-then-expanded-with-state-description-and-no-header-without-greens-AC-012
+        expanded-survives-state-restoration-AC-012
+        row-click-passes-package-for-each-level-AC-013
+    - target: CachedAppIconLoader
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/components/CachedAppIconLoaderTest.kt
+      type: robolectric
+      batch: BATCH-04
+      scenarios[2]:
+        second-request-comes-from-cache-and-null-is-not-cached-AC-015
+        evicts-beyond-byte-limit-AC-015
+    - target: ScanResultContent (300 itens e icones)
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/scanresult/ScanResultContentTest.kt
+      type: robolectric-compose
+      batch: BATCH-04
+      scenarios[4]:
+        only-a-window-of-300-rows-is-composed-AC-016
+        scrolls-to-the-last-of-300-AC-016
+        key-keeps-the-same-row-on-new-emission-AC-016
+        icons-requested-only-for-composed-rows-with-placeholder-while-loading-AC-015-AC-016
+    - target: TapGuardNavHost
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/navigation/TapGuardNavHostTest.kt
+      type: robolectric-compose-no-hilt
+      batch: BATCH-04
+      scenarios[2]:
+        see-apps-goes-to-the-fake-scan-result-AC-014
+        scan-result-row-goes-to-app-detail-with-its-package-AC-014
+    - target: HomeContent (T2 sem deslocamento)
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/home/HomeContentTest.kt
+      type: robolectric-compose
+      batch: BATCH-04
+      scenarios[1]:
+        buttons-keep-position-when-scan-starts-AC-019
+    - target: HomeScreen e ScanResultScreen com MainActivity e Hilt
+      file: app/src/androidTest/kotlin/io/github/valossa515/tapguard/ui/home/HomeScreenTest.kt
+      type: instrumented-hilt
+      batch: BATCH-04
+      scenarios[1]:
+        seeAppsListsDecoysAsScamProfileAndOpensDetail-AC-017
+  excluded[7]{target,reason}:
+    ResultApp e ScanResultUiState e ScanRunWithApps (tipos),Dados sem logica; cobertos pelos testes do dominio e do repositorio e do ViewModel
+    ScanRunDao.observeLatestFinishedWithApps isolado,Testado pelo repositorio com Room em memoria (a relacao so tem sentido com o mapeamento)
+    AppIconModule,Um Binds; o Dagger valida o grafo na compilacao
+    ScanResultScreen com estado no Robolectric,So o instrumentado a cobre para nenhum Hilt entrar em teste de tela ou de navegacao
+    ExpectedFailure,Movida sem mudanca; coberta pelo HomeViewModelTest (sem mudanca) e pelo ScanResultViewModelTest
+    C-10 e medidas do A54,Manuais (AC-018; gfxinfo e tempo dos icones como registro pela decisao Q5)
+    Revisao (sem teste),Linguagem por grep em strings.xml (nenhum S1 a S9 nem HCE nem APDU nem score); 1.json sem diferenca; dois hiltViewModel so nos padroes; sem @Suppress novo; sem biblioteca nova; AC-005 AC-011 AC-020 AC-021
