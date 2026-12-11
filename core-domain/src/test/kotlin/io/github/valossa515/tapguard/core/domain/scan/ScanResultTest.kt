@@ -51,9 +51,12 @@ class ScanResultTest {
                 app("com.banco", "Banco", 45, RiskLevel.YELLOW),
                 app("com.agil", "Ágil", 45, RiskLevel.YELLOW),
                 app("com.agenda", "agenda", 45, RiskLevel.YELLOW),
+                app("com.alto", "Alto", 45, RiskLevel.YELLOW),
             )
 
-        assertEquals(listOf("agenda", "Ágil", "Banco"), ScanResult(apps).alerts.map { it.label })
+        // "Alto" pega o acento que fica: decomposto e não retirado, ele vem depois do "l", e "Ágil" iria
+        // para depois de "Alto".
+        assertEquals(listOf("agenda", "Ágil", "Alto", "Banco"), ScanResult(apps).alerts.map { it.label })
     }
 
     @Test

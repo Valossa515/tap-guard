@@ -34,11 +34,13 @@ Ficam de fora, como manda o `excluded` do contrato:
 | 1 | Um vermelho, um amarelo, um verde e um confiável (verde com score 65) | Alertas: o vermelho e o amarelo. Verdes: o confiável e o verde | AC-001 |
 | 2 | Lista vazia | Alertas e verdes vazios | AC-001 |
 | 3 | Scores 30, 100, 59 e 60, fora de ordem | 100, 60, 59, 30: todo vermelho antes de todo amarelo | AC-002 |
-| 4 | Três alertas com o mesmo score: "Banco", "Ágil" e "agenda" | "agenda", "Ágil", "Banco" (caixa e acento ignorados) | AC-002 |
+| 4 | Quatro alertas com o mesmo score: "Banco", "Ágil", "agenda" e "Alto" | "agenda", "Ágil", "Alto", "Banco" (caixa e acento ignorados) | AC-002 |
 | 5 | Dois alertas com o mesmo score e o mesmo nome, pacotes `com.b` e `com.a` | `com.a` antes de `com.b` | AC-002 |
 | 6 | Verdes "Zoom", "Banco", "Ágil" e dois "Mapa" (pacotes `com.z` e `com.m`), com scores diferentes | "Ágil", "Banco", "Mapa" (`com.m`), "Mapa" (`com.z`), "Zoom": em ordem alfabética, não por score | AC-003 |
 | 7 | A mesma lista de 7 apps em todas as ordens de uma rotação e invertida | A mesma ordem em todas | AC-002 |
 | 8 | Dois apps com o mesmo pacote | `IllegalArgumentException` com "Pacote repetido no resultado da varredura" | AC-002 |
+
+**"Alto" entrou antes dos testes rodarem com mutação:** com o acento decomposto (NFD) e não retirado, "ágil" vira "a" + U+0301 + "gil". O U+0301 vem depois do "g" e do "e", então "agenda" < "Ágil" < "Banco" continuaria certo, e a M3 sobreviveria ao trio. O U+0301 também vem depois do "l": sem a retirada, "Alto" passaria à frente de "Ágil", e o caso falha.
 
 O caso 6 tem um verde de score mais alto com o nome mais para o fim do alfabeto: uma ordem por score nos verdes o poria em primeiro. O caso 4 tem "agenda" depois de "Ágil" se o acento ficar, e "Banco" antes de "agenda" se a caixa contar.
 
@@ -64,7 +66,8 @@ O caso 6 tem um verde de score mais alto com o nome mais para o fim do alfabeto:
 | --- | --- | --- |
 | M1 | Alertas em score crescente (`compareBy` no lugar de `compareByDescending`) | `ScanResultTest` 3, 7; repositório 2 |
 | M2 | Desempate sem o pacote | `ScanResultTest` 5, 6, 7 (com o `sortedWith` estável, a ordem passa a depender da entrada) |
-| M3 | Normalização sem tirar o acento (sem o `replace` das marcas) | `ScanResultTest` 4, 6 |
+| M3 | Normalização sem tirar o acento (NFD sem o `replace` das marcas) | `ScanResultTest` 4 ("Alto") |
+| M3b | Sem normalização nenhuma (só o `lowercase()`) | `ScanResultTest` 4, 6, 7 |
 | M4 | Nome sem o `lowercase()` | `ScanResultTest` 4 |
 | M5 | Verdes misturados com os alertas: a separação pelo vermelho (o amarelo cai nos verdes) | `ScanResultTest` 1; repositório 2 |
 | M6 | Verdes misturados com os alertas: os alertas com todos os apps | `ScanResultTest` 1; repositório 2 |
