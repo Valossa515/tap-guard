@@ -70,7 +70,7 @@ internal fun assertDecoy(
     assertTrue("${variant.flavor} sem ${expected - risk.signals}", risk.signals.containsAll(expected))
     assertEquals("${variant.flavor} com sinal proibido", emptySet<Signal>(), risk.signals intersect forbidden)
     assertEquals(variant.level, risk.level)
-    val recent = if (Signal.RECENTLY_INSTALLED_OR_UPDATED in risk.signals) RECENT_WEIGHT else 0
+    val recent = if (Signal.RECENTLY_INSTALLED in risk.signals) RECENT_WEIGHT else 0
     assertEquals(minOf(MAX_SCORE, baseScore + recent), risk.score)
     assertTrue(
         "${variant.flavor} com instalador ${app.installerPackageName}, que não é o do adb install",

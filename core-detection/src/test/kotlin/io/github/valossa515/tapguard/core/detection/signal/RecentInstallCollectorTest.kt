@@ -10,7 +10,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 
-class RecentInstallOrUpdateCollectorTest {
+class RecentInstallCollectorTest {
     private val collector = collectorAt(NOW)
 
     @Test
@@ -106,11 +106,11 @@ class RecentInstallOrUpdateCollectorTest {
         const val SYSTEM_ALERT_WINDOW = "android.permission.SYSTEM_ALERT_WINDOW"
         const val READ_SMS = "android.permission.READ_SMS"
         const val NFC = "android.permission.NFC"
-        val S6: Set<Signal> = setOf(Signal.RECENTLY_INSTALLED_OR_UPDATED)
+        val S6: Set<Signal> = setOf(Signal.RECENTLY_INSTALLED)
 
         /** App instalado em [instant] e sem atualização depois: as duas datas iguais, como no aparelho. */
         fun appInstalledAt(instant: Instant) = anInstalledApp(firstInstallTime = instant, lastUpdateTime = instant)
 
-        fun collectorAt(now: Instant) = RecentInstallOrUpdateCollector(Clock.fixed(now, ZoneOffset.UTC))
+        fun collectorAt(now: Instant) = RecentInstallCollector(Clock.fixed(now, ZoneOffset.UTC))
     }
 }

@@ -8,7 +8,7 @@ import java.time.Duration
 
 /**
  * Coletor do sinal S6 (instalado ou atualizado nos últimos 7 dias). Devolve
- * [Signal.RECENTLY_INSTALLED_OR_UPDATED] quando o mais recente entre
+ * [Signal.RECENTLY_INSTALLED] quando o mais recente entre
  * [InstalledApp.firstInstallTime] e [InstalledApp.lastUpdateTime] não é anterior ao agora do
  * [clock] menos 7 dias (168 horas corridas, sem fuso). Quando é anterior, devolve um conjunto
  * vazio. Nunca devolve outro sinal.
@@ -19,7 +19,7 @@ import java.time.Duration
  *
  * O agora vem só do [clock], recebido no construtor.
  */
-class RecentInstallOrUpdateCollector(
+class RecentInstallCollector(
     private val clock: Clock,
 ) : SignalCollector {
     override suspend fun collect(app: InstalledApp): Set<Signal> {
@@ -33,6 +33,6 @@ class RecentInstallOrUpdateCollector(
 
     private companion object {
         val WINDOW: Duration = Duration.ofDays(7)
-        val DETECTED: Set<Signal> = setOf(Signal.RECENTLY_INSTALLED_OR_UPDATED)
+        val DETECTED: Set<Signal> = setOf(Signal.RECENTLY_INSTALLED)
     }
 }

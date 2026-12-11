@@ -13,7 +13,7 @@ class SignalTest {
                 Signal.CARD_EMULATION_SERVICE to 2,
                 Signal.ACCESSIBILITY_SERVICE_ENABLED to 3,
                 Signal.OVERLAY_PERMISSION to 4,
-                Signal.RECENTLY_INSTALLED_OR_UPDATED to 5,
+                Signal.RECENTLY_INSTALLED to 5,
                 Signal.UNKNOWN_DEFAULT_PAYMENT_APP to 6,
                 Signal.SMS_PERMISSION to 7,
                 Signal.BANK_LOOKALIKE to 8,

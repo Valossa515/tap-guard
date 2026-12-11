@@ -28,7 +28,7 @@ internal object RiskScoreConfig {
     const val OVERLAY_PERMISSION_WEIGHT = 10
 
     /** S6: instalado ou atualizado nos últimos 7 dias. */
-    const val RECENTLY_INSTALLED_OR_UPDATED_WEIGHT = 10
+    const val RECENTLY_INSTALLED_WEIGHT = 10
 
     /** S7: é o app de pagamento padrão e não está na lista de carteiras conhecidas. */
     const val UNKNOWN_DEFAULT_PAYMENT_APP_WEIGHT = 30
@@ -61,7 +61,7 @@ internal object RiskScoreConfig {
             Signal.CARD_EMULATION_SERVICE -> CARD_EMULATION_SERVICE_WEIGHT
             Signal.ACCESSIBILITY_SERVICE_ENABLED -> ACCESSIBILITY_SERVICE_ENABLED_WEIGHT
             Signal.OVERLAY_PERMISSION -> OVERLAY_PERMISSION_WEIGHT
-            Signal.RECENTLY_INSTALLED_OR_UPDATED -> RECENTLY_INSTALLED_OR_UPDATED_WEIGHT
+            Signal.RECENTLY_INSTALLED -> RECENTLY_INSTALLED_WEIGHT
             Signal.UNKNOWN_DEFAULT_PAYMENT_APP -> UNKNOWN_DEFAULT_PAYMENT_APP_WEIGHT
             Signal.SMS_PERMISSION -> SMS_PERMISSION_WEIGHT
             Signal.BANK_LOOKALIKE -> BANK_LOOKALIKE_WEIGHT

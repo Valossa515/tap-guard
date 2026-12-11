@@ -28,7 +28,7 @@ class WeightedRiskScorerExamplesTest {
                 Signal.NFC_PERMISSION,
                 Signal.CARD_EMULATION_SERVICE,
                 Signal.ACCESSIBILITY_SERVICE_ENABLED,
-                Signal.RECENTLY_INSTALLED_OR_UPDATED,
+                Signal.RECENTLY_INSTALLED,
             )
 
         val result = scorer.score(app, signals, noTrustedPackages)

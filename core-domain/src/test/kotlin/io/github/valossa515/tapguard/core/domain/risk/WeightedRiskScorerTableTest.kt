@@ -59,7 +59,7 @@ class WeightedRiskScorerTableTest {
                 "S3" to Signal.CARD_EMULATION_SERVICE,
                 "S4" to Signal.ACCESSIBILITY_SERVICE_ENABLED,
                 "S5" to Signal.OVERLAY_PERMISSION,
-                "S6" to Signal.RECENTLY_INSTALLED_OR_UPDATED,
+                "S6" to Signal.RECENTLY_INSTALLED,
                 "S7" to Signal.UNKNOWN_DEFAULT_PAYMENT_APP,
                 "S8" to Signal.SMS_PERMISSION,
                 "S9" to Signal.BANK_LOOKALIKE,

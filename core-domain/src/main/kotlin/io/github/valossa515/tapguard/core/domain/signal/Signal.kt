@@ -26,7 +26,7 @@ enum class Signal(
     OVERLAY_PERMISSION(bit = 4),
 
     /** S6: instalado ou atualizado nos últimos 7 dias. */
-    RECENTLY_INSTALLED_OR_UPDATED(bit = 5),
+    RECENTLY_INSTALLED(bit = 5),
 
     /** S7: é o app de pagamento padrão e não está na lista de carteiras conhecidas. */
     UNKNOWN_DEFAULT_PAYMENT_APP(bit = 6),

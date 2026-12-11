@@ -96,7 +96,7 @@ class ScanDeviceEndToEndTest {
                     Signal.CARD_EMULATION_SERVICE,
                     Signal.ACCESSIBILITY_SERVICE_ENABLED,
                     Signal.OVERLAY_PERMISSION,
-                    Signal.RECENTLY_INSTALLED_OR_UPDATED,
+                    Signal.RECENTLY_INSTALLED,
                     Signal.UNKNOWN_DEFAULT_PAYMENT_APP,
                     Signal.SMS_PERMISSION,
                     Signal.BANK_LOOKALIKE,
