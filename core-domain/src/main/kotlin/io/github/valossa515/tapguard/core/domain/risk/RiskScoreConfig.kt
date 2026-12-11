@@ -27,8 +27,8 @@ internal object RiskScoreConfig {
     /** S5: pede permissão de sobreposição de tela. */
     const val OVERLAY_PERMISSION_WEIGHT = 10
 
-    /** S6: instalado ou atualizado nos últimos 7 dias. */
-    const val RECENTLY_INSTALLED_OR_UPDATED_WEIGHT = 10
+    /** S6: instalado nos últimos 7 dias; a atualização não conta (SPEC-023, ADR-026). */
+    const val RECENTLY_INSTALLED_WEIGHT = 15
 
     /** S7: é o app de pagamento padrão e não está na lista de carteiras conhecidas. */
     const val UNKNOWN_DEFAULT_PAYMENT_APP_WEIGHT = 30
@@ -45,7 +45,10 @@ internal object RiskScoreConfig {
     /** Regra 3: teto do app instalado por loja confiável sem S7 nem S9. */
     const val TRUSTED_STORE_CAP = 29
 
-    /** Regra 4: teto do app sem S1 junto com um sinal de NFC (S2, S3 ou S7). */
+    /**
+     * Regra 4: teto do app que não tem S1 junto com S3 ou S7, nem S1 junto com S2 e um de S4, S6 ou S9
+     * (SPEC-023, ADR-026).
+     */
     const val NO_NFC_SIGNAL_CAP = 59
 
     /** Início da faixa amarela (30 a 59). Abaixo dele, verde (0 a 29). */
@@ -61,7 +64,7 @@ internal object RiskScoreConfig {
             Signal.CARD_EMULATION_SERVICE -> CARD_EMULATION_SERVICE_WEIGHT
             Signal.ACCESSIBILITY_SERVICE_ENABLED -> ACCESSIBILITY_SERVICE_ENABLED_WEIGHT
             Signal.OVERLAY_PERMISSION -> OVERLAY_PERMISSION_WEIGHT
-            Signal.RECENTLY_INSTALLED_OR_UPDATED -> RECENTLY_INSTALLED_OR_UPDATED_WEIGHT
+            Signal.RECENTLY_INSTALLED -> RECENTLY_INSTALLED_WEIGHT
             Signal.UNKNOWN_DEFAULT_PAYMENT_APP -> UNKNOWN_DEFAULT_PAYMENT_APP_WEIGHT
             Signal.SMS_PERMISSION -> SMS_PERMISSION_WEIGHT
             Signal.BANK_LOOKALIKE -> BANK_LOOKALIKE_WEIGHT

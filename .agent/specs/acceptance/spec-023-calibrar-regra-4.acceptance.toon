@@ -1,0 +1,25 @@
+# TOON v3.0 – Acceptance Criteria
+# .agent/specs/acceptance/spec-023-calibrar-regra-4.acceptance.toon
+# SPEC-023 (issue #94) – alternativa B (decisao do usuario 2026-12-11); JUnit 5 no core-domain e JUnit 4 no core-detection sem Robolectric; tabela e exemplos escritos a mao sem ler o RiskScoreConfig; instrumentados no job Ponta a ponta
+
+acceptance:
+  feature-ref: FT-023
+  version: 1.0
+
+criteria[16]{id,scenario,given,when,then,priority,business-rule-ref}:
+  AC-001,Perfil NGate minimo exatamente em 60,App com.example.app; trustedPackages vazio; sinais S1 S2 S6 (S6 por instalacao),score(app e sinais e ctx),Score 60 e RED; teste com nome proprio que cai se um dos tres pesos mudar ou se o S6 sair dos acompanhantes da regra 4,must-have,BR-005
+  AC-002,Perfil NGate minimo depois de 7 dias,Mesmo app; sinais S1 S2,score(app e sinais e ctx),Score 45 e YELLOW (exemplo 7),must-have,BR-005
+  AC-003,App de casa inteligente do A54 em 55,Mesmo app; sinais S1 S2 S5 (o coletor nao deu S6 porque so houve atualizacao),score(app e sinais e ctx),Score 55 e YELLOW; teste com nome proprio (exemplo 8),must-have,BR-006
+  AC-004,Casa inteligente na semana da instalacao (limitacao),Mesmo app; sinais S1 S2 S5 S6 (S6 por instalacao),score(app e sinais e ctx),Score 70 e RED; teste com nome proprio cuja KDoc registra a limitacao do ADR-026,must-have,BR-006
+  AC-005,S2 com S1 e permissoes comuns nao chega ao vermelho,Sinais S1 S2 S5 S8 (app antigo sem S6),score(app e sinais e ctx),Score 59 e YELLOW (soma 65 com teto da regra 4),must-have,BR-003
+  AC-006,Acompanhantes do S2 liberam o vermelho,Sinais S1 S2 S4 e S1 S2 S9 e S1 S2 S5 S8 S6,score(app e sinais e ctx),70 RED e 65 RED e 80 RED,must-have,BR-003
+  AC-007,S3 e S7 continuam liberando sem acompanhante,Sinais S1 S3 S6 e S1 S7 e S1 S2 S3,score(app e sinais e ctx),65 RED e 60 RED e 65 RED,must-have,BR-003
+  AC-008,Peso do S6 e regras 2 e 3 sem mudanca,Sinal S6 sozinho; S9 S6 sem S1; pacote em trustedPackages com S1 S2 S6,score(app e sinais e ctx),S6 = 15 GREEN; S9 S6 = 35 YELLOW; confiavel GREEN com score 60; app sem S1 nunca passa de 59,must-have,BR-002
+  AC-009,Exemplos da secao 5 antes e depois,Sinais S1 S2 S3; S1 S2 S3 S4 S6; S2 S3; S1; S1 S4 S8,score(app e sinais e ctx),Iguais a antes: 65 RED; 100 RED (soma 105); 29 GREEN; 30 YELLOW; 59 YELLOW,must-have,BR-007
+  AC-010,Coletor do S6 so pela instalacao,Clock fixo; instalado ha 1 dia; instalado ha 400 dias e atualizado ha 2 dias; instalado ha exatamente 7 dias; ha 7 dias e 1 ms; instalado no futuro; instalado ha 30 dias e atualizado no futuro,collect(app),S6; vazio; S6; vazio; S6; vazio,must-have,BR-001
+  AC-011,Renomeacao do S6,Codigo da spec,Revisar Signal e o coletor e DetectionModule e a mascara,Sinal e coletor com o nome instalado recentemente; Signal.bit do S6 continua 5; toBitMask e signalsFromBitMask sem mudanca; ADR-026 explica a mudanca de sentido,must-have,BR-010
+  AC-012,nfcOnly vermelha no ponta a ponta,Isca nfcOnly instalada por adb install no emulador do CI (sempre recem-instalada),DecoyScanTest com o teste renomeado de nfcOnlyIsYellowWithS1AndS2,Sinais contem S1 S2 e S6 (exigido); nunca S3 S4 S5 S7 S8 S9; score 60 e RED,must-have,BR-008
+  AC-013,Outras iscas no ponta a ponta,hce e hceDisabled e full e lookalike (debug) recem-instaladas; HceCasesTest; FullAccessibilityScanTest; HomeScreenTest,job Ponta a ponta do CI nas APIs 26 e 31 e 34,Todas RED com score base + 15 (80 e 80 e 100 e 80); HceCasesTest 80; FullAccessibilityScanTest 100; HomeScreenTest nao verde; nenhuma isca amarela e isso registrado no ADR-026 e na secao 11,must-have,BR-008
+  AC-014,C-10 e lookalike no release,Plano da SPEC-022 (linha C-10) e secao 11,Revisar a documentacao,C-10 confere a ausencia do S9 na lookalike do release e nao o nivel (que passa a RED 60 com S6),must-have,BR-011
+  AC-015,A54 antes e depois e qualidade,Tap Guard de debug sem isca no A54 (antes: 1 RED e 12 YELLOW e 98 GREEN em 111); codigo da spec,varredura da abertura; ./gradlew build,Nenhum vermelho falso e contagem registrada no runbook sem nome de app ou pacote; nenhum import android.* no core-domain nem no coletor; nenhuma dependencia nova nem @Suppress novo; koverVerify acima de 80%; ktlint e detekt e testes passam,must-have,BR-004
+  AC-016,Documentacao,PR da spec,Revisar docs/especificacao.md (secoes 5 e 11) e decisions.md e SKILLS.md e project-reference.md e backlog_rules.md e glossary.md e context.md e architecture.md e runbook.md e os READMEs de core-domain e core-detection,ADR-026 com fonte para o S6 por instalacao e o peso 15 e a regra 4 nova e as alternativas rejeitadas e a limitacao da semana de instalacao; secao 5 com S6 e regra 4 e exemplos 6 a 8; secao 11 com a nfcOnly e a lookalike no release vermelhas e o ponta a ponta sem isca amarela,must-have,BR-009

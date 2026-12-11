@@ -44,21 +44,21 @@
 | S3 | Declara serviço de emulação de cartão (HCE) | 20 | `CARD_EMULATION_SERVICE` (2) |
 | S4 | Tem serviço de acessibilidade ativo | 25 | `ACCESSIBILITY_SERVICE_ENABLED` (3) |
 | S5 | Pede permissão de sobreposição de tela | 10 | `OVERLAY_PERMISSION` (4) |
-| S6 | Instalado ou atualizado nos últimos 7 dias | 10 | `RECENTLY_INSTALLED_OR_UPDATED` (5) |
+| S6 | Instalado nos últimos 7 dias (a atualização não conta; SPEC-023) | 15 | `RECENTLY_INSTALLED` (5) |
 | S7 | É o app de pagamento padrão e não está na lista de carteiras conhecidas | 30 | `UNKNOWN_DEFAULT_PAYMENT_APP` (6) |
 | S8 | Pede leitura ou recebimento de SMS | 10 | `SMS_PERMISSION` (7) |
 | S9 | Nome parecido com o de um banco conhecido, mas pacote diferente do oficial | 20 | `BANK_LOOKALIKE` (8) |
 
 Os pesos não ficam no enum: ficam no arquivo de configuração do motor de score, `RiskScoreConfig` (`core-domain`, SPEC-017, ADR-022).
 
-"Sinal de NFC" = S2, S3 ou S7.
+"Sinal de cartão" = S3 ou S7. "Acompanhante do S2" = S4, S6 ou S9. Na regra 4, S1 com um sinal de cartão, ou com S2 e um acompanhante, pode passar de 59 (SPEC-023, ADR-026). Até a SPEC-023 a regra usava "sinal de NFC" = S2, S3 ou S7; a constante `NO_NFC_SIGNAL_CAP` manteve esse nome.
 
 ## Business Terms
 - **Golpe de retransmissão (relay) de cartão por NFC:** app malicioso lê o cartão da vítima por aproximação e retransmite os comandos pela internet para o celular de um comparsa, que emula o cartão.
 - **HCE (Host Card Emulation):** emulação de cartão pelo celular. Termo técnico: não aparece na interface.
 - **Serviço de HCE:** serviço que responde à ação `android.nfc.cardemulation.action.HOST_APDU_SERVICE` e exige a permissão `android.permission.BIND_NFC_SERVICE`, inclusive desligado. Fica em `InstalledApp.cardEmulationServices` e gera S3. Off-host e NFC-F não são serviços de HCE para o Tap Guard (ADR-018).
 - **Serviço de acessibilidade ligado:** serviço de acessibilidade que o usuário ligou nas configurações, listado em `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES`, inclusive um que caiu e ainda vai reconectar. Fica em `InstalledApp.enabledAccessibilityServices` e gera S4. Serviço só declarado não conta (ADR-019).
-- **Janela de recência:** os 7 dias (168 horas corridas, sem fuso) antes do agora do `Clock`, com o limite incluído. Um app cuja instalação ou atualização mais recente cai nela, ou no futuro, gera S6 (ADR-019).
+- **Janela de recência:** os 7 dias (168 horas corridas, sem fuso) antes do agora do `Clock`, com o limite incluído. Um app cuja instalação cai nela, ou no futuro, gera S6 (ADR-019). A atualização não conta desde a SPEC-023 (ADR-026).
 - **APDU:** comando trocado com o cartão. Termo técnico: não aparece na interface.
 - **EMV:** padrão dos cartões de pagamento lidos no F2.
 - **PPSE:** ambiente de pagamento por aproximação selecionado no início da leitura EMV.

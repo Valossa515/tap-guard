@@ -314,6 +314,7 @@
   - **S4 pela chave:** acrescentar o serviço da `full` à chave dá S4 e score 100, e a chave volta ao valor de antes (C-07, API 37), também com a chave já preenchida por outro serviço.
   - **Entrada falsa:** o sistema tira da chave, na hora, um serviço que não existe.
   - **Não conferido:** S4 pela tela (C-08).
+- **Emenda SPEC-023 (ADR-026):** o S6 passa a ser "instalado nos últimos 7 dias": o coletor (renomeado `RecentInstallCollector`, sinal `RECENTLY_INSTALLED`, mesmo bit 5) lê só `firstInstallTime`, e a atualização não dá mais o sinal. O peso sobe de 10 para 15. A janela, o limite inclusivo, o futuro contando e o `Clock` obrigatório não mudam. Os exemplos de "horário no futuro" acima passam a ser: com o relógio atrasado, todos os apps ganham S6 (15), e um app de fora da loja com S1 e S2 (45) vai a 60, vermelho, porque o S6 é acompanhante do S2 na regra 4 nova.
 
 ## ADR-020 — Listas de apoio (carteiras e bancos) e sinal S9: critério, formato e comparação de nomes
 - **Date:** 2026-11-21
@@ -483,6 +484,7 @@
   - Quem ordena por score (RF-105) separa os confiáveis antes (RF-108): um confiável pode ter score acima de 29 e nível verde.
   - Cobertura de linhas do `core-domain`: 97,5%.
   - Banco: sem mudança. Score e nível vão para `app_snapshot` pela SPEC-018.
+- **Emenda SPEC-023 (ADR-026):** a regra 4 muda. `NFC_SIGNALS` (S2, S3, S7) é substituído por `CARD_SIGNALS` (S3, S7) e `NFC_PERMISSION_COMPANIONS` (S4, S6, S9): o score passa de 59 só com S1 e um sinal de cartão, ou com S1, S2 e um acompanhante. O peso do S6 sobe para 15. As regras 2 e 3, o teto de 100, as faixas, a comutação dos tetos e "app sem S1 nunca é vermelho" não mudam. `NO_NFC_SIGNAL_CAP` mantém o nome. A tabela passa a 43 linhas (C20 a C25) e os exemplos ganham cinco testes com nome próprio.
 
 ## ADR-023 — Caso de uso de varredura: `ScanDevice` no `core-detection`, gravação com retenção numa transação e Hilt da detecção
 - **Date:** 2026-11-27
@@ -614,6 +616,7 @@
   - **Iscas no CI:** as cinco instalam por `adb install` nos emuladores sem NFC das APIs 26, 31 e 34 (C-12), com o nível esperado.
   - **A54:** `nfcOnly`, `hce`, `hceDisabled` e `lookalike` foram instaladas e varridas. Depois, o Play Protect não sinalizou nenhuma e não removeu nenhuma; o aviso na hora não foi observado (C-24).
   - **`full`:** nunca no A54. A tela de acessibilidade dela no emulador da API 34 (C-08) ficou não conferida, por falta da imagem.
+- **Emenda SPEC-023 (ADR-026):** a `nfcOnly` recém-instalada (S1, S2 e S6) passa a vermelha, 60: é o perfil mínimo do golpe tipo NGate. O `DecoyScanTest.nfcOnlyIsYellowWithS1AndS2` vira `nfcOnlyIsRedWithS1S2AndRecentInstall`, e a `nfcOnly` passa a exigir o S6. A `lookalike` no release também fica vermelha (60), então a C-10 da SPEC-031 confere a falta do S9, não o nível. **O ponta a ponta fica sem isca amarela**; o amarelo de S1 e S2 é coberto pelos testes de unidade. Com S6, as outras iscas somam 15 em vez de 10. As iscas em si não mudam.
 
 ## ADR-025 — Tela de início: resumo da varredura no domínio, observação no `core-data` e estado num ViewModel
 - **Date:** 2026-12-07
@@ -652,6 +655,41 @@
   - **Conferência por mutação do BATCH-03** (nenhuma commitada): as 14 mutações do `HomeContent` caíram. Entre elas: botão sempre ativo, "Ver apps" em todos os estados e no erro, indicador sem texto ou ausente, primeira vez e mensagem de erro ausentes, hoje e ontem trocados e cada lambda de navegação.
   - **Conferência por mutação do BATCH-02** (nenhuma commitada): as 18 mutações do `HomeViewModel` caíram, e a M19 do review (sem a volta do estado no `finally`) também. Entre elas: cancelamento virando erro, segundo toque chamando a varredura, erro apagando o resultado salvo, observação sem voltar depois da falha, cada tipo fora da lista, predicados que tratam qualquer exceção, gatilhos trocados, fuso lido uma vez e relógio ignorado.
   - **Conferência por mutação do BATCH-01** (nenhuma commitada; controle antes, resultados novos exigidos): as 14 mutações caíram (13 da conferência e uma do review). Entre elas: amarelo antes do vermelho, limiar `> 1` no vermelho e no amarelo, `require` sem o vermelho, verde sem descontar os amarelos, contagens trocadas, última por `startedAt`, linha sem fim contando, hora e "hoje" em UTC, ontem trocado por anteontem, hora de 12 h mais tarde no mesmo dia como data completa e verde limitado a zero (que engoliria uma linha incoerente). Detalhe em `spec-030-tela-de-inicio-tests.md`.
+
+## ADR-026 — Calibração da regra 4: S6 só pela instalação, peso 15 e acompanhante para o S2
+- **Date:** 2026-12-11
+- **Status:** Aceita (implementada na SPEC-023, #94). Emenda os ADR-019, ADR-022 e ADR-024.
+- **Context:**
+  - A primeira varredura real no Samsung A54 (Android 17, SPEC-030 BATCH-05) deu **vermelho a um app legítimo de casa inteligente**: instalado pelo instalador de pacotes do sistema (S1), com a permissão de NFC (S2), sobreposição (S5) e atualizado na semana (S6). Score 65.
+  - A restrição: o perfil do golpe tipo NGate continua vermelho. A pesquisa mostrou que **ele já não era vermelho**: o app da vítima declara quase só a permissão de NFC, e S1, S2 e S6 somavam 55, amarelo.
+  - Como o score só sobe com sinais a mais, "S1 e S2 vermelho" e "S1, S2, S5 e S6 não vermelho" não cabem juntos. O que separa os dois casos é **instalação recente** (o golpe é instalado na hora) contra **atualização** (o app legítimo foi instalado há mais de um ano).
+  - **Decisão do usuário (2026-12-11):** o perfil NGate que precisa ser vermelho é S1, S2 e instalação recente. Depois de 7 dias, S1 e S2 voltam a amarelo (45), e a vigia (F3) já avisou na instalação.
+- **Fontes:**
+  - **Só a permissão de NFC no app da vítima:** SuperCard X "predominantly declares only the essential android.permission.NFC permission", sem sobreposição nem interceptação de SMS ([Cleafy, abr/2025](https://www.cleafy.com/cleafy-labs/supercardx-exposing-chinese-speaker-maas-for-nfc-relay-fraud-operation)); PhantomCard "does not require any additional permissions to be explicitly given by the user" ([ThreatFabric, ago/2025, Brasil](https://www.threatfabric.com/blogs/phantomcard-new-nfc-driven-android-malware-emerging-in-brazil)); a variante do NGate com HandyPay "natively does not require any permissions, only to be made the default payment app" ([ESET, abr/2026, Brasil](https://www.eset.com/blog/en/research/new-ngate-variant-hides-in-a-trojanized-nfc-payment-app)).
+  - **Instalação na hora (S6):** o SuperCard X é instalado "guided by the TAs via phone" e a captura do cartão vem em seguida (Cleafy); o PhantomCard, depois de instalado, "First, PhantomCard asks victim to present a card" (ThreatFabric); o NGate chega por SMS depois da ligação do falso funcionário do banco e "was never available on the official Google Play store" ([ESET, 2024](https://www.welivesecurity.com/en/eset-research/ngate-android-malware-relays-nfc-traffic-to-steal-cash/)).
+  - **Acessibilidade (S4):** o RatOn pede acessibilidade logo depois de instalado ([ThreatFabric, set/2025](https://www.threatfabric.com/blogs/the-rise-of-raton-from-nfc-heists-to-remote-control-and-ats)).
+  - **Nome de banco (S9):** o NGate imita apps de banco (ESET 2024), e o Tap-and-Steal imita bancos, entre eles Bradesco e Itaú ([Zimperium, out/2025](https://zimperium.com/blog/tap-and-steal-the-rise-of-nfc-relay-malware-on-mobile-devices)).
+  - **Datas:** `firstInstallTime` é "The time at which the app was first installed" e `lastUpdateTime` "The time at which the app was last updated" ([PackageInfo](https://developer.android.com/reference/android/content/pm/PackageInfo)). Não precisa de API nova; a API 26 funciona igual.
+  - **A54 (2026-12-11, sem isca, sem nomes):** 111 apps, 1 vermelho, 12 amarelos, 98 verdes. Nenhum dos 13 apps com S1 foi instalado na semana; os 3 com S1 e S2 foram instalados há mais de um ano.
+- **Decision (alternativa B):**
+  - **S6 = instalado nos últimos 7 dias.** O coletor lê só `firstInstallTime`; a atualização não conta. Peso 15. Renomeados: `RECENTLY_INSTALLED_OR_UPDATED` → `RECENTLY_INSTALLED`, `RecentInstallOrUpdateCollector` → `RecentInstallCollector`. O identificador S6 e o **bit 5** continuam.
+  - **Regra 4:** o score passa de 59 só com S1 junto com S3 ou S7, ou com S1 junto com S2 e pelo menos um de S4, S6 ou S9. Sobreposição (S5) e SMS (S8) não liberam o vermelho junto com só o S2: nenhuma fonte os liga ao app de relay mínimo, e a Cleafy diz o contrário. O RatOn manda SMS pela acessibilidade, que já é o S4.
+  - **Mudança de sentido do bit 5:** as varreduras gravadas antes da SPEC-023 têm o bit 5 com o sentido antigo ("instalado ou atualizado"); a SPEC-050, ao comparar varreduras, precisa saber disso. Hoje não afeta nada, porque o app não foi lançado e o banco guarda só as últimas 10.
+  - **Resultado:** NGate mínimo (S1 S2 S6) = 60, vermelho; o mesmo 8 dias depois = 45, amarelo; casa inteligente só atualizada (S1 S2 S5) = 55, amarelo; S1 S2 S5 S8 = 59, amarelo. Os cinco exemplos da §5 ficam iguais (o exemplo 2 soma 105 e fica em 100).
+- **Alternatives:**
+  - **A — só o S6 pela instalação e o peso 15**, sem mudar a regra 4 (rejeitada pelo usuário): um app legítimo antigo com S1, S2 e duas permissões comuns (S5 e S8) voltaria a ser vermelho.
+  - **C — B mais um sinal S10 de atualização recente** com peso 5 (rejeitada pelo usuário): os mesmos níveis de B, com bit novo, coletor novo e cerca de 480 linhas.
+  - Tirar o S2 da regra 4 (o NGate mínimo nunca seria vermelho); só baixar o peso do S5 (o NGate continuaria em 55); subir o S2 para 20 (mudaria os exemplos 1 e 3 e o score de todas as iscas).
+  - **Vermelho exigindo `INTERNET`** (todo relay precisa dela): quase todo app a pede, e as iscas não a têm (ADR-024).
+  - **`InstallSourceInfo`:** num APK aberto pelo navegador, quem cria a sessão é o instalador do sistema, que vira instalador e iniciador ([InstallStart.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/packages/PackageInstaller/src/com/android/packageinstaller/InstallStart.java)). O app que baixou é o *originating*, que exige `INSTALL_PACKAGES` ([InstallSourceInfo](https://developer.android.com/reference/android/content/pm/InstallSourceInfo)). `getPackageSource` só dá `DOWNLOADED_FILE` quando quem abriu o APK passa `EXTRA_REFERRER`. Nada disso existe da API 26 à 29.
+  - **Modo leitor:** `enableReaderMode` é chamado em tempo de execução, sem declaração no manifesto ([NfcAdapter](https://developer.android.com/reference/android/nfc/NfcAdapter#enableReaderMode(android.app.Activity,%20android.nfc.NfcAdapter.ReaderCallback,%20int,%20android.os.Bundle))); não dá para detectar sem rodar o app.
+  - **Assinatura de fabricante conhecido** (#65): sem fonte publicada para os certificados; fora do MVP.
+- **Consequences:**
+  - **Limitação aceita, com teste próprio:** um app legítimo com S1 e S2 fica vermelho na semana em que é instalado (casa inteligente com S5: 70) ou transferido para um aparelho novo (o `firstInstallTime` é novo). Com os sinais que existem, ele não se distingue do NGate mínimo. A SPEC-033 (confiável) resolve o caso individual.
+  - **O NGate mínimo fica no limite exato (60):** mexer no peso de S1, S2 ou S6 o derruba; o teste com nome próprio e a linha C22 guardam isso.
+  - **Ponta a ponta sem isca amarela:** no CI e no aparelho as iscas são sempre recém-instaladas, e a `nfcOnly` passa a vermelha (60). O amarelo de S1 e S2 fica coberto só pelos testes de unidade (ADR-024, emenda).
+  - **Os 12 amarelos do A54** são todos apps com S1 (8 só com S1, exemplo 4 da §5) e ficam na issue #96.
+  - **Conferência por mutação** (nenhuma commitada): as oito do contrato caíram. Detalhe em `spec-023-calibrar-regra-4-tests.md`.
 
 ## Pending decisions (especificação, seção 13)
 - Nome de exibição em português. (Identificador do pacote: decidido no ADR-011.)

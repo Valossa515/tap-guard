@@ -8,10 +8,13 @@ import io.github.valossa515.tapguard.core.domain.signal.Signal
  * instalada por `adb install` e nunca marcada como confiável. Tudo escrito à mão, como no plano da
  * SPEC-022, sem ler nada da produção nem do `decoy-app`: trocar um valor de um lado derruba o teste.
  *
- * - [expected]: sinais que a isca tem de ter. O S6 (instalada há menos de 7 dias) não entra: aparece
- *   sempre logo depois da instalação, e o score aceita os dois casos.
+ * - [expected]: sinais que a isca tem de ter. O S6 (instalada há menos de 7 dias) aparece sempre logo
+ *   depois da instalação; nas outras variantes ele não entra e o score aceita os dois casos. A
+ *   `nfcOnly` o exige, porque o nível dela depende dele: S1 e S2 dão 45 (amarela) e, com o S6, 60
+ *   (vermelha), o perfil mínimo do golpe tipo NGate (SPEC-023). Por isso o ponta a ponta não tem isca
+ *   amarela: o amarelo de S1 e S2 é coberto pelos testes de unidade do motor.
  * - [forbidden]: sinais que ela nunca pode ter.
- * - [baseScore]: o score sem o S6 (pesos da §5); com o S6, mais 10, até 100.
+ * - [baseScore]: o score sem o S6 (pesos da §5); com o S6, mais 15, até 100.
  *
  * O rótulo da `lookalike` ("Banco Tap Guard Teste") vem do APK da isca, e o banco fictício "Tap Guard
  * Teste", do `TestBanks` de debug do `app`. Os dois estão escritos à mão no `LookalikeManifestTest` do
@@ -28,7 +31,8 @@ enum class DecoyVariant(
     NFC_ONLY(
         flavor = "nfcOnly",
         packageName = "io.github.valossa515.tapguard.decoy.nfconly",
-        expected = setOf(Signal.UNTRUSTED_INSTALL_SOURCE, Signal.NFC_PERMISSION),
+        expected =
+            setOf(Signal.UNTRUSTED_INSTALL_SOURCE, Signal.NFC_PERMISSION, Signal.RECENTLY_INSTALLED),
         forbidden =
             setOf(
                 Signal.CARD_EMULATION_SERVICE,
@@ -39,7 +43,7 @@ enum class DecoyVariant(
                 Signal.BANK_LOOKALIKE,
             ),
         baseScore = 45,
-        level = RiskLevel.YELLOW,
+        level = RiskLevel.RED,
     ),
     HCE(
         flavor = "hce",

@@ -15,7 +15,7 @@ import io.github.valossa515.tapguard.core.detection.signal.KnownCloneApps
 import io.github.valossa515.tapguard.core.detection.signal.KnownWallets
 import io.github.valossa515.tapguard.core.detection.signal.NfcPermissionCollector
 import io.github.valossa515.tapguard.core.detection.signal.OverlayPermissionCollector
-import io.github.valossa515.tapguard.core.detection.signal.RecentInstallOrUpdateCollector
+import io.github.valossa515.tapguard.core.detection.signal.RecentInstallCollector
 import io.github.valossa515.tapguard.core.detection.signal.SmsPermissionCollector
 import io.github.valossa515.tapguard.core.domain.anInstalledApp
 import io.github.valossa515.tapguard.core.domain.inventory.AppInventory
@@ -85,7 +85,7 @@ class DetectionModuleTest {
                 CardEmulationServiceCollector::class,
                 EnabledAccessibilityServiceCollector::class,
                 OverlayPermissionCollector::class,
-                RecentInstallOrUpdateCollector::class,
+                RecentInstallCollector::class,
                 DefaultPaymentAppCollector::class,
                 SmsPermissionCollector::class,
                 BankLookalikeCollector::class,

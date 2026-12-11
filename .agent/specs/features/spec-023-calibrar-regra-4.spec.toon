@@ -1,0 +1,56 @@
+# TOON v3.0 – Feature Specification
+# .agent/specs/features/spec-023-calibrar-regra-4.spec.toon
+# SPEC-023 (issue #94) – interface library: outputs.*.status e o resultado devolvido ou a falha do build
+# Planejado em 2026-12-11; decisoes do usuario: o perfil NGate que precisa ficar vermelho e S1 S2 e instalacao recente; alternativa B; S6 e coletor renomeados para instalado recentemente (identificador S6 e bit 5 continuam); amarelos so com S1 na issue #96; um PR com Closes #94
+
+feature:
+  id: FT-023
+  name: SPEC-023 Calibrar a regra 4
+  version: 1.0
+  status: draft
+  interface: library
+  estimate-lines: 300
+
+requirement:
+  summary: Calibrar o score para que o app de golpe tipo NGate (S1 e S2 recem-instalado) fique vermelho e o app legitimo de casa inteligente do A54 (S1 S2 S5 e S6 so por atualizacao) deixe de ser vermelho. O S6 passa a contar so a instalacao nos ultimos 7 dias com peso 15; a regra 4 so libera o vermelho de S1 com S2 (sem S3 nem S7) quando ha tambem S4 ou S6 ou S9.
+  actor: ScanDevice (SPEC-018) e o app do banco que usar o SDK
+  trigger: RiskScorer.score(app e signals e ctx) e SignalCollector.collect(app) do coletor do S6
+
+inputs[3]{name,type,required,constraints}:
+  app,InstalledApp,true,o coletor do S6 le so firstInstallTime; o motor le so packageName
+  signals,Set<Signal>,true,qualquer subconjunto dos nove sinais inclusive vazio; o S6 continua no bit 5
+  ctx,ScoringContext,true,so trustedPackages; sem mudanca
+
+outputs:
+  success:
+    description: RiskResult com score e nivel pelas regras novas; o coletor do S6 devolve o sinal so para instalacao recente
+    status: Success
+    body[3]{name,type,value}:
+      score,Int,soma dos pesos (S6 = 15) limitada a 100 e depois as regras 3 e 4 (regra 4 nova)
+      level,RiskLevel,GREEN 0-29 e YELLOW 30-59 e RED 60+ pelo score final; GREEN quando a regra 2 vale
+      signals,Set<Signal>,igual ao conjunto recebido
+  errors[2]{code,status,when}:
+    COVERAGE_BELOW_MIN,BuildFailure,koverVerify do core-domain abaixo de 80% de linhas
+    ANDROID_DEPENDENCY,BuildFailure,import android.* no core-domain ou no coletor do core-detection
+
+business-rules[11]{id,rule}:
+  BR-001,S6 = instalado nos ultimos 7 dias: o coletor devolve o sinal quando firstInstallTime nao e anterior a clock.instant() menos 7 dias (inclusivo; horario no futuro conta); lastUpdateTime nao e lido; atualizacao recente sem instalacao recente nao gera S6
+  BR-002,Peso do S6 = 15 no RiskScoreConfig; os outros oito pesos e os tetos 100 e 29 e 59 e as faixas nao mudam
+  BR-003,Regra 4: o score pode passar de 59 so se houver S1 e (S3 ou S7 ou (S2 e pelo menos um de S4 ou S6 ou S9)); senao teto 59; S5 e S8 nunca liberam o vermelho junto com so S2
+  BR-004,Regras 2 e 3 e a combinacao das regras sem mudanca: as regras 3 e 4 sao tetos e comutam; app sem S1 nunca fica vermelho; a regra 2 so decide o nivel
+  BR-005,Perfil NGate minimo S1 S2 S6 (S6 por instalacao) = exatamente 60 RED com teste de nome proprio; o mesmo sem S6 = 45 YELLOW
+  BR-006,Perfil do app de casa inteligente do A54 S1 S2 S5 (S6 so por atualizacao nao entra) = 55 YELLOW com teste de nome proprio; o mesmo app na semana da instalacao S1 S2 S5 S6 = 70 RED com teste de nome proprio que registra a limitacao (nao se distingue do NGate minimo); S1 S2 S5 S8 = 59 YELLOW
+  BR-007,Os cinco exemplos da secao 5 mantem score e nivel antes e depois (65 RED e 100 RED e 29 GREEN e 30 YELLOW e 59 YELLOW; o exemplo 2 soma 105 e fica 100 pelo teto); exemplos novos 6 (S1 S2 S6: antes 55 YELLOW e depois 60 RED) e 7 (S1 S2: 45 YELLOW) e 8 (S1 S2 S5 atualizado: antes 65 RED com S6 e depois 55 YELLOW)
+  BR-008,Iscas: no CI e no roteiro do A54 sao sempre recem-instaladas e todas tem S6; nfcOnly passa a RED 60 com S6 exigido e DecoyScanTest.nfcOnlyIsYellowWithS1AndS2 muda de nome e de expectativa; hce e hceDisabled e full e lookalike no debug continuam RED com score base + 15 (DecoyScan); HceCasesTest muda so pelo peso; FullAccessibilityScanTest e HomeScreenTest e DeviceScanTest iguais; o ponta a ponta fica sem isca amarela e o amarelo de S1 S2 fica coberto pelos testes de unidade do motor e do coletor
+  BR-009,Fora: amarelos so com S1 (exemplo 4 da secao 5; issue #96); InstallSourceInfo e getPackageSource (rejeitados no plano); assinatura e instalador do sistema (#57 e #65); confiavel (SPEC-033); textos da interface (SPEC-032); core-data e decoy-app sem mudanca
+  BR-010,Nome: o S6 e o coletor passam a se chamar instalado recentemente (identificador final com o architect) com o mesmo identificador S6 na especificacao e o mesmo bit 5 na mascara; o nome do enum nao e gravado; o ADR-026 explica a mudanca de sentido e que o bit 5 de varreduras antigas (instalado ou atualizado) some com a retencao de 10 varreduras
+  BR-011,C-10 (lookalike no release; adiada para a SPEC-031): recem-instalada fica RED 60 sem S9; a C-10 passa a conferir a ausencia do S9 nos sinais e nao o nivel; registrado no plano da SPEC-022
+
+assumptions[7]:
+  Decisao do usuario em 2026-12-11: o perfil NGate que precisa ficar vermelho e S1 S2 e instalacao recente; depois de 7 dias volta a amarelo (45) e a vigia ja avisou na instalacao
+  Decisao do usuario em 2026-12-11: alternativa B (A e C rejeitadas no plano); S6 renomeado para instalado recentemente com ADR; os 12 amarelos ficam na issue #96
+  S8 nao e acompanhante do S2 na regra 4: nenhuma fonte liga SMS ao app de relay minimo (Cleafy); o RatOn usa SMS pela acessibilidade que ja e o S4
+  Nenhuma API nova do Android: firstInstallTime ja esta no InstalledApp desde a SPEC-011 e existe desde a API 1; a API 26 funciona igual
+  Limitacao aceita: app legitimo com S1 e S2 fica vermelho na semana em que e instalado ou transferido para aparelho novo; a SPEC-033 resolve o caso individual
+  Contagem do A54 antes: 1 vermelho e 12 amarelos e 98 verdes (111 apps; sessao de 2026-12-11); esperado depois com B: 0 e 13 e 98
+  Estimativa de 300 linhas: cerca de 60 de codigo e 170 de testes mais 70 de margem nos testes; sem os artefatos do SDD e sem documentacao; abaixo de 500 e por isso um PR sem batches

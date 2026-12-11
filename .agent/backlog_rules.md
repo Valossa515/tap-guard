@@ -36,14 +36,14 @@
 
 ### Score de risco (§5)
 - Score = soma dos pesos dos sinais presentes, limitada a 100, depois ajustada.
-- Pesos: S1 30, S2 15, S3 20, S4 25, S5 10, S6 10, S7 30, S8 10, S9 20 — em um único arquivo de configuração.
+- Pesos: S1 30, S2 15, S3 20, S4 25, S5 10, S6 15, S7 30, S8 10, S9 20 — em um único arquivo de configuração. O S6 é "instalado nos últimos 7 dias": a atualização não conta (SPEC-023, ADR-026).
 - Os pesos são um ponto de partida e podem ser calibrados. Qualquer mudança exige atualizar os cinco exemplos abaixo e os testes correspondentes na mesma spec.
 - Faixas: verde 0–29; amarelo 30–59; vermelho 60+.
 - Regras de ajuste, **nesta ordem**:
   1. Apps do sistema são ignorados.
   2. App marcado como confiável pelo usuário fica sempre verde.
   3. App instalado por loja confiável tem score limitado a 29, a não ser que tenha S7 ou S9.
-  4. Vermelho exige S1 junto com pelo menos um sinal de NFC (S2, S3 ou S7). Sem isso, o teto é amarelo (59).
+  4. Vermelho exige S1 junto com S3 ou S7, ou junto com S2 e pelo menos um de S4, S6 ou S9. Sem isso, o teto é amarelo (59) (SPEC-023, ADR-026).
 - S1 (SPEC-019): Sem S1 quando o instalador está nas lojas OU (pacote está nos bancos E instalador está nos clonadores). Instalador nulo e todos os demais casos geram S1. Comparação exata; três conjuntos obrigatórios e copiados. A SPEC-018 monta os três conjuntos no Hilt do `app`: `TrustedStores.packageNames`, `KnownBanks.apps.map { it.packageName }.toSet()` e `KnownCloneApps.packageNames`. O mapeamento deduplica as 29 entradas em 26 pacotes; a cópia defensiva continua sendo feita pelo coletor. Bancos vazios ou clonadores vazios desligam somente a exceção; lojas vazias ainda permitem banco com clonador; todos vazios geram S1 para qualquer app.
 - Combinação (ADR-022): as regras 3 e 4 são tetos e comutam (vence 29); app sem S1 nunca fica vermelho; a regra 2 só troca o nível, e o score do app confiável passa pelas regras 3 e 4.
 - Arquivo de configuração: `RiskScoreConfig` (`core-domain`, `internal`), com pesos, tetos e faixas; motor: `WeightedRiskScorer`. A tabela de combinações dos testes (`WeightedRiskScorerTableTest`) também muda quando um peso muda.
@@ -53,6 +53,9 @@
   - App de banco da loja oficial com NFC e HCE: 35, limitado a 29, verde.
   - Jogo instalado por APK sem NFC: 30, amarelo.
   - App de fora da loja com acessibilidade e SMS, sem NFC: 65, limitado a 59, amarelo.
+  - App de fora da loja só com NFC, instalado hoje (golpe tipo NGate): 30 + 15 + 15 = 60, vermelho (SPEC-023).
+  - Mesmo app oito dias depois: 45, amarelo.
+  - App de fora da loja com NFC e sobreposição, instalado há um ano e atualizado ontem: 55, amarelo.
 - Listas embutidas: lojas confiáveis (Google Play, Galaxy Store, Xiaomi GetApps, OPPO App Market, vivo V-Appstore, HONOR App Market, Palm Store, Huawei AppGallery, Amazon Appstore — `TrustedStores`, SPEC-012, ADR-017); carteiras conhecidas (Carteira do Google, Samsung Wallet, Nubank, Itaú, Banco do Brasil e Inter — `KnownWallets`, 6 pacotes, SPEC-015, ADR-020); bancos conhecidos para S9 (nome de exibição + pacote oficial de 29 apps das 14 instituições com mais clientes no ranking do Banco Central — `KnownBanks`, SPEC-015, ADR-020).
 
 - Clonadores conhecidos: Samsung Smart Switch (`com.sec.android.easyMover`), Xiaomi Mi Mover (`com.miui.huanji`), OPPO Clone Phone (`com.coloros.backuprestore`), OnePlus Clone Phone (`com.oneplus.backuprestore`), Huawei Phone Clone (`com.hicloud.android.clone`), HONOR Device Clone (`com.hihonor.android.clone`) e vivo EasyShare (`com.vivo.easyshare`). Lista pública imutável `KnownCloneApps.packageNames`; separada de `TrustedStores`. ShareMe (`com.xiaomi.midrop`), SHAREit (`com.lenovo.anyshare.gps`), SHAREit Lite (`shareit.lite`) e MIUI Backup (`com.miui.backup`) ficam fora. Fontes no ADR-017.

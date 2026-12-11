@@ -37,7 +37,7 @@ class DecoyScanTest {
     fun setUp() = hilt.inject()
 
     @Test
-    fun nfcOnlyIsYellowWithS1AndS2() = assertScan(DecoyVariant.NFC_ONLY)
+    fun nfcOnlyIsRedWithS1S2AndRecentInstall() = assertScan(DecoyVariant.NFC_ONLY)
 
     @Test
     fun hceIsRedWithS1S2AndS3AndNeverS7() = assertScan(DecoyVariant.HCE)
