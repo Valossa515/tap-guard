@@ -3,7 +3,9 @@ package io.github.valossa515.tapguard.core.data.database.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import io.github.valossa515.tapguard.core.data.database.entity.ScanRunEntity
+import io.github.valossa515.tapguard.core.data.database.entity.ScanRunWithApps
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -27,6 +29,14 @@ abstract class ScanRunDao {
      */
     @Query("SELECT * FROM scan_run WHERE finishedAt IS NOT NULL ORDER BY id DESC LIMIT 1")
     abstract fun observeLatestFinished(): Flow<ScanRunEntity?>
+
+    /**
+     * A mesma varredura de [observeLatestFinished], com os `app_snapshot` dela lidos na mesma transação.
+     * O fluxo emite de novo quando muda `scan_run` ou `app_snapshot`.
+     */
+    @Transaction
+    @Query("SELECT * FROM scan_run WHERE finishedAt IS NOT NULL ORDER BY id DESC LIMIT 1")
+    abstract fun observeLatestFinishedWithApps(): Flow<ScanRunWithApps?>
 
     /**
      * Mantém as [keep] varreduras de maior `id` e apaga as demais. O `id` autoincremento segue a
