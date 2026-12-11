@@ -14,7 +14,9 @@ import java.text.Normalizer.Form
  *
  * O nome é comparado sem caixa e sem acento ("agenda", "Ágil", "Banco"), depois como está gravado e,
  * por fim, pelo pacote. A comparação não usa o idioma do aparelho nem recurso nenhum: ordena o nome
- * que recebe. As listas são cópias que não podem ser alteradas.
+ * que recebe. O pacote é único numa varredura, e um repetido lança [IllegalArgumentException]: assim
+ * dois apps nunca comparam iguais, e a ordem é a mesma para qualquer ordem de entrada. As listas são
+ * cópias que não podem ser alteradas.
  */
 @ConsistentCopyVisibility
 data class ScanResult private constructor(
@@ -23,12 +25,15 @@ data class ScanResult private constructor(
 ) {
     companion object {
         operator fun invoke(apps: List<ResultApp>): ScanResult {
+            require(apps.distinctBy { it.packageName }.size == apps.size) { DUPLICATE_PACKAGE_MESSAGE }
             val (greens, alerts) = apps.partition { it.risk.level == RiskLevel.GREEN }
             return ScanResult(
                 alerts = alerts.sortedWith(ALERT_ORDER).unmodifiableCopy(),
                 greens = greens.sortedWith(NAME_ORDER).unmodifiableCopy(),
             )
         }
+
+        private const val DUPLICATE_PACKAGE_MESSAGE = "Pacote repetido no resultado da varredura"
 
         private val COMBINING_MARKS = Regex("\\p{Mn}+")
 
