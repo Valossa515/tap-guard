@@ -5,11 +5,12 @@
 # Publicos novos: ResultApp e ScanResult (core-domain); ScanResultRepository e ScanRunWithApps (core-data); ScanResultViewModel e ScanResultUiState e ScanResultContent e AppIconLoader e PackageManagerAppIconLoader e CachedAppIconLoader e AppIcon e RiskLevelBadge e Signal.labelRes (app)
 # Sem @Suppress novo; sem mudanca de schema (1.json igual); sem permissao nova; sem biblioteca nova; core-domain sem dependencia nova; nada muda no build nem no CI para a C-10
 # Estimativa pelos arquivos: cerca de 1570 linhas de codigo e testes com a margem (330 no BATCH-01 e 435 no BATCH-02 e 460 no BATCH-03 e 350 no BATCH-04; tabela no documento de arquitetura)
+# Emenda 1.1 (2026-12-11; BATCH-01, pedido do usuario antes dos testes): cenario result-and-summary-read-the-same-scan-AC-004 no RoomScanRepositoryTest (a T2 e a T3 lendo a mesma varredura; o resumo e o resultado contam o mesmo); 7 cenarios
 # Cada linha diz o batch
 
 contract:
   feature-ref: FT-031
-  version: 1.0
+  version: 1.1
 
 layers:
   core-domain-model:
@@ -116,11 +117,12 @@ test-strategy:
       file: core-data/src/test/kotlin/io/github/valossa515/tapguard/core/data/repository/RoomScanRepositoryTest.kt
       type: robolectric-room-in-memory
       batch: BATCH-01
-      scenarios[6]:
+      scenarios[7]:
         latest-result-null-without-scan-AC-004
         latest-result-maps-label-score-level-and-signals-in-domain-order-AC-004
         scan-without-apps-is-empty-result-not-null-AC-004
         latest-result-by-id-and-unfinished-row-ignored-AC-004
+        result-and-summary-read-the-same-scan-AC-004
         latest-result-emitted-again-after-save-AC-004
         unknown-level-or-invalid-mask-fails-in-flow-AC-005
     - target: DataModule e RepositoryModule
