@@ -3,14 +3,15 @@
 # SPEC-031 (issue #19) – interface ui: outputs.*.status e o caso do ScanResultUiState mostrado
 # Planejada em 2026-12-11
 # Emenda 1.1 (2026-12-11; decisoes do usuario Q1 a Q5 e revisao do architect): motivos com um rotulo curto por sinal reaproveitavel pela SPEC-032 e C-10 na T3; verdes em ordem alfabetica; rotulos de permissao com pode; botoes da T2 no ultimo batch; sem teste de travadas no CI; ordem sem Locale com pacote unico conferido; observeLatestResult com Relation; icones com cache em bytes no ViewModel; quatro batches e estimativa 1570
+# Emenda 1.2 (2026-12-14; reestimativa com a base real do BATCH-01 aprovada pelo usuario): seis batches (icones; estado da T3; linha; conteudo; ligacao e fecho) sem mudar o comportamento; estimativa 2058 pelos fatores reais (codigo x1.48 e testes x1.57 e ViewModel x1.63 sem a margem antiga)
 
 feature:
   id: FT-031
   name: SPEC-031 Tela de resultado (T3)
-  version: 1.1
+  version: 1.2
   status: draft
   interface: ui
-  estimate-lines: 1570
+  estimate-lines: 2058
 
 requirement:
   summary: A T3 mostra os apps da ultima varredura terminada; amarelos e vermelhos do maior score para o menor e os verdes em ordem alfabetica numa lista recolhida (RF-105). Cada linha tem o icone do app e o nome e o nivel em selo (cor e icone e texto) e nos alertas os motivos com um rotulo curto por sinal; o toque abre a T4 com o pacote. Estados carregando e vazio e conteudo (inclusive so verdes) e erro com Tentar de novo. A lista de 300 itens rola sem travar. Fecha a C-10 da SPEC-022 (lookalike sem S9 no release conferida na T3) e o deslocamento dos botoes da T2 durante a varredura
@@ -69,8 +70,10 @@ assumptions[10]:
   Estimativa 1570 = 537 de codigo e recursos mais 796 de testes mais 237 de margem; testes por caso pela base real da SPEC-030 (dominio 10 e repositorio 15 e Compose 13 por caso mais o preparo); margem 25 por cento em dominio e dados e icones e 32 por cento em Compose e no ViewModel (sem varredura; os 63 por cento eram do ViewModel com varredura); sem Markdown nem artefatos do SDD; corte de reserva do BATCH-03 para o BATCH-04 (lista recolhida) se passar de 500
   outputs.*.status e o caso do ScanResultUiState mostrado (feature.interface ui)
 
-batches[4]{id,scope,estimate}:
-  BATCH-01,ResultApp e ScanResult com testes JUnit 5 no core-domain; ScanRunWithApps e consulta com Relation e ScanResultRepository e implementacao e Binds no core-data com testes do repositorio e do grafo; ADR-027; plano de testes; Refs #19,330 lines
-  BATCH-02,ExpectedFailure compartilhado e HomeViewModel usando-o; ScanResultUiState e ScanResultViewModel (leitura e Tentar de novo e erro); AppIconLoader e PackageManagerAppIconLoader e AppIconModule; ScanResultViewModelTest e PackageManagerAppIconLoaderTest; Refs #19,435 lines
-  BATCH-03,ScanResultContent com os quatro estados e so verdes e linha com selo e motivos e lista recolhida e chaves e contentType; RiskLevelBadge; Signal.labelRes; espaco neutro do icone; textos; ScanResultContentTest; Refs #19,460 lines
-  BATCH-04,CachedAppIconLoader e AppIcon; ScanResultScreen com estado; scanResultScreen no TapGuardNavHost e T3 para T4; T2 sem deslocamento; testes do cache e dos 300 itens e da navegacao e da T2 e o instrumentado; C-10 no emulador; rodada no A54; documentacao; SPEC-031 concluida; fecha a #19,350 lines
+batches[6]{id,scope,estimate}:
+  BATCH-01,ResultApp e ScanResult com testes JUnit 5 no core-domain; ScanRunWithApps e consulta com Relation e ScanResultRepository e implementacao e Binds no core-data com testes do repositorio e do grafo; ADR-027; plano de testes; Refs #19,435 lines
+  BATCH-02,Icones: AppIconLoader e PackageManagerAppIconLoader e AppIconModule e CachedAppIconLoader (4 MiB em bytes); PackageManagerAppIconLoaderTest e CachedAppIconLoaderTest e AppIconModuleTest; Refs #19,247 lines
+  BATCH-03,Estado da T3: ExpectedFailure compartilhado e HomeViewModel usando-o; ScanResultUiState e ScanResultViewModel ja com o cache (leitura e Tentar de novo e erro); ScanResultViewModelTest; Refs #19,399 lines
+  BATCH-04,Linha da T3: RiskLevelBadge; Signal.labelRes; AppIconPlaceholder; iconRes interno; textos da linha; linha com nome e selo e motivos e um no so e o clique; ScanResultContentTest com os 5 casos da linha; Refs #19,305 lines
+  BATCH-05,Conteudo da T3: ScanResultContent com o titulo e os quatro estados e so verdes e chaves e contentType e lista recolhida com estado salvo; textos dos estados; ScanResultContentTest +7; Refs #19,320 lines
+  BATCH-06,Ligacao e fecho: AppIcon; ScanResultScreen com estado; scanResultScreen no TapGuardNavHost e T3 para T4; T2 sem deslocamento; testes dos 300 itens e da navegacao e da T2 e o instrumentado; C-10 no emulador; rodada no A54; documentacao; SPEC-031 concluida; fecha a #19,356 lines

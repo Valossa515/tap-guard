@@ -1,10 +1,11 @@
 # Plan: SPEC-031 — Tela de resultado (T3)
 
-> **Status: contrato escrito em 2026-12-11, aguardando a revisão do usuário.**
+> **Status: BATCH-01 entregue (PR #98); BATCH-02 em andamento desde 2026-12-14, com a divisão em seis batches aprovada pelo usuário.**
 > [Issue #19](https://github.com/Valossa515/tap-guard/issues/19) · RF-105 · linha T3 e "estados obrigatórios" da §10 · Etapa 3, segunda spec. Depende da SPEC-030 (#18), fechada.
 > A #19 foi movida com `gh project item-edit` de "Pronta" para **"Em andamento"** no [Project 2](https://github.com/users/Valossa515/projects/2) antes deste plano. Uma nova consulta devolveu "Em andamento". Branch `spec-031-tela-de-resultado` criada a partir da `main` atualizada (`a3ae5d6`).
 > FT-031 **v1.1**, `interface: ui`, **`feature.estimate-lines: 1570`** (era 1.900), **quatro batches** (~330, ~435, ~460 e ~350).
 > Decisões técnicas: `spec-031-tela-de-resultado-architecture.md`. Contrato: `.agent/specs/contracts/spec-031-tela-de-resultado.contract.toon` (v1.0).
+> **Emenda 1.2 (2026-12-14):** FT-031 **v1.2**, **`feature.estimate-lines: 2058`**, **seis batches** (~435 real, ~247, ~399, ~305, ~320 e ~356), pela "Reestimativa com a base real do BATCH-01". Contrato e aceite também em 1.2.
 
 ## Decisões do usuário (2026-12-11, revisão do plano)
 
@@ -197,10 +198,21 @@ O corte de reserva da arquitetura (a lista recolhida para o BATCH-04) tira só ~
 
 ## Tarefas
 
+Seis tarefas desde a emenda 1.2 (2026-12-14), uma por batch:
+
 1. [x] BATCH-01 — domínio e dados, com os testes; ADR-027; `spec-031-tela-de-resultado-tests.md`.
-2. [ ] BATCH-02 — predicado compartilhado; estado e ViewModel da T3; carregador de ícones e `@Binds`; testes. O `HomeViewModelTest` passa sem mudança.
-3. [ ] BATCH-03 — tela sem estado, selo, rótulos e textos; `ScanResultContentTest`.
-4. [ ] BATCH-04 — cache e `AppIcon`; tela com estado e navegação; T2 sem deslocamento; testes dos 300 itens, da navegação, da T2 e o instrumentado; C-10 no emulador (com a depuração sem fio do A54 desligada antes); rodada no A54 (ícones e `gfxinfo`); documentação; `./gradlew build` e validação do SDD.
+2. [x] BATCH-02 — **ícones:**
+   - `AppIconLoader`, `PackageManagerAppIconLoader` (no `IoDispatcher`, com só o `NameNotFoundException` virando `null`), `CachedAppIconLoader` (4 MiB em bytes) e o `@Binds` no `AppIconModule`;
+   - `PackageManagerAppIconLoaderTest` (4), `CachedAppIconLoaderTest` (2) e `AppIconModuleTest` (1);
+   - conferência por mutação; documentação do batch.
+3. [ ] BATCH-03 — **estado da T3:** `ExpectedFailure.kt` e o `HomeViewModel` usando-o; `ScanResultUiState` e `ScanResultViewModel` já com o cache; `ScanResultViewModelTest` (8). O `HomeViewModelTest` passa sem mudança.
+4. [ ] BATCH-04 — **linha da T3:** `RiskLevelBadge`, `Signal.labelRes()`, `AppIconPlaceholder`, o `iconRes()` interno, os textos da linha e a linha; `ScanResultContentTest` com os 5 casos da linha.
+5. [ ] BATCH-05 — **conteúdo da T3:** `ScanResultContent` com os quatro estados, só verdes e a lista recolhida com o estado salvo; os textos dos estados; `ScanResultContentTest` +7.
+6. [ ] BATCH-06 — **ligação e fecho:**
+   - o `AppIcon`; a tela com estado e a navegação; a T2 sem deslocamento;
+   - os testes dos 300 itens, da navegação, da T2 e o instrumentado;
+   - a C-10 no emulador (com a depuração sem fio do A54 desligada antes); a rodada no A54 (ícones e `gfxinfo`);
+   - a documentação; `./gradlew build` e a validação do SDD. Fecha a #19.
 
 ## Documentação
 
@@ -254,3 +266,39 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A relação
 - **Divergências do contrato** (nenhuma de comportamento):
   - o `RoomScanRepositoryTest` tem 7 cenários, e não 6 (emenda 1.1);
   - o caso de acento ganhou "Alto" para pegar a M3.
+
+## Conferência do BATCH-02 — 2026-12-14
+
+- **Entrou:**
+  - `AppIconLoader` (`fun interface`) e `PackageManagerAppIconLoader`: a leitura e o desenho no `IoDispatcher`, e só o `NameNotFoundException` virando `null`;
+  - `CachedAppIconLoader`: `LruCache` de 4 MiB em bytes, chave pacote e tamanho;
+  - `AppIconModule` com o `@Binds`;
+  - a emenda 1.2 (contrato, spec e aceite) e a documentação do batch: ADR-027 com os ícones, SKILLS.md, architecture.md e o README do `app`.
+- **Testes:**
+  - `PackageManagerAppIconLoaderTest`: 4;
+  - `CachedAppIconLoaderTest`: 2;
+  - `AppIconModuleTest`: 1.
+
+  Nenhum teste só no CI.
+- **Mutações:** as 10 caíram, com controle antes e resultados novos exigidos (plano de testes).
+  - Na M4 (`catch (expected: Exception)`), o detekt passou, e quem pegou foi o teste.
+  - A M5 rodou de novo depois da mudança do review no caso da thread, e caiu.
+- **Review:**
+  - dois achados de aviso: os avisos de compilação do `UnconfinedTestDispatcher` sem `@OptIn` e esta conferência, que faltava;
+  - uma sugestão: o `assertNotSame` com mensagem.
+
+  Os três foram corrigidos.
+- **Build:** `./gradlew build --rerun-tasks` verde, com ktlint, detekt, `lintDebug`, `lintRelease` e `lintVitalAnalyzeRelease`. `validate-spec.sh` com as 62 especificações válidas.
+- **Tamanho real:** 364 linhas adicionadas e nenhuma removida (136 de código e 228 de testes, sem Markdown nem artefatos do SDD), contra ~247 (129 + 118): 46% acima, e abaixo de 500.
+  - **O código (+7):** dentro do fator ×1,48.
+  - **Os testes (+110, ×1,93 sobre os 118):**
+    - **três casos a mais da emenda 1.2** (~55 linhas): a thread de IO, outra exceção subindo e o `AppIconModuleTest`;
+    - **o caso do limite em bytes** (~30 linhas): oito ícones pequenos, cinco de 1 MiB e a conferência dos pesos, para pegar também um limite em itens pequeno (M2b);
+    - **o drawable que anota o desenho** e o executor com nome.
+  - **Para os BATCH-03 a BATCH-06:** o código seguiu o fator. Os testes passaram dele, por causa de cenários pedidos depois da estimativa. O BATCH-03 (~399, com o ViewModel em ×1,63) tem folga de ~100 linhas até 500.
+- **Brecha do detekt fechada antes do push (emenda 1.3):**
+  - o `app/detekt.yml` recusa `Exception`, `RuntimeException` e `Throwable` com qualquer nome de variável;
+  - a `SwallowedException` continua aceitando `expected`;
+  - nenhum código atual caiu na regra;
+  - M4, M4b e M4c recusadas pelo detekt e pegas pelos testes (plano de testes).
+- **Divergências do contrato:** só as das emendas 1.2 e 1.3, nenhuma de comportamento.

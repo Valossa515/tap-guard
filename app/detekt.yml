@@ -13,7 +13,11 @@ exceptions:
     excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/src/test*/**']
   ThrowingExceptionsWithoutMessageOrCause:
     excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/src/test*/**']
+  # O padrão (_|(ignore|expected).*) deixaria passar catch (expected: Exception) com qualquer tipo
+  # genérico. '^$' não aceita nenhum nome: Exception, RuntimeException e Throwable são recusados sempre.
+  # O nome expected continua liberando só a SwallowedException (SPEC-031, ADR-027).
   TooGenericExceptionCaught:
+    allowedExceptionNameRegex: '^$'
     excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/src/test*/**']
 naming:
   FunctionNaming:

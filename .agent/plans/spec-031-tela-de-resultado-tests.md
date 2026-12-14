@@ -126,3 +126,113 @@ O caso 6 tem um verde de score mais alto com o nome mais para o fim do alfabeto:
 **Não mutado, com o motivo:**
 - O `@Binds`: sem ele, o grafo não compila.
 - A nova emissão depois de um `save`: depende do rastreamento de tabelas do Room, não de uma linha da spec. O caso fica como prova de comportamento, como na SPEC-030.
+
+## BATCH-02 — Ícones (carregador, cache e ligação)
+
+### Escopo
+
+- `PackageManagerAppIconLoader`: o ícone de um pacote instalado no tamanho pedido, o pacote desinstalado como `null`, a leitura e o desenho no dispatcher de IO e qualquer outra exceção subindo.
+- `CachedAppIconLoader`: o mesmo ícone não lido duas vezes (por pacote e por tamanho), `null` nunca guardado e o limite de 4 MiB contado em bytes, com o mais antigo saindo primeiro.
+- `AppIconModule`: o `AppIconLoader` do grafo é o `PackageManagerAppIconLoader`.
+
+Fica de fora o tipo `AppIconLoader` (uma `fun interface` sem lógica).
+
+**Emenda 1.2 do contrato (antes dos testes):**
+- **Leitura fora da thread principal:** pedida pelo usuário. Entra `reads-and-draws-on-the-io-dispatcher-AC-015`.
+- **Outra exceção sobe:** o detekt **não** recusa `catch (expected: Exception)`. O `TooGenericExceptionCaught` usa a `allowedExceptionNameRegex` padrão (`_|(ignore|expected).*`), a mesma que deixa passar o `catch (expected: RuntimeException)` do `PackageManagerAppInventory`. Sem um teste, a captura ampliada sobreviveria. Entra `other-exception-propagates-AC-015`.
+- **O `@Binds`:** o contrato o deixava de fora porque "o Dagger valida o grafo na compilação". No BATCH-02, nada injeta o `AppIconLoader`, e o Dagger só valida as ligações alcançadas. Entra o `AppIconModuleTest`, com um caso.
+- **O cache:** os dois cenários vêm do antigo BATCH-04, com o tamanho na chave e o "mais antigo primeiro" escritos no nome.
+
+### Infraestrutura
+
+- **Robolectric `@Config(sdk = [36])` e JUnit 4**, como os outros testes do `app`. O `ImageBitmap` precisa do `Bitmap` do Android, por isso o cache também roda no Robolectric.
+- **Ícone instalado:** `shadowOf(packageManager).setApplicationIcon(pacote, drawable)`. No Robolectric 4.18, o `getApplicationIcon(String)` lança `NameNotFoundException` para um pacote sem ícone registrado (`robolectric.useValidGetApplicationIcon`, verdadeiro por padrão): é o pacote desinstalado.
+- **O drawable do teste:** um `ColorDrawable` que anota os limites, a thread e o número de desenhos, ou lança uma `IllegalStateException` no `draw`. Assim o teste não depende do modo gráfico do Robolectric.
+- **A thread de IO:** um `Executor` de uma thread chamada `icon-io`, como `CoroutineDispatcher`, fechado num `finally`. O teste confere que roda na thread principal do Robolectric antes de pedir o ícone.
+- **Os outros casos:** o `UnconfinedTestDispatcher` do `runTest`.
+- **O carregador falso do cache:** um lambda (`fun interface`) que anota `pacote@tamanho` e devolve um bitmap novo do tamanho pedido, ou `null` para o pacote ausente. O bitmap sai do `Bitmap.createBitmap(w, h, ARGB_8888)`, como no carregador real: o `ImageBitmap(w, h)` do Compose usa a forma com `ColorSpace`, que no Robolectric devolve `null`.
+- **Os pesos escritos à mão:** 64 × 64 × 4 = 16.384 bytes (pequeno) e 512 × 512 × 4 = 1.048.576 bytes (1 MiB). O teste confere o `byteCount` de um de cada antes de contar. O limite de 4 MiB é o padrão do construtor: o teste não lê a constante de produção.
+- **O grafo:** `@HiltAndroidTest` com o `HiltTestApplication`, como o `DetectionModuleTest`.
+
+### Integração — `PackageManagerAppIconLoaderTest`
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | Pacote com ícone, pedido em 48 px | `ImageBitmap` de 48 × 48; o drawable desenhado uma vez, com os limites `(0, 0, 48, 48)` | AC-015 |
+| 2 | Pacote sem ícone registrado (desinstalado) | `null`, sem exceção | AC-015 |
+| 3 | Dispatcher de IO numa thread `icon-io`; o pedido feito na thread principal | O desenho roda na `icon-io`, e não na thread principal | AC-015 |
+| 4 | Um ícone que lança `IllegalStateException` ao desenhar | A mesma exceção sai do `load` | AC-015 |
+
+### Integração — `CachedAppIconLoaderTest`
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | O mesmo pacote duas vezes em 48 px; depois em 96 px; um pacote ausente duas vezes | A mesma instância nos dois pedidos de 48 px; o de 96 px lido de novo e com 96 px; o ausente pedido duas vezes ao carregador (`null` não é guardado) | AC-015 |
+| 2 | Limite padrão. Oito ícones pequenos (128 KiB), pedidos de novo; quatro de 1 MiB (`a` a `d`), pedidos de novo; um quinto de 1 MiB (`e`); `b` a `e` de novo; `a` de novo; um pequeno de novo | Os oito pequenos ficam (por bytes, e não por itens); com `d`, os oito pequenos saem (os mais antigos), e `a` a `d` ficam: 4 MiB cabem; com `e`, sai `a`, o mais antigo, e `b` a `e` ficam; `a` e o pequeno são lidos de novo | AC-015 |
+
+### Grafo — `AppIconModuleTest`
+
+O `AppIconLoader` injetado é o `PackageManagerAppIconLoader` (AC-015).
+
+### Conferência por mutação planejada (nenhuma commitada)
+
+| # | Mutação | Deve ser pega por |
+| --- | --- | --- |
+| M1 | Cache sem limite (`LruCache(Int.MAX_VALUE)`) | cache 2 |
+| M2 | Limite contado em itens: sem o `sizeOf` (cada ícone conta 1, até 4.194.304 itens) | cache 2 |
+| M2b | Limite contado em itens: `LruCache(4)` sem o `sizeOf` (quatro ícones, qualquer peso) | cache 2 (os oito pequenos não cabem) |
+| M3 | Pacote desinstalado lança (`throw expected` no `catch`) | carregador 2 |
+| M4 | Captura ampliada para `Exception` (`catch (expected: Exception)`), com o detekt rodado também | carregador 4 (o detekt deve passar, pela `allowedExceptionNameRegex`) |
+| M5 | Leitura na thread de quem chama (sem o `withContext(ioDispatcher)`) | carregador 3 |
+| M6 | O mesmo ícone lido duas vezes (sem o `cache.get`) | cache 1 |
+| M7 | Chave sem o tamanho (só o pacote) | cache 1 |
+| M8 | Desenho sem o `setBounds` | carregador 1 |
+| M9 | Bitmap na metade do tamanho pedido | carregador 1 |
+
+**Não mutados, com o motivo:**
+- **`null` guardado:** o `LruCache.put` recusa `null` com `NullPointerException`. Guardar a ausência pediria um valor sentinela, que é outro código, e não uma troca de uma linha. O caso 1 do cache prova o comportamento.
+- **O `@Binds`:** sem ele, o grafo do `AppIconModuleTest` não compila, e uma falha de compilação não conta como mutação pega. Não há outra implementação para ligar no lugar.
+
+### Resultados do BATCH-02 — 2026-12-14
+
+- **`PackageManagerAppIconLoaderTest`:** 4. **`CachedAppIconLoaderTest`:** 2. **`AppIconModuleTest`:** 1.
+- Todos passaram, com XML novo.
+- **Só no CI:** nenhum; todos rodam no Windows.
+- **Ajuste antes do primeiro verde:** o carregador falso do cache começou com `ImageBitmap(w, h)`, que no Robolectric devolve um bitmap nulo (nota em "Infraestrutura"). Nenhum código de produção mudou por causa dos testes.
+
+### Conferência por mutação do BATCH-02 (nenhuma commitada)
+
+**Como rodou:** script no scratchpad, fora do repositório (`spec031_b02_mutations.py`), com as mesmas regras do BATCH-01:
+- uma troca exata por mutação, que precisa aparecer uma vez só, com o diff mostrado;
+- a pasta de resultados do `app` apagada antes de cada rodada, e um XML mais novo que o início exigido;
+- só as classes de teste da mutação rodadas;
+- o arquivo devolvido byte a byte num `finally`.
+
+**Controle antes, sem mutação:** 6 testes do carregador e do cache, sem falha. **Depois:** `git status` limpo.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M1 | Cache sem limite (`Int.MAX_VALUE`) | Pega | 4 MiB em bytes, o mais antigo primeiro |
+| M2 | Sem o `sizeOf` (limite em itens) | Pega | 4 MiB em bytes, o mais antigo primeiro |
+| M2b | `LruCache(4)` sem o `sizeOf` | Pega | 4 MiB em bytes, o mais antigo primeiro (os oito pequenos não cabem) |
+| M3 | Pacote desinstalado lança (`throw expected`) | Pega | pacote desinstalado dá `null` |
+| M4 | `catch (expected: Exception)` | Pega pelo teste; **o detekt passou** (saída 0, nenhum achado) | outra exceção sobe |
+| M5 | Sem o `withContext(ioDispatcher)` | Pega | leitura e desenho na thread de IO |
+| M6 | Sem o `cache.get` | Pega | segundo pedido do cache; 4 MiB em bytes |
+| M7 | Chave sem o tamanho | Pega | segundo pedido do cache (o de 96 px saía do cache com 48 px) |
+| M8 | Sem o `setBounds` | Pega | ícone no tamanho pedido |
+| M9 | Bitmap na metade do tamanho | Pega | ícone no tamanho pedido |
+
+**Nenhuma sobreviveu.**
+- A M4 confirma a emenda 1.2: o detekt não recusa a captura ampliada, e sem o caso 4 ela passaria.
+- As duas formas de "limite em itens" (M2 e M2b) caem: a primeira porque nada sai, a segunda porque os oito ícones pequenos (128 KiB) não cabem em quatro itens.
+
+### A captura ampliada depois do `app/detekt.yml` (emenda 1.3, antes do push)
+
+O usuário pediu para fechar a brecha que a M4 mostrou: `allowedExceptionNameRegex: '^$'` na `TooGenericExceptionCaught` do `app/detekt.yml`. A `SwallowedException` ficou com o padrão. Com a regra nova, o detekt no código atual passou, então o `catch (expected: NameNotFoundException) { null }` continua aceito. A mesma rodada do script (controle com 6 testes verdes, XML novo e `git status` só com o `detekt.yml`) refez a M4 e acrescentou as outras duas formas genéricas:
+
+| # | Mutação | detekt antes | detekt depois | Testes que falharam |
+| --- | --- | --- | --- | --- |
+| M4 | `catch (expected: Exception)` | passou (saída 0) | **recusou** (`TooGenericExceptionCaught`, linha 42; saída 1) | outra exceção sobe |
+| M4b | `catch (expected: RuntimeException)` | não rodada | **recusou** (saída 1) | outra exceção sobe; pacote desinstalado dá `null` (o `NameNotFoundException` não é `RuntimeException`) |
+| M4c | `catch (expected: Throwable)` | não rodada | **recusou** (saída 1) | outra exceção sobe |
