@@ -8,11 +8,13 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,6 +24,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.concurrent.Executors
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class PackageManagerAppIconLoaderTest {
@@ -64,7 +67,7 @@ class PackageManagerAppIconLoaderTest {
         }
 
         assertEquals(IO_THREAD, icon.drawThread?.name)
-        assertTrue(icon.drawThread != Looper.getMainLooper().thread)
+        assertNotSame("desenho na thread principal", Looper.getMainLooper().thread, icon.drawThread)
     }
 
     @Test
