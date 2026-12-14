@@ -240,7 +240,7 @@ BankLookalikeCollector(KnownBanks.apps + KnownBankApp("Banco X", "com.bancox")) 
 
 - **Módulos:** `core-domain` como `api`, porque `AppInventory` e `InstalledApp` aparecem na API pública.
 - **Bibliotecas:** `kotlinx-coroutines-core` 1.11.0 como `api` (`CoroutineDispatcher` no construtor público).
-- **Plugins:** `com.android.library` (Kotlin embutido do AGP 9), ktlint e detekt.
+- **Plugins:** `com.android.library` (Kotlin embutido do AGP 9), ktlint e detekt (com a configuração comum `config/detekt/detekt.yml`, desde a SPEC-031).
 - **Testes:** JUnit 4, Robolectric 4.18, `androidx.test:core`, `kotlinx-coroutines-test` e as fixtures do domínio (`testImplementation(testFixtures(project(":core-domain")))`). `unitTests.isIncludeAndroidResources = true`, para o Robolectric ler o manifesto mesclado da biblioteca.
 - **Namespace:** `io.github.valossa515.tapguard.core.detection` · minSdk 26 · compileSdk 37.
 
@@ -308,6 +308,7 @@ BankLookalikeCollector(KnownBanks.apps + KnownBankApp("Banco X", "com.bancox")) 
 - Não pode depender do `app` (vai fazer parte do SDK para bancos).
 - Nenhuma lógica de score aqui: os coletores só devolvem sinais.
 - `@Suppress("DEPRECATION")` só no ramo antigo de um teste de `SDK_INT`, e no código de produção só em `PackageManagerVersionCompat.kt` (ADR-016).
+- `@Suppress("TooGenericExceptionCaught")` só no `askDefaultPaymentServices` do `PackageManagerAppInventory`: o serviço NFC morto chega como `RuntimeException` puro com causa `RemoteException`, e o `catch` relança qualquer outra causa. Desde a SPEC-031, a configuração comum do detekt recusa a captura genérica com qualquer nome de variável (ADR-021, ADR-027; decisão do usuário).
 - `@SuppressLint("QueryPermissionsNeeded")` só em `installedPackagesCompat` e `queryIntentServicesCompat`, com comentário (ADR-016 e ADR-018).
 
 ## Comandos

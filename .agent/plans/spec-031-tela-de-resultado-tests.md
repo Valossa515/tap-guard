@@ -304,3 +304,43 @@ Ficam de fora, como manda o `excluded`: o `ScanResultUiState` (tipos) e o `Expec
 **Não mutado, com o motivo:**
 - **O predicado em si** (`ExpectedFailure.kt`): é o mesmo da SPEC-030, cujas mutações já caíram no `HomeViewModelTest`. A M3b troca o predicado do ViewModel da T3.
 - **A forma natural da M2** (o `ScanDevice` no único construtor): os outros testes deixariam de compilar, e uma falha de compilação não conta como mutação pega.
+
+### Resultados do BATCH-03 — 2026-12-14
+
+- **`ScanResultViewModelTest`:** 11, todos verdes, com XML novo.
+- **`HomeViewModelTest`:** 17, sem mudança no arquivo, verdes com o predicado movido.
+- **Só no CI:** nenhum.
+- **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação. O `koverVerify` do `core-domain` passou, com 97,39% das linhas.
+
+### Conferência por mutação do BATCH-03 (nenhuma commitada)
+
+**Como rodou:** script no scratchpad (`spec031_b03_mutations.py`), com as mesmas regras do BATCH-02:
+- uma ou mais trocas exatas por mutação, cada uma aparecendo uma vez só;
+- o diff mostrado;
+- os resultados do `app` apagados antes de cada rodada, e um XML novo exigido;
+- o arquivo devolvido byte a byte num `finally`.
+
+**Controle antes, sem mutação:** 11 testes, sem falha. **Depois:** `git status` limpo.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M1 | `onRetryClick` vazio | Pega | "Tentar de novo" volta ao conteúdo |
+| M1b | Leitura fora do `flatMapLatest` (`.let { read() }`) | Pega | "Tentar de novo" volta ao conteúdo |
+| M2 | Segundo construtor com `@Inject` que recebe o `ScanDevice` e varre | Pega (compilou) | construtor injetado só com a porta e o carregador |
+| M3 | `.catch { emit(Error) }` para tudo | Pega | cancelamento; exceção fora da lista |
+| M3b | Predicado próprio só com `SQLException` | Pega | cada falha conhecida vira erro |
+| M4 | No `ScanResult`, os alertas com todos os apps (verdes contando como alerta) | Pega | só verdes sem alertas; conteúdo com o resultado do domínio |
+| M5 | `icons = iconLoader` (sem cache) | Pega | cache de cada ViewModel |
+| M6 | Cache num `companion object` (do processo) | Pega | cache de cada ViewModel |
+| M7 | `null` vira `Content` vazio | Pega | sem varredura é vazio |
+
+**Nenhuma sobreviveu.** A M4 também é a M6 do BATCH-01 no `ScanResultTest`. Aqui ela cai no teste do ViewModel, que usa o domínio real.
+
+### A configuração comum do detekt (emenda 1.4, antes do BATCH-03)
+
+Não é teste, mas foi conferida do mesmo jeito:
+- **Mutação `catch (expected: Exception)` no `core-data`:** o `RoomScanRepository.kt:112` com `try { RiskLevel.valueOf(level) } catch (expected: Exception) { RiskLevel.GREEN }`. Com o `main`, o detekt do `core-data` usava a configuração padrão, que aceita o `expected`. Agora ele recusou (`TooGenericExceptionCaught`, saída 1). O arquivo foi restaurado, com diff vazio.
+- **Nenhuma outra regra mudou:** duas sondas temporárias com `x * 4242`:
+  - no `core-domain/src/testFixtures`, o detekt acusou `MagicNumber`: o arquivo local vence o comum, e as fixtures continuam analisadas como produção;
+  - no `decoy-app/src/testFull`, não acusou: a pasta de teste da variante continua isenta.
+- **Código atual que caiu:** só o `catch (expected: RuntimeException)` do `PackageManagerAppInventory`. Ganhou `@Suppress` pontual, por decisão do usuário.

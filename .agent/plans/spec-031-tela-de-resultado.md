@@ -205,7 +205,7 @@ Seis tarefas desde a emenda 1.2 (2026-12-14), uma por batch:
    - `AppIconLoader`, `PackageManagerAppIconLoader` (no `IoDispatcher`, com só o `NameNotFoundException` virando `null`), `CachedAppIconLoader` (4 MiB em bytes) e o `@Binds` no `AppIconModule`;
    - `PackageManagerAppIconLoaderTest` (4), `CachedAppIconLoaderTest` (2) e `AppIconModuleTest` (1);
    - conferência por mutação; documentação do batch.
-3. [ ] BATCH-03 — **estado da T3:** `ExpectedFailure.kt` e o `HomeViewModel` usando-o; `ScanResultUiState` e `ScanResultViewModel` já com o cache; `ScanResultViewModelTest` (8). O `HomeViewModelTest` passa sem mudança.
+3. [x] BATCH-03 — **estado da T3:** `ExpectedFailure.kt` e o `HomeViewModel` usando-o; `ScanResultUiState` e `ScanResultViewModel` já com o cache; `ScanResultViewModelTest` (8). O `HomeViewModelTest` passa sem mudança.
 4. [ ] BATCH-04 — **linha da T3:** `RiskLevelBadge`, `Signal.labelRes()`, `AppIconPlaceholder`, o `iconRes()` interno, os textos da linha e a linha; `ScanResultContentTest` com os 5 casos da linha.
 5. [ ] BATCH-05 — **conteúdo da T3:** `ScanResultContent` com os quatro estados, só verdes e a lista recolhida com o estado salvo; os textos dos estados; `ScanResultContentTest` +7.
 6. [ ] BATCH-06 — **ligação e fecho:**
@@ -302,3 +302,36 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A relação
   - nenhum código atual caiu na regra;
   - M4, M4b e M4c recusadas pelo detekt e pegas pelos testes (plano de testes).
 - **Divergências do contrato:** só as das emendas 1.2 e 1.3, nenhuma de comportamento.
+
+## Conferência do BATCH-03 — 2026-12-14
+
+- **Antes do estado da T3, num commit próprio (emenda 1.4): a configuração comum do detekt** (`config/detekt/detekt.yml`).
+  - **Regras:** a `TooGenericExceptionCaught` em `'^$'` e as isenções de pasta de teste que se repetiam.
+  - **Arquivos por módulo:** o `app` e o `core-domain` usam a comum e o próprio arquivo por cima; o `core-data`, o `core-detection`, o `core-nfc` e o `decoy-app` usam só a comum.
+  - **`core-domain`:** repõe as listas padrão, porque `**/src/test*/**` casaria com o `src/testFixtures`. Nenhuma outra regra mudou (sondas no plano de testes).
+  - **O único código que caiu:** o `catch (expected: RuntimeException)` do `PackageManagerAppInventory`, com `@Suppress` pontual por decisão do usuário.
+  - **Prova:** a mutação no `core-data` foi recusada pelo detekt.
+- **Entrou:**
+  - `ui/ExpectedFailure.kt` (o predicado movido sem mudança) e o `HomeViewModel` usando-o;
+  - `ScanResultUiState` e `ScanResultViewModel`: só leitura, "Tentar de novo" e o cache de ícones do ViewModel;
+  - as emendas 1.5 do contrato e 1.3 do aceite;
+  - a documentação do batch.
+- **Testes:**
+  - `ScanResultViewModelTest`: 11 (8 do contrato e 3 pedidos pelo usuário), no Robolectric por causa do `LruCache`;
+  - `HomeViewModelTest`: 17, sem mudança.
+
+  Nenhum teste só no CI.
+- **Mutações:** as 9 caíram, com controle antes e resultados novos exigidos (plano de testes).
+- **Review:** dois achados de aviso, só de documentação, corrigidos: o `@Suppress` novo no README do `core-detection` e esta conferência.
+- **Build:** `./gradlew build --rerun-tasks` verde, com ktlint, o detekt nos seis módulos, `lintDebug`, `lintRelease`, o lint de cada variante e o `koverVerify` (97,39% no `core-domain`). `validate-spec.sh` válido.
+- **Tamanho real do estado da T3:** 343 linhas adicionadas e 16 removidas (111 de código e 232 de testes, sem Markdown nem artefatos do SDD), contra ~399 (130 + 269): 14% abaixo.
+  - **O código (-19):** o `ScanResultViewModel` ficou menor que o previsto, com a leitura numa função só.
+  - **Os testes (-37):**
+    - o teste ficou mais curto que o fator ×1,63, mesmo com 3 casos a mais;
+    - a T3 não tem varredura nem relógio, e os falsos são mais simples que os da T2.
+- **À parte, a configuração do detekt:**
+  - 94 linhas adicionadas e 63 removidas em `.yml` e `.kts`;
+  - mais 7 linhas de Kotlin no `PackageManagerAppInventory` (o `@Suppress` e o KDoc).
+
+  Fora da estimativa do batch.
+- **Divergências do contrato:** só as das emendas 1.4 e 1.5, nenhuma de comportamento.
