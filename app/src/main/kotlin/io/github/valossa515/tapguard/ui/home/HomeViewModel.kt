@@ -1,6 +1,5 @@
 package io.github.valossa515.tapguard.ui.home
 
-import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -8,6 +7,7 @@ import io.github.valossa515.tapguard.core.data.repository.ScanSummaryRepository
 import io.github.valossa515.tapguard.core.domain.scan.ScanDevice
 import io.github.valossa515.tapguard.core.domain.scan.ScanSummary
 import io.github.valossa515.tapguard.core.domain.scan.ScanTrigger
+import io.github.valossa515.tapguard.ui.isExpectedFailure
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -25,7 +25,6 @@ import java.time.Clock
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Provider
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Estado da T2: a última varredura salva, observada pelo [ScanSummaryRepository], junto com o
@@ -147,17 +146,3 @@ class HomeViewModel
             const val STOP_TIMEOUT_MILLIS = 5_000L
         }
     }
-
-/**
- * Falha conhecida da varredura ou da leitura. O cancelamento é testado primeiro, porque
- * `CancellationException` estende `IllegalStateException` e não pode virar erro. `SQLException` é
- * `android.database.SQLException`, mãe da `SQLiteException` que o Room lança.
- */
-private fun Throwable.isExpectedFailure(): Boolean =
-    this !is CancellationException &&
-        (
-            this is SecurityException ||
-                this is SQLException ||
-                this is IllegalStateException ||
-                this is IllegalArgumentException
-        )
