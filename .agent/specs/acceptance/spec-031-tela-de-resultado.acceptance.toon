@@ -4,10 +4,11 @@
 # Versao 1.0 (2026-12-11)
 # Versao 1.1 (2026-12-11; decisoes do usuario Q1 a Q5 e revisao do architect): AC-002 (ordem sem Locale e pacote repetido) AC-003 AC-004 AC-010 AC-011 (rotulos com pode) AC-015 (cache em bytes no ViewModel) AC-016 AC-017 AC-018 (sem mudanca no build nem no CI e APK so na maquina) AC-019 revistos
 # Versao 1.2 (2026-12-14; BATCH-02, antes dos testes): AC-015 com a leitura e o desenho no dispatcher de IO e outra excecao subindo (o detekt aceita catch (expected: Exception), entao um teste tem de pegar a captura ampliada) e o Binds no grafo
+# Versao 1.3 (2026-12-14; BATCH-03, antes dos testes): AC-006 com so verdes sem alertas e o construtor injetado do ScanResultViewModel so com a porta de leitura e o carregador de icones (a T3 nao varre)
 
 acceptance:
   feature-ref: FT-031
-  version: 1.2
+  version: 1.3
 
 criteria[21]{id,scenario,given,when,then,priority,business-rule-ref}:
   AC-001,Separacao pelo nivel,Apps verdes e amarelos e vermelhos e um confiavel (verde com score alto),Criar o ScanResult,Alertas com so amarelos e vermelhos; o confiavel nos verdes; lista vazia da alertas e verdes vazios,must-have,BR-002
@@ -15,7 +16,7 @@ criteria[21]{id,scenario,given,when,then,priority,business-rule-ref}:
   AC-003,Ordem dos verdes,Verdes com nomes fora de ordem e dois com o mesmo nome,Criar o ScanResult,Ordem alfabetica pelas mesmas chaves do nome e depois pelo pacote; ordem estavel,must-have,BR-002
   AC-004,Ultima terminada pelo id,Varreduras salvas com a de maior id e startedAt mais antigo e uma linha sem finishedAt e uma varredura sem apps,Coletar observeLatestResult,Vem os apps da de maior id com finishedAt com nome e score e nivel e sinais da mascara na ordem do dominio; sem varredura vem null; varredura sem apps vem ScanResult vazio e nao null; um save novo faz emitir de novo; e a mesma varredura do ScanSummaryRepository; o grafo do core-data fornece o ScanResultRepository,must-have,BR-004
   AC-005,Linha incoerente e schema,Um app_snapshot com nivel desconhecido ou mascara invalida; build da spec,Coletar a porta e git diff em core-data/schemas,IllegalArgumentException sai pelo fluxo; 1.json sem diferenca; nenhuma coluna nem indice novo; core-domain sem dependencia de producao nova,must-have,BR-004
-  AC-006,Estados no ViewModel,Porta falsa sem emissao; com null; com so verdes; com alertas e verdes; com uma nova emissao,Observar o estado,Loading; Empty; Content com o ScanResult recebido; Content novo depois da nova emissao,must-have,BR-001
+  AC-006,Estados no ViewModel,Porta falsa sem emissao; com null; com so verdes; com alertas e verdes; com uma nova emissao,Observar o estado,Loading; Empty; Content com o ScanResult recebido; so verdes e Content sem alertas; Content novo depois da nova emissao; o construtor injetado so recebe a porta de leitura e o carregador de icones (a T3 nao varre),must-have,BR-001
   AC-007,Erro e Tentar de novo,Porta que lanca cada tipo esperado (SecurityException; SQLiteException; IllegalStateException; IllegalArgumentException),Observar e depois chamar onRetryClick com a porta sa,Error para cada tipo; onRetryClick assina a leitura de novo e o estado volta ao Content; nenhuma mensagem de excecao na tela,must-have,BR-005
   AC-008,Cancelamento e excecao fora da lista,Porta que lanca CancellationException; porta que lanca uma excecao fora da lista,Observar o estado,Cancelamento nunca vira Error; excecao fora da lista nao vira Error; o HomeViewModelTest passa sem mudanca com o predicado movido,must-have,BR-005
   AC-009,Quatro estados na tela,ScanResultContent com Loading e Empty e Content com alertas e Content so com verdes e Error,Renderizar cada estado,Loading com o progresso descrito Carregando; Empty com Ainda nao verificamos seu aparelho; Content com as linhas; so verdes com Nada suspeito encontrado. e o cabecalho; Error com a mensagem e Tentar de novo que chama o lambda; Robolectric com createEmptyComposeRule do v2 sem Hilt,must-have,BR-001

@@ -236,3 +236,71 @@ O usuário pediu para fechar a brecha que a M4 mostrou: `allowedExceptionNameReg
 | M4 | `catch (expected: Exception)` | passou (saída 0) | **recusou** (`TooGenericExceptionCaught`, linha 42; saída 1) | outra exceção sobe |
 | M4b | `catch (expected: RuntimeException)` | não rodada | **recusou** (saída 1) | outra exceção sobe; pacote desinstalado dá `null` (o `NameNotFoundException` não é `RuntimeException`) |
 | M4c | `catch (expected: Throwable)` | não rodada | **recusou** (saída 1) | outra exceção sobe |
+
+## BATCH-03 — Estado da T3 (ViewModel)
+
+### Escopo
+
+- `ScanResultViewModel`:
+  - os quatro estados, inclusive o caso só com verdes;
+  - o erro pelo predicado comum, o "Tentar de novo", o cancelamento e a exceção fora da lista;
+  - a T3 sem varredura;
+  - o cache dos ícones preso a cada ViewModel.
+- **`ExpectedFailure.kt`:** movido sem mudança. O `HomeViewModelTest` não muda e passa (17 de 17).
+
+Ficam de fora, como manda o `excluded`: o `ScanResultUiState` (tipos) e o `ExpectedFailure` isolado.
+
+**Emenda 1.5 do contrato e 1.3 do aceite, antes dos testes.** Os casos novos foram pedidos pelo usuário:
+- **Só verdes** (`only-greens-is-content-without-alerts`): pega a mutação "os verdes contando como alerta". A separação é do `ScanResult` (domínio), e o teste usa o domínio real.
+- **A T3 nunca chama a varredura** (`injected-constructor-has-only-the-result-port-and-icon-loader`):
+  - um `@HiltViewModel` só recebe dependências pelo construtor com `@Inject`: o Hilt não injeta campos num ViewModel, e o ViewModel não tem `Context`;
+  - o teste confere, por reflexão, que esse construtor recebe exatamente o `ScanResultRepository` e o `AppIconLoader`;
+  - sem `ScanDevice`, a T3 não tem como varrer.
+- **O cache preso ao ViewModel** (`icon-cache-lives-with-each-view-model`): o AC-015 pedia "o cache é campo do `ScanResultViewModel`".
+- **Tipo do teste: Robolectric**, e não JUnit puro como o `HomeViewModelTest`. O construtor do ViewModel cria o `CachedAppIconLoader`, e o `android.util.LruCache` do `android.jar` da JVM lança `Method ... not mocked`.
+
+### Infraestrutura
+
+- **Execução:** Robolectric `@Config(sdk = [36])` e JUnit 4.
+- **Corrotinas:** como o `HomeViewModelTest`:
+  - `Dispatchers.setMain(StandardTestDispatcher())` no `@Before` e `resetMain()` no `@After`;
+  - um coletor no `backgroundScope` com `UnconfinedTestDispatcher`, para o `WhileSubscribed` ficar ativo;
+  - `runCurrent()` antes de ler `uiState.value`.
+- **Repositório falso:** como o `FakeSummaries` da T2. A linha atual vale para cada assinatura nova; uma assinatura que falhou termina, como no Room. Ele conta as assinaturas.
+- **Resultados:** `ScanResult` real, montado de `ResultApp` com `aRiskResult` (`testFixtures` do `core-domain`).
+- **Carregador de ícones falso:** um lambda que conta as leituras e devolve `Bitmap.createBitmap(...).asImageBitmap()` (nota do BATCH-02).
+- **Valores escritos à mão:** pacotes, nomes, scores e a ordem esperada.
+
+### Unitários — `ScanResultViewModelTest`
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | Sem emissão | `Loading` | AC-006 |
+| 2 | A porta emite `null` | `Empty` | AC-006 |
+| 3 | Um vermelho, um amarelo e um verde | `Content` com o `ScanResult` recebido: alertas vermelho e amarelo (score decrescente), verde nos verdes | AC-006 |
+| 4 | Só verdes | `Content` sem alertas, com os verdes em ordem alfabética | AC-006 |
+| 5 | Um resultado e depois outro | `Content` com o segundo, sem nova assinatura | AC-006 |
+| 6 | Uma leitura que lança `SecurityException`, `SQLiteException`, `IllegalStateException` e `IllegalArgumentException`, um ViewModel por tipo | `Error` em cada um | AC-007 |
+| 7 | Leitura que falha; depois a porta volta com um resultado; depois `onRetryClick()` | `Error` até o toque (o fluxo que falhou terminou); `Content` depois dele; duas assinaturas | AC-007 |
+| 8 | Leitura que lança `CancellationException` | Continua `Loading`, nunca `Error` | AC-008 |
+| 9 | Leitura que lança `UnsupportedOperationException` | A exceção sai do `runTest`, e o estado não é `Error` | AC-008 |
+| 10 | O construtor com `@Inject` | Recebe exatamente `ScanResultRepository` e `AppIconLoader`, nessa ordem | AC-006 |
+| 11 | O mesmo ícone duas vezes pelo `icons` de um ViewModel; depois pelo `icons` de um segundo ViewModel com o mesmo carregador | Uma leitura no primeiro ViewModel; uma nova no segundo: o cache é de cada ViewModel, e não do processo | AC-015 |
+
+### Conferência por mutação planejada (nenhuma commitada)
+
+| # | Mutação | Deve ser pega por |
+| --- | --- | --- |
+| M1 | "Tentar de novo" sem voltar a observar: `onRetryClick` vazio | 7 |
+| M1b | "Tentar de novo" sem voltar a observar: a leitura fora do `flatMapLatest` (assinada uma vez só) | 7 |
+| M2 | A T3 chamando a varredura: um segundo construtor com `@Inject` que recebe o `ScanDevice` e varre no `viewModelScope` (o primário fica sem `@Inject`, então os testes compilam) | 10 |
+| M3 | Erro sem o predicado comum: `.catch { emit(Error) }` para tudo | 8, 9 |
+| M3b | Erro sem o predicado comum: um predicado próprio só com `SQLException` | 6 |
+| M4 | Os verdes contando como alerta: no `ScanResult`, os alertas com todos os apps | 4 (e os casos 1 e 6 do `ScanResultTest`) |
+| M5 | Sem cache: `icons = iconLoader` | 11 |
+| M6 | Cache do processo, e não do ViewModel: o `CachedAppIconLoader` num `companion object` | 11 |
+| M7 | Vazio como conteúdo: `null` vira `Content(ScanResult(emptyList()))` | 2 |
+
+**Não mutado, com o motivo:**
+- **O predicado em si** (`ExpectedFailure.kt`): é o mesmo da SPEC-030, cujas mutações já caíram no `HomeViewModelTest`. A M3b troca o predicado do ViewModel da T3.
+- **A forma natural da M2** (o `ScanDevice` no único construtor): os outros testes deixariam de compilar, e uma falha de compilação não conta como mutação pega.

@@ -9,11 +9,12 @@
 # Emenda 1.2 (2026-12-14; reestimativa com a base real do BATCH-01 aprovada pelo usuario): seis batches no lugar de quatro, so com os rotulos de batch trocados e nenhum comportamento mudado: BATCH-02 icones (AppIconLoader e PackageManagerAppIconLoader e AppIconModule e o CachedAppIconLoader que era do BATCH-04); BATCH-03 estado da T3 (ExpectedFailure e ScanResultUiState e ScanResultViewModel ja com o cache); BATCH-04 linha da T3 (RiskLevelBadge e Signal.labelRes e AppIconPlaceholder e iconRes e os textos da linha e a linha); BATCH-05 conteudo da T3 (ScanResultContent com os estados e a lista recolhida e os textos deles); BATCH-06 ligacao e fecho (AppIcon e a tela com estado e a navegacao e a T2 e os testes de 300 itens e de navegacao e o instrumentado e a C-10 e o A54 e a documentacao); estimativa reestimada para cerca de 2058 linhas (435 reais e 247 e 399 e 305 e 320 e 356). Cenarios novos no BATCH-02, pedidos pelo usuario ou exigidos pelas mutacoes antes do codigo: reads-and-draws-on-the-io-dispatcher-AC-015 (leitura fora da thread principal) e other-exception-propagates-AC-015 (o detekt aceita catch (expected: Exception) pela allowedExceptionNameRegex padrao, entao so um teste pega a captura ampliada) no PackageManagerAppIconLoaderTest, que passa a 4; o cenario do cache por tamanho e por pacote e o do limite de 4 MiB com o mais antigo saindo primeiro no CachedAppIconLoaderTest; AppIconModuleTest (graph-provides-package-manager-icon-loader-AC-015) sai do excluded, porque no BATCH-02 nada injeta o AppIconLoader e o Dagger nao valida a ligacao
 # Emenda 1.3 (2026-12-14; BATCH-02, pedido do usuario antes do push): app/detekt.yml com allowedExceptionNameRegex '^$' na TooGenericExceptionCaught, porque a mutacao M4 mostrou que o padrao aceitava catch (expected: Exception); a SwallowedException fica com o padrao e continua aceitando expected; nenhum codigo atual do app cai na regra
 # Emenda 1.4 (2026-12-14; inicio do BATCH-03, pedido do usuario num commit proprio): a regra da emenda 1.3 vai a todos os modulos por config/detekt/detekt.yml (TooGenericExceptionCaught em '^$' e as isencoes de pasta de teste que se repetiam no app e no decoy-app); cada modulo usa files(comum; local) ou so a comum, com buildUponDefaultConfig; nenhuma outra regra muda (o core-domain repoe as listas padrao porque src/test* casaria com src/testFixtures); o unico codigo que caiu foi o catch (expected: RuntimeException) do PackageManagerAppInventory, que ganha @Suppress(TooGenericExceptionCaught) por decisao do usuario: excecao ao limite sem @Suppress novo, registrada no ADR-021 e nas convencoes
+# Emenda 1.5 (2026-12-14; BATCH-03, pedido do usuario antes dos testes): ScanResultViewModelTest passa a 11 cenarios com only-greens-is-content-without-alerts-AC-006 (a mutacao verdes contando como alerta) e injected-constructor-has-only-the-result-port-and-icon-loader-AC-006 (a T3 nunca chama a varredura: um ViewModel do Hilt so alcanca uma dependencia pelo construtor injetado) e icon-cache-lives-with-each-view-model-AC-015; tipo robolectric porque o CachedAppIconLoader cria um android.util.LruCache no construtor do ViewModel, que o android.jar da JVM nao executa
 # Cada linha diz o batch
 
 contract:
   feature-ref: FT-031
-  version: 1.4
+  version: 1.5
 
 layers:
   core-domain-model:
@@ -117,13 +118,16 @@ test-strategy:
         duplicate-package-rejected-AC-002
     - target: ScanResultViewModel
       file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/scanresult/ScanResultViewModelTest.kt
-      type: junit4
+      type: robolectric
       batch: BATCH-03
-      scenarios[8]:
+      scenarios[11]:
         loading-until-first-read-AC-006
         no-scan-is-empty-AC-006
         result-is-content-with-the-domain-result-AC-006
+        only-greens-is-content-without-alerts-AC-006
         new-emission-updates-content-AC-006
+        injected-constructor-has-only-the-result-port-and-icon-loader-AC-006
+        icon-cache-lives-with-each-view-model-AC-015
         each-expected-type-is-error-AC-007
         retry-resubscribes-and-returns-to-content-AC-007
         cancellation-never-becomes-error-AC-008
