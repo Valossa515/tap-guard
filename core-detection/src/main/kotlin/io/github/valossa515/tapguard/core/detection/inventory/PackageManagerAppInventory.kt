@@ -129,6 +129,13 @@ class PackageManagerAppInventory(
         }
     }
 
+    /**
+     * Com o serviço NFC morto, o [CardEmulation] lança um `RuntimeException` puro com causa
+     * [RemoteException], sem subtipo mais estreito para capturar: o `catch` relança qualquer outra causa
+     * e devolve vazio só nesse caso (ADR-021). É a única captura de `RuntimeException` do projeto, e o
+     * único `@Suppress("TooGenericExceptionCaught")` (SPEC-031, decisão do usuário).
+     */
+    @Suppress("TooGenericExceptionCaught")
     private fun askDefaultPaymentServices(
         cardEmulation: CardEmulation,
         candidates: List<ComponentName>,

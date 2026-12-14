@@ -85,9 +85,10 @@ detekt {
     // A tarefa detekt (a do check) só lê src/main e src/test; as pastas das variantes (src/nfcOnly,
     // src/testNfcOnly...) passariam sem análise (ADR-024).
     source.setFrom(fileTree("src") { include("*/kotlin/**/*.kt") })
-    // detekt.yml: as isenções de teste da configuração padrão valem também em src/testNfcOnly, src/testHce...
+    // A configuração comum (config/detekt/detekt.yml) isenta src/testNfcOnly, src/testHce... como a
+    // src/test e recusa a captura genérica com qualquer nome. O módulo não tem configuração própria.
     buildUponDefaultConfig = true
-    config.setFrom(files("detekt.yml"))
+    config.setFrom(rootProject.files("config/detekt/detekt.yml"))
 }
 
 // O lint do check analisa só a variante padrão; as pastas das outras variantes ficariam de fora (ADR-024).

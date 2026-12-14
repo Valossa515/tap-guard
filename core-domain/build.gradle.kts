@@ -29,8 +29,9 @@ ktlint {
 }
 
 detekt {
+    // A configuração comum e, por cima, a do core-domain (que repõe as isenções padrão de teste).
     buildUponDefaultConfig = true
-    config.setFrom(files("detekt.yml"))
+    config.setFrom(rootProject.files("config/detekt/detekt.yml"), files("detekt.yml"))
     // A tarefa detekt (a do check) nao analisa src/testFixtures por padrao.
     source.from(files("src/testFixtures/kotlin"))
 }

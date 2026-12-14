@@ -65,3 +65,10 @@ dependencies {
 ktlint {
     version.set(libs.versions.ktlint)
 }
+
+detekt {
+    // A configuração comum: recusa a captura genérica com qualquer nome (SPEC-031). O módulo não tem
+    // configuração própria.
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.files("config/detekt/detekt.yml"))
+}

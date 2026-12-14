@@ -395,7 +395,7 @@
 
 ## ADR-021 — Sinal S7: fonte do pagamento padrão, papel de carteira, serviços consultados e formato para a SPEC-052
 - **Date:** 2026-11-24
-- **Status:** Aceita (implementada na SPEC-016; correção da permissão `NFC` no `app` em 2026-12-04, achada no planejamento da SPEC-022)
+- **Status:** Aceita (implementada na SPEC-016; correção da permissão `NFC` no `app` em 2026-12-04, achada no planejamento da SPEC-022; na SPEC-031 BATCH-03, `@Suppress("TooGenericExceptionCaught")` no `askDefaultPaymentServices`, porque a configuração comum do detekt passou a recusar o `catch (expected: RuntimeException)` com qualquer nome, e o serviço NFC morto não tem tipo mais estreito; decisão do usuário)
 - **Context:**
   - A SPEC-016 (#12) entrega o sinal S7 ("é o app de pagamento padrão e não está na lista de carteiras conhecidas"). A §8 citava `CardEmulation.isDefaultServiceForCategory` com `CATEGORY_PAYMENT` e deixava em aberto a API no Android 15+, que trocou o pagamento padrão pelo papel de carteira (pendência da §13).
   - O S4 (ADR-019) leu uma chave do `Settings.Secure`. O pagamento padrão também fica numa chave, `nfc_payment_default_component`.
@@ -546,7 +546,7 @@
 
 ## ADR-024 — App isca: variantes por flavor, sufixo no applicationId, qualidade nas pastas das variantes e um artefato por variante
 - **Date:** 2026-12-01
-- **Status:** Aceita (SPEC-020, dois batches: base e variante `nfcOnly` implementadas no BATCH-01; variante `hce` e o serviço de HCE implementados no BATCH-02). Emenda SPEC-021, implementada em três batches e concluída em 2026-12-04: `hceDisabled` e pasta compartilhada do HCE no BATCH-01; `full` no BATCH-02; `lookalike`, banco fictício no debug do `app` e qualidade das pastas do `app` no BATCH-03
+- **Status:** Aceita. Desde a SPEC-031 BATCH-03, as isenções `**/src/test*/**` do `decoy-app/detekt.yml` e do `app/detekt.yml` estão na configuração comum `config/detekt/detekt.yml`, e o `decoy-app/detekt.yml` saiu. (SPEC-020, dois batches: base e variante `nfcOnly` implementadas no BATCH-01; variante `hce` e o serviço de HCE implementados no BATCH-02). Emenda SPEC-021, implementada em três batches e concluída em 2026-12-04: `hceDisabled` e pasta compartilhada do HCE no BATCH-01; `full` no BATCH-02; `lookalike`, banco fictício no debug do `app` e qualidade das pastas do `app` no BATCH-03
 - **Context:**
   - A SPEC-020 (#15) entrega o `decoy-app` da §11 com as variantes `nfcOnly` e `hce`: alvo reproduzível para a SPEC-022 (#17), que instala a isca por `adb` e confere o nível dado pelo `ScanDevice`.
   - A §11 fixa o texto da tela e as variantes, mas não o applicationId de cada uma, o nome, a resposta do serviço de HCE, os AIDs nem como o CI publica a isca (o ADR-012 tinha adiado o APK do `decoy-app` "até haver uso").
@@ -716,7 +716,7 @@
       - Na configuração padrão do detekt, a `allowedExceptionNameRegex` (`_|(ignore|expected).*`) vale nas duas regras, e `catch (expected: Exception)` passava (mutação M4 do BATCH-02).
       - Desde o BATCH-02, o `app/detekt.yml` põe `allowedExceptionNameRegex: '^$'` na `TooGenericExceptionCaught`: `Exception`, `RuntimeException` e `Throwable` são recusados com qualquer nome. A `SwallowedException` continua com o padrão, e o `expected` segue marcando a exceção esperada e descartada.
       - O tipo estreito tem duas guardas: o detekt e um teste (outra exceção sobe).
-      - O `core-detection`, o `core-data` e o `core-nfc` usam a configuração padrão, sem `detekt.yml`. O `catch (expected: RuntimeException)` do `PackageManagerAppInventory`, que relança quando a causa não é um `RemoteException`, segue valendo lá.
+      - **No BATCH-03, a regra passou a todos os módulos** por uma configuração comum (`config/detekt/detekt.yml`), com as isenções de pasta de teste que se repetiam no `app` e no `decoy-app`. O único código que caiu foi o `catch (expected: RuntimeException)` do `PackageManagerAppInventory`, que ganhou `@Suppress("TooGenericExceptionCaught")` por decisão do usuário (ADR-021).
     - **`CachedAppIconLoader`:** `LruCache` de 4 MiB contado em bytes (`byteCount`), porque o mesmo ícone de 40 dp pesa de 6,4 KB a 100 KB conforme a densidade. A chave é o pacote mais o tamanho em px; `null` não é guardado; sai o usado há mais tempo.
     - **O cache é do ViewModel da T3** (BATCH-03), e não do grafo: o `AppIconModule` liga o carregador sem escopo, e o cache morre com a tela.
 - **Alternatives:**

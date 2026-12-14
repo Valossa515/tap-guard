@@ -7,7 +7,7 @@ Aplicativo Tap Guard: telas, navegação, vigia agendada, notificações e inje�
 ## Dependências
 
 - **Módulos:** `core-domain`, `core-detection`, `core-nfc` e `core-data`.
-- **Plugins:** `com.android.application` (Kotlin embutido do AGP 9), `org.jetbrains.kotlin.plugin.compose`, `org.jetbrains.kotlin.plugin.serialization`, ktlint e detekt (com `detekt.yml` deste módulo).
+- **Plugins:** `com.android.application` (Kotlin embutido do AGP 9), `org.jetbrains.kotlin.plugin.compose`, `org.jetbrains.kotlin.plugin.serialization`, ktlint e detekt (com a configuração comum `config/detekt/detekt.yml` e, por cima, o `detekt.yml` deste módulo).
 - **Bibliotecas:** Compose BOM 2026.09.00 (Material 3), `activity-compose` 1.13.0, `navigation-compose` 2.10.2 (traz o `kotlinx-serialization-core` usado pelas rotas tipadas); desde a SPEC-030, `lifecycle-viewmodel-compose` e `lifecycle-runtime-compose` 2.11.1 e `hilt-lifecycle-viewmodel-compose` 1.4.0 (o `hiltViewModel()` fora do pacote `@Deprecated` do `hilt-navigation-compose`).
 - **Testes:** JUnit 4, Robolectric 4.18, `androidx.test:core` 1.7.0 e `ui-test-junit4` (do BOM); desde a SPEC-018, `hilt-android-testing` 2.60.1 (com `kspTest(hilt-compiler)`), `kotlinx-coroutines-test` 1.11.0 e as fixtures do domínio (`testFixtures(project(":core-domain"))`). Em `src/test`, sem aparelho. Desde a SPEC-022, os instrumentados em `src/androidTest`: `androidx.test:runner` 1.7.0, `androidx.test.ext:junit` 1.3.0, JUnit 4, `hilt-android-testing` (com `kspAndroidTest(hilt-compiler)`) e `kotlinx-coroutines-test`; desde a SPEC-030, o Compose BOM, o `ui-test-junit4` e o `espresso-core` 3.7.0 (o 3.5.0 que o `ui-test-junit4` traz chama `InputManager.getInstance`, que não existe mais na API 37).
 - **applicationId e namespace:** `io.github.valossa515.tapguard` · minSdk 26 · targetSdk 36 · **compileSdk 37** (ADR-013).
@@ -134,7 +134,7 @@ Nada sai do aparelho por backup (RNF-01):
 - **Ajudante `DecoyScan.kt`:** acha a isca, aplica a regra "contém e nunca" e roda comandos pelo shell da instrumentação.
 - **Argumento `decoys`:** variantes esperadas, separadas por vírgula. Ausente: as cinco. Variante fora do argumento: ignorada com o motivo. Esperada e não instalada: falha. Nome desconhecido: falha.
 - **Como rodar:** `bash .github/scripts/ponta-a-ponta.sh montar` e `... rodar [variantes] [testes]`, com `INSTALAR=0` para não reinstalar as iscas (runbook › How to Test). O job "Ponta a ponta" do CI roda o mesmo script nas APIs 26, 31 e 34; o roteiro do aparelho está no runbook › "Teste ponta a ponta no aparelho (SPEC-022)".
-- **detekt e ktlint:** os dois leem `src/androidTest`. As regras de nome e de número mágico já isentam `**/androidTest/**` pela lista padrão repetida no `detekt.yml`.
+- **detekt e ktlint:** os dois leem `src/androidTest`. As regras de nome e de número mágico já isentam `**/androidTest/**` pela lista padrão repetida na configuração comum (`config/detekt/detekt.yml`, desde a SPEC-031).
 
 ## Comandos
 

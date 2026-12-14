@@ -89,9 +89,10 @@ detekt {
     // A tarefa detekt (a do check) só lê src/main e src/test; src/debug e src/release (TestBanks) e
     // src/testDebug passariam sem análise (ADR-024, SPEC-021).
     source.setFrom(fileTree("src") { include("*/kotlin/**/*.kt") })
-    // detekt.yml: as isenções de teste da configuração padrão valem também em src/testDebug.
+    // A configuração comum (config/detekt/detekt.yml) isenta src/testDebug como a src/test e recusa a
+    // captura genérica com qualquer nome; o detekt.yml do app vem por cima.
     buildUponDefaultConfig = true
-    config.setFrom(files("detekt.yml"))
+    config.setFrom(rootProject.files("config/detekt/detekt.yml"), files("detekt.yml"))
 }
 
 // O lint do check analisa só o debug; src/release ficaria de fora (SPEC-021).

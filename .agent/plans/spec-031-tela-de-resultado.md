@@ -134,7 +134,7 @@ S1, S6 e S9 descrevem um fato, e S4 e S7 um estado do aparelho, por isso não le
 **Limites desta fase:**
 - nenhuma permissão nova, nada de `INTERNET` e nenhum dado de cartão;
 - nenhuma regra de nível ou de score fora do `core-domain`;
-- nenhuma biblioteca nova e nenhum `@Suppress` novo;
+- nenhuma biblioteca nova e nenhum `@Suppress` novo — com uma exceção decidida pelo usuário no BATCH-03: `@Suppress("TooGenericExceptionCaught")` no `askDefaultPaymentServices` do `PackageManagerAppInventory`, quando a regra do detekt passou a todos os módulos (emenda 1.4);
 - continuam o detekt e o lint por variante.
 
 ## Batches
