@@ -7,11 +7,12 @@
 # Estimativa pelos arquivos: cerca de 1570 linhas de codigo e testes com a margem (330 no BATCH-01 e 435 no BATCH-02 e 460 no BATCH-03 e 350 no BATCH-04; tabela no documento de arquitetura)
 # Emenda 1.1 (2026-12-11; BATCH-01, pedido do usuario antes dos testes): cenario result-and-summary-read-the-same-scan-AC-004 no RoomScanRepositoryTest (a T2 e a T3 lendo a mesma varredura; o resumo e o resultado contam o mesmo); 7 cenarios
 # Emenda 1.2 (2026-12-14; reestimativa com a base real do BATCH-01 aprovada pelo usuario): seis batches no lugar de quatro, so com os rotulos de batch trocados e nenhum comportamento mudado: BATCH-02 icones (AppIconLoader e PackageManagerAppIconLoader e AppIconModule e o CachedAppIconLoader que era do BATCH-04); BATCH-03 estado da T3 (ExpectedFailure e ScanResultUiState e ScanResultViewModel ja com o cache); BATCH-04 linha da T3 (RiskLevelBadge e Signal.labelRes e AppIconPlaceholder e iconRes e os textos da linha e a linha); BATCH-05 conteudo da T3 (ScanResultContent com os estados e a lista recolhida e os textos deles); BATCH-06 ligacao e fecho (AppIcon e a tela com estado e a navegacao e a T2 e os testes de 300 itens e de navegacao e o instrumentado e a C-10 e o A54 e a documentacao); estimativa reestimada para cerca de 2058 linhas (435 reais e 247 e 399 e 305 e 320 e 356). Cenarios novos no BATCH-02, pedidos pelo usuario ou exigidos pelas mutacoes antes do codigo: reads-and-draws-on-the-io-dispatcher-AC-015 (leitura fora da thread principal) e other-exception-propagates-AC-015 (o detekt aceita catch (expected: Exception) pela allowedExceptionNameRegex padrao, entao so um teste pega a captura ampliada) no PackageManagerAppIconLoaderTest, que passa a 4; o cenario do cache por tamanho e por pacote e o do limite de 4 MiB com o mais antigo saindo primeiro no CachedAppIconLoaderTest; AppIconModuleTest (graph-provides-package-manager-icon-loader-AC-015) sai do excluded, porque no BATCH-02 nada injeta o AppIconLoader e o Dagger nao valida a ligacao
+# Emenda 1.3 (2026-12-14; BATCH-02, pedido do usuario antes do push): app/detekt.yml com allowedExceptionNameRegex '^$' na TooGenericExceptionCaught, porque a mutacao M4 mostrou que o padrao aceitava catch (expected: Exception); a SwallowedException fica com o padrao e continua aceitando expected; nenhum codigo atual do app cai na regra
 # Cada linha diz o batch
 
 contract:
   feature-ref: FT-031
-  version: 1.2
+  version: 1.3
 
 layers:
   core-domain-model:
@@ -24,6 +25,9 @@ layers:
       core-data/src/main/kotlin/io/github/valossa515/tapguard/core/data/database/dao/ScanRunDao.kt,modify,BATCH-01: @Transaction @Query("SELECT * FROM scan_run WHERE finishedAt IS NOT NULL ORDER BY id DESC LIMIT 1") abstract fun observeLatestFinishedWithApps(): Flow<ScanRunWithApps?> com KDoc (mesma linha do observeLatestFinished; snapshots lidos na mesma transacao)
       core-data/src/main/kotlin/io/github/valossa515/tapguard/core/data/repository/ScanResultRepository.kt,create,BATCH-01: interface ScanResultRepository com fun observeLatestResult(): Flow<ScanResult?>; KDoc: os apps da mesma varredura do ScanSummaryRepository; null sem varredura e ScanResult vazio numa varredura sem apps; emite de novo a cada gravacao; erro do banco e linha incoerente saem pelo fluxo; nome diferente de observeLatest porque o RoomScanRepository implementa as duas portas
       core-data/src/main/kotlin/io/github/valossa515/tapguard/core/data/repository/RoomScanRepository.kt,modify,BATCH-01: implementa tambem ScanResultRepository; observeLatestResult = scanRunDao.observeLatestFinishedWithApps().map { it?.toScanResult() }; toScanResult privado: ScanResult(apps.map { ResultApp(packageName; label; RiskResult(score; RiskLevel.valueOf(level); signalsFromBitMask(signals))) }); nivel desconhecido e mascara invalida e score fora de 0 a 100 lancam IllegalArgumentException dentro do fluxo; KDoc atualizado
+  app-quality:
+    files[1]{path,action,description}:
+      app/detekt.yml,modify,BATCH-02: exceptions TooGenericExceptionCaught com allowedExceptionNameRegex '^$' (Exception e RuntimeException e Throwable recusados com qualquer nome); SwallowedException sem mudanca (expected continua aceito); comentario com o motivo
   core-data-di:
     files[1]{path,action,description}:
       core-data/src/main/kotlin/io/github/valossa515/tapguard/core/data/di/RepositoryModule.kt,modify,BATCH-01: @Binds abstract fun bindScanResultRepository(impl: RoomScanRepository): ScanResultRepository; KDoc atualizado

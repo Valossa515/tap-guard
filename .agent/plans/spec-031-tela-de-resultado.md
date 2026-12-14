@@ -296,4 +296,9 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A relação
     - **o caso do limite em bytes** (~30 linhas): oito ícones pequenos, cinco de 1 MiB e a conferência dos pesos, para pegar também um limite em itens pequeno (M2b);
     - **o drawable que anota o desenho** e o executor com nome.
   - **Para os BATCH-03 a BATCH-06:** o código seguiu o fator. Os testes passaram dele, por causa de cenários pedidos depois da estimativa. O BATCH-03 (~399, com o ViewModel em ×1,63) tem folga de ~100 linhas até 500.
-- **Divergências do contrato:** só as da emenda 1.2, nenhuma de comportamento.
+- **Brecha do detekt fechada antes do push (emenda 1.3):**
+  - o `app/detekt.yml` recusa `Exception`, `RuntimeException` e `Throwable` com qualquer nome de variável;
+  - a `SwallowedException` continua aceitando `expected`;
+  - nenhum código atual caiu na regra;
+  - M4, M4b e M4c recusadas pelo detekt e pegas pelos testes (plano de testes).
+- **Divergências do contrato:** só as das emendas 1.2 e 1.3, nenhuma de comportamento.

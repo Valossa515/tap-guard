@@ -226,3 +226,13 @@ O `AppIconLoader` injetado é o `PackageManagerAppIconLoader` (AC-015).
 **Nenhuma sobreviveu.**
 - A M4 confirma a emenda 1.2: o detekt não recusa a captura ampliada, e sem o caso 4 ela passaria.
 - As duas formas de "limite em itens" (M2 e M2b) caem: a primeira porque nada sai, a segunda porque os oito ícones pequenos (128 KiB) não cabem em quatro itens.
+
+### A captura ampliada depois do `app/detekt.yml` (emenda 1.3, antes do push)
+
+O usuário pediu para fechar a brecha que a M4 mostrou: `allowedExceptionNameRegex: '^$'` na `TooGenericExceptionCaught` do `app/detekt.yml`. A `SwallowedException` ficou com o padrão. Com a regra nova, o detekt no código atual passou, então o `catch (expected: NameNotFoundException) { null }` continua aceito. A mesma rodada do script (controle com 6 testes verdes, XML novo e `git status` só com o `detekt.yml`) refez a M4 e acrescentou as outras duas formas genéricas:
+
+| # | Mutação | detekt antes | detekt depois | Testes que falharam |
+| --- | --- | --- | --- | --- |
+| M4 | `catch (expected: Exception)` | passou (saída 0) | **recusou** (`TooGenericExceptionCaught`, linha 42; saída 1) | outra exceção sobe |
+| M4b | `catch (expected: RuntimeException)` | não rodada | **recusou** (saída 1) | outra exceção sobe; pacote desinstalado dá `null` (o `NameNotFoundException` não é `RuntimeException`) |
+| M4c | `catch (expected: Throwable)` | não rodada | **recusou** (saída 1) | outra exceção sobe |

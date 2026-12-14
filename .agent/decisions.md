@@ -712,7 +712,11 @@
   - **Ícones no `app` (`ui/components`, BATCH-02):** a T3 e a T4 mostram o mesmo ícone.
     - `AppIconLoader` (`fun interface`) e o `PackageManagerAppIconLoader`, que lê o ícone e o desenha num `Bitmap` do tamanho pedido no `IoDispatcher`, fora da thread principal.
     - **Pacote desinstalado:** só o `catch (expected: PackageManager.NameNotFoundException)` vira `null`, e a tela mostra o espaço neutro. Qualquer outra exceção sobe.
-    - **O nome `expected` não basta para o detekt guardar o tipo:** a `allowedExceptionNameRegex` padrão também aceita `catch (expected: Exception)`. Quem guarda o tipo estreito é um teste (outra exceção sobe), e a mutação da captura ampliada cai nele.
+    - **O nome `expected` libera só a `SwallowedException`, e não a captura genérica:**
+      - Na configuração padrão do detekt, a `allowedExceptionNameRegex` (`_|(ignore|expected).*`) vale nas duas regras, e `catch (expected: Exception)` passava (mutação M4 do BATCH-02).
+      - Desde o BATCH-02, o `app/detekt.yml` põe `allowedExceptionNameRegex: '^$'` na `TooGenericExceptionCaught`: `Exception`, `RuntimeException` e `Throwable` são recusados com qualquer nome. A `SwallowedException` continua com o padrão, e o `expected` segue marcando a exceção esperada e descartada.
+      - O tipo estreito tem duas guardas: o detekt e um teste (outra exceção sobe).
+      - O `core-detection`, o `core-data` e o `core-nfc` usam a configuração padrão, sem `detekt.yml`. O `catch (expected: RuntimeException)` do `PackageManagerAppInventory`, que relança quando a causa não é um `RemoteException`, segue valendo lá.
     - **`CachedAppIconLoader`:** `LruCache` de 4 MiB contado em bytes (`byteCount`), porque o mesmo ícone de 40 dp pesa de 6,4 KB a 100 KB conforme a densidade. A chave é o pacote mais o tamanho em px; `null` não é guardado; sai o usado há mais tempo.
     - **O cache é do ViewModel da T3** (BATCH-03), e não do grafo: o `AppIconModule` liga o carregador sem escopo, e o cache morre com a tela.
 - **Alternatives:**
