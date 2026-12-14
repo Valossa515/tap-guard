@@ -1,10 +1,11 @@
 # Plan: SPEC-031 — Tela de resultado (T3)
 
-> **Status: contrato escrito em 2026-12-11, aguardando a revisão do usuário.**
+> **Status: BATCH-01 entregue (PR #98); BATCH-02 em andamento desde 2026-12-14, com a divisão em seis batches aprovada pelo usuário.**
 > [Issue #19](https://github.com/Valossa515/tap-guard/issues/19) · RF-105 · linha T3 e "estados obrigatórios" da §10 · Etapa 3, segunda spec. Depende da SPEC-030 (#18), fechada.
 > A #19 foi movida com `gh project item-edit` de "Pronta" para **"Em andamento"** no [Project 2](https://github.com/users/Valossa515/projects/2) antes deste plano. Uma nova consulta devolveu "Em andamento". Branch `spec-031-tela-de-resultado` criada a partir da `main` atualizada (`a3ae5d6`).
 > FT-031 **v1.1**, `interface: ui`, **`feature.estimate-lines: 1570`** (era 1.900), **quatro batches** (~330, ~435, ~460 e ~350).
 > Decisões técnicas: `spec-031-tela-de-resultado-architecture.md`. Contrato: `.agent/specs/contracts/spec-031-tela-de-resultado.contract.toon` (v1.0).
+> **Emenda 1.2 (2026-12-14):** FT-031 **v1.2**, **`feature.estimate-lines: 2058`**, **seis batches** (~435 real, ~247, ~399, ~305, ~320 e ~356), pela "Reestimativa com a base real do BATCH-01". Contrato e aceite também em 1.2.
 
 ## Decisões do usuário (2026-12-11, revisão do plano)
 
@@ -197,10 +198,21 @@ O corte de reserva da arquitetura (a lista recolhida para o BATCH-04) tira só ~
 
 ## Tarefas
 
+Seis tarefas desde a emenda 1.2 (2026-12-14), uma por batch:
+
 1. [x] BATCH-01 — domínio e dados, com os testes; ADR-027; `spec-031-tela-de-resultado-tests.md`.
-2. [ ] BATCH-02 — predicado compartilhado; estado e ViewModel da T3; carregador de ícones e `@Binds`; testes. O `HomeViewModelTest` passa sem mudança.
-3. [ ] BATCH-03 — tela sem estado, selo, rótulos e textos; `ScanResultContentTest`.
-4. [ ] BATCH-04 — cache e `AppIcon`; tela com estado e navegação; T2 sem deslocamento; testes dos 300 itens, da navegação, da T2 e o instrumentado; C-10 no emulador (com a depuração sem fio do A54 desligada antes); rodada no A54 (ícones e `gfxinfo`); documentação; `./gradlew build` e validação do SDD.
+2. [ ] BATCH-02 — **ícones:**
+   - `AppIconLoader`, `PackageManagerAppIconLoader` (no `IoDispatcher`, com só o `NameNotFoundException` virando `null`), `CachedAppIconLoader` (4 MiB em bytes) e o `@Binds` no `AppIconModule`;
+   - `PackageManagerAppIconLoaderTest` (4), `CachedAppIconLoaderTest` (2) e `AppIconModuleTest` (1);
+   - conferência por mutação; documentação do batch.
+3. [ ] BATCH-03 — **estado da T3:** `ExpectedFailure.kt` e o `HomeViewModel` usando-o; `ScanResultUiState` e `ScanResultViewModel` já com o cache; `ScanResultViewModelTest` (8). O `HomeViewModelTest` passa sem mudança.
+4. [ ] BATCH-04 — **linha da T3:** `RiskLevelBadge`, `Signal.labelRes()`, `AppIconPlaceholder`, o `iconRes()` interno, os textos da linha e a linha; `ScanResultContentTest` com os 5 casos da linha.
+5. [ ] BATCH-05 — **conteúdo da T3:** `ScanResultContent` com os quatro estados, só verdes e a lista recolhida com o estado salvo; os textos dos estados; `ScanResultContentTest` +7.
+6. [ ] BATCH-06 — **ligação e fecho:**
+   - o `AppIcon`; a tela com estado e a navegação; a T2 sem deslocamento;
+   - os testes dos 300 itens, da navegação, da T2 e o instrumentado;
+   - a C-10 no emulador (com a depuração sem fio do A54 desligada antes); a rodada no A54 (ícones e `gfxinfo`);
+   - a documentação; `./gradlew build` e a validação do SDD. Fecha a #19.
 
 ## Documentação
 
