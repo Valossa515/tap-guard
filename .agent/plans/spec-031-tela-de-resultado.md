@@ -289,9 +289,9 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A relação
 
   Os três foram corrigidos.
 - **Build:** `./gradlew build --rerun-tasks` verde, com ktlint, detekt, `lintDebug`, `lintRelease` e `lintVitalAnalyzeRelease`. `validate-spec.sh` com as 62 especificações válidas.
-- **Tamanho real:** 361 linhas adicionadas e nenhuma removida (136 de código e 225 de testes, sem Markdown nem artefatos do SDD), contra ~247 (129 + 118): 46% acima, e abaixo de 500.
+- **Tamanho real:** 364 linhas adicionadas e nenhuma removida (136 de código e 228 de testes, sem Markdown nem artefatos do SDD), contra ~247 (129 + 118): 46% acima, e abaixo de 500.
   - **O código (+7):** dentro do fator ×1,48.
-  - **Os testes (+107, ×1,91 sobre os 118):**
+  - **Os testes (+110, ×1,93 sobre os 118):**
     - **três casos a mais da emenda 1.2** (~55 linhas): a thread de IO, outra exceção subindo e o `AppIconModuleTest`;
     - **o caso do limite em bytes** (~30 linhas): oito ícones pequenos, cinco de 1 MiB e a conferência dos pesos, para pegar também um limite em itens pequeno (M2b);
     - **o drawable que anota o desenho** e o executor com nome.
