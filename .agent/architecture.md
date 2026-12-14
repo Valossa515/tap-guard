@@ -43,7 +43,7 @@ interface ScanDevice { suspend operator fun invoke(trigger: ScanTrigger): ScanRe
 interface CardReader { suspend fun read(tag: NfcTagHandle): CardReadResult }
 ```
 
-Repositórios, DAOs e entidades Room ficam no `core-data` (SPEC-004 e SPEC-018). Módulos Hilt do `app` (SPEC-018 BATCH-04, `di/`): `DispatchersModule` e os qualificadores `@IoDispatcher` e `@DefaultDispatcher`, `ClockModule`, `InventoryModule` e `DetectionModule` (os nove coletores e o `DefaultScanDevice`). ViewModels: `HomeViewModel` (T2, `ui/home`, SPEC-030 BATCH-02), com `StateFlow<HomeUiState>`. O `ClockModule` também fornece o `ZoneId` do aparelho, sem escopo, lido por `Provider`. Workers e receptores: TODO: no code yet.
+Repositórios, DAOs e entidades Room ficam no `core-data` (SPEC-004 e SPEC-018). Módulos Hilt do `app` (SPEC-018 BATCH-04, `di/`): `DispatchersModule` e os qualificadores `@IoDispatcher` e `@DefaultDispatcher`, `ClockModule`, `InventoryModule`, `DetectionModule` (os nove coletores e o `DefaultScanDevice`) e, desde a SPEC-031 BATCH-02, `AppIconModule` (o `AppIconLoader` ligado ao `PackageManagerAppIconLoader`, sem escopo). **Ícones dos apps (SPEC-031, ADR-027):** lidos do `PackageManager` e desenhados no tamanho da linha no `@IoDispatcher`; o pacote desinstalado vira `null`; o cache em bytes (`CachedAppIconLoader`, 4 MiB) fica no ViewModel da T3, e não no grafo. ViewModels: `HomeViewModel` (T2, `ui/home`, SPEC-030 BATCH-02), com `StateFlow<HomeUiState>`. O `ClockModule` também fornece o `ZoneId` do aparelho, sem escopo, lido por `Provider`. Workers e receptores: TODO: no code yet.
 
 ## Scan Flow (planned)
 

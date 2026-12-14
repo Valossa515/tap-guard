@@ -201,7 +201,7 @@ O corte de reserva da arquitetura (a lista recolhida para o BATCH-04) tira só ~
 Seis tarefas desde a emenda 1.2 (2026-12-14), uma por batch:
 
 1. [x] BATCH-01 — domínio e dados, com os testes; ADR-027; `spec-031-tela-de-resultado-tests.md`.
-2. [ ] BATCH-02 — **ícones:**
+2. [x] BATCH-02 — **ícones:**
    - `AppIconLoader`, `PackageManagerAppIconLoader` (no `IoDispatcher`, com só o `NameNotFoundException` virando `null`), `CachedAppIconLoader` (4 MiB em bytes) e o `@Binds` no `AppIconModule`;
    - `PackageManagerAppIconLoaderTest` (4), `CachedAppIconLoaderTest` (2) e `AppIconModuleTest` (1);
    - conferência por mutação; documentação do batch.
@@ -266,3 +266,34 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A relação
 - **Divergências do contrato** (nenhuma de comportamento):
   - o `RoomScanRepositoryTest` tem 7 cenários, e não 6 (emenda 1.1);
   - o caso de acento ganhou "Alto" para pegar a M3.
+
+## Conferência do BATCH-02 — 2026-12-14
+
+- **Entrou:**
+  - `AppIconLoader` (`fun interface`) e `PackageManagerAppIconLoader`: a leitura e o desenho no `IoDispatcher`, e só o `NameNotFoundException` virando `null`;
+  - `CachedAppIconLoader`: `LruCache` de 4 MiB em bytes, chave pacote e tamanho;
+  - `AppIconModule` com o `@Binds`;
+  - a emenda 1.2 (contrato, spec e aceite) e a documentação do batch: ADR-027 com os ícones, SKILLS.md, architecture.md e o README do `app`.
+- **Testes:**
+  - `PackageManagerAppIconLoaderTest`: 4;
+  - `CachedAppIconLoaderTest`: 2;
+  - `AppIconModuleTest`: 1.
+
+  Nenhum teste só no CI.
+- **Mutações:** as 10 caíram, com controle antes e resultados novos exigidos (plano de testes).
+  - Na M4 (`catch (expected: Exception)`), o detekt passou, e quem pegou foi o teste.
+  - A M5 rodou de novo depois da mudança do review no caso da thread, e caiu.
+- **Review:**
+  - dois achados de aviso: os avisos de compilação do `UnconfinedTestDispatcher` sem `@OptIn` e esta conferência, que faltava;
+  - uma sugestão: o `assertNotSame` com mensagem.
+
+  Os três foram corrigidos.
+- **Build:** `./gradlew build --rerun-tasks` verde, com ktlint, detekt, `lintDebug`, `lintRelease` e `lintVitalAnalyzeRelease`. `validate-spec.sh` com as 62 especificações válidas.
+- **Tamanho real:** 361 linhas adicionadas e nenhuma removida (136 de código e 225 de testes, sem Markdown nem artefatos do SDD), contra ~247 (129 + 118): 46% acima, e abaixo de 500.
+  - **O código (+7):** dentro do fator ×1,48.
+  - **Os testes (+107, ×1,91 sobre os 118):**
+    - **três casos a mais da emenda 1.2** (~55 linhas): a thread de IO, outra exceção subindo e o `AppIconModuleTest`;
+    - **o caso do limite em bytes** (~30 linhas): oito ícones pequenos, cinco de 1 MiB e a conferência dos pesos, para pegar também um limite em itens pequeno (M2b);
+    - **o drawable que anota o desenho** e o executor com nome.
+  - **Para os BATCH-03 a BATCH-06:** o código seguiu o fator. Os testes passaram dele, por causa de cenários pedidos depois da estimativa. O BATCH-03 (~399, com o ViewModel em ×1,63) tem folga de ~100 linhas até 500.
+- **Divergências do contrato:** só as da emenda 1.2, nenhuma de comportamento.

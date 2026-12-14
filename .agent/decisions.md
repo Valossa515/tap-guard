@@ -691,9 +691,9 @@
   - **Os 12 amarelos do A54** são todos apps com S1 (8 só com S1, exemplo 4 da §5) e ficam na issue #96.
   - **Conferência por mutação** (nenhuma commitada): as oito do contrato caíram. Detalhe em `spec-023-calibrar-regra-4-tests.md`.
 
-## ADR-027 — Tela de resultado: ordem no domínio e os apps da última varredura lidos numa transação
+## ADR-027 — Tela de resultado: ordem no domínio, os apps da última varredura lidos numa transação e os ícones com cache em bytes
 - **Date:** 2026-12-11
-- **Status:** Aceita (SPEC-031 BATCH-01, #19). Estende o ADR-025.
+- **Status:** Aceita (SPEC-031 BATCH-01, #19). Estende o ADR-025. Ícones no BATCH-02 (2026-12-14).
 - **Context:**
   - A T3 (RF-105) mostra os apps da última varredura: os amarelos e os vermelhos primeiro, "ordenados por score decrescente", e os verdes numa lista recolhida.
   - A T2 já mostra as contagens dessa varredura (ADR-025). Se a T3 lesse outra varredura, a lista não bateria com o semáforo.
@@ -709,16 +709,26 @@
     - Implementada pelo `RoomScanRepository` com `ScanRunDao.observeLatestFinishedWithApps()`: a mesma cláusula do resumo (`WHERE finishedAt IS NOT NULL ORDER BY id DESC LIMIT 1`).
     - A consulta devolve `ScanRunWithApps` (`@Embedded` + `@Relation`) numa `@Transaction`: a linha e os apps dela vêm de uma leitura só. Assim, uma gravação no meio não mistura a varredura de um com os apps de outra.
   - **O que a leitura emite:** `null` sem nenhuma varredura; um resultado vazio numa varredura sem apps. Um nível desconhecido ou uma máscara inválida lançam `IllegalArgumentException` dentro do fluxo, e a captura fica no `app`, como na T2.
+  - **Ícones no `app` (`ui/components`, BATCH-02):** a T3 e a T4 mostram o mesmo ícone.
+    - `AppIconLoader` (`fun interface`) e o `PackageManagerAppIconLoader`, que lê o ícone e o desenha num `Bitmap` do tamanho pedido no `IoDispatcher`, fora da thread principal.
+    - **Pacote desinstalado:** só o `catch (expected: PackageManager.NameNotFoundException)` vira `null`, e a tela mostra o espaço neutro. Qualquer outra exceção sobe.
+    - **O nome `expected` não basta para o detekt guardar o tipo:** a `allowedExceptionNameRegex` padrão também aceita `catch (expected: Exception)`. Quem guarda o tipo estreito é um teste (outra exceção sobe), e a mutação da captura ampliada cai nele.
+    - **`CachedAppIconLoader`:** `LruCache` de 4 MiB contado em bytes (`byteCount`), porque o mesmo ícone de 40 dp pesa de 6,4 KB a 100 KB conforme a densidade. A chave é o pacote mais o tamanho em px; `null` não é guardado; sai o usado há mais tempo.
+    - **O cache é do ViewModel da T3** (BATCH-03), e não do grafo: o `AppIconModule` liga o carregador sem escopo, e o cache morre com a tela.
 - **Alternatives:**
   - **Ordenar no SQL** (`ORDER BY score DESC, label COLLATE NOCASE`): o `NOCASE` do SQLite só ignora a caixa do ASCII, e a regra de nível ficaria no `core-data`.
   - **`Collator` do `Locale` padrão:** a ordem dependeria do aparelho, e o teste na JVM, do idioma da máquina.
   - **Duas consultas (a varredura e depois os apps pelo `scanId`):** sem `@Transaction`, uma gravação entre as duas leituras pode dar os apps da varredura nova com a varredura antiga.
   - **Ler os apps pelo `ScanSummaryRepository`:** mudaria a porta da T2 e o `HomeViewModel` sem necessidade.
   - **Chamar a leitura de `observeLatest`:** a mesma classe implementa as duas portas, e o mesmo nome com retorno diferente não compila.
+  - **Cache dos ícones `@Singleton`:** ficaria até o processo morrer, ou pediria `onTrimMemory`.
+  - **Cache dos ícones num `remember` da tela:** perderia os ícones na rotação e na ida à T4.
+  - **Limite do cache em itens:** a memória de 72 ícones mudaria 16 vezes entre mdpi e xxxhdpi.
 - **Consequences:**
   - **Schema igual:** o `ScanRunWithApps` não é tabela, e a relação usa o prefixo da chave primária de `app_snapshot`. O `1.json` não muda, e não há índice novo.
   - **A mesma varredura na T2 e na T3**, com teste próprio (`result and summary read the same scan`) e mutações da cláusula pegas.
-  - **Os motivos, os ícones e a tela** vêm nos BATCH-02 a BATCH-04 da SPEC-031.
+  - **Seis batches desde a emenda 1.2:** os ícones no BATCH-02; o estado da T3 no BATCH-03; a linha e os motivos no BATCH-04; o conteúdo no BATCH-05; a ligação no BATCH-06.
+  - **Até o BATCH-03, nada injeta o `AppIconLoader`:** o `AppIconModuleTest` confere a ligação, porque o Dagger só valida as ligações alcançadas.
   - **Conferência por mutação** (nenhuma commitada): detalhe em `spec-031-tela-de-resultado-tests.md`.
 
 ## Pending decisions (especificação, seção 13)

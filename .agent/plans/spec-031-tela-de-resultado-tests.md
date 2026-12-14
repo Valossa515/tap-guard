@@ -192,3 +192,37 @@ O `AppIconLoader` injetado é o `PackageManagerAppIconLoader` (AC-015).
 **Não mutados, com o motivo:**
 - **`null` guardado:** o `LruCache.put` recusa `null` com `NullPointerException`. Guardar a ausência pediria um valor sentinela, que é outro código, e não uma troca de uma linha. O caso 1 do cache prova o comportamento.
 - **O `@Binds`:** sem ele, o grafo do `AppIconModuleTest` não compila, e uma falha de compilação não conta como mutação pega. Não há outra implementação para ligar no lugar.
+
+### Resultados do BATCH-02 — 2026-12-14
+
+- **`PackageManagerAppIconLoaderTest`:** 4. **`CachedAppIconLoaderTest`:** 2. **`AppIconModuleTest`:** 1.
+- Todos passaram, com XML novo.
+- **Só no CI:** nenhum; todos rodam no Windows.
+- **Ajuste antes do primeiro verde:** o carregador falso do cache começou com `ImageBitmap(w, h)`, que no Robolectric devolve um bitmap nulo (nota em "Infraestrutura"). Nenhum código de produção mudou por causa dos testes.
+
+### Conferência por mutação do BATCH-02 (nenhuma commitada)
+
+**Como rodou:** script no scratchpad, fora do repositório (`spec031_b02_mutations.py`), com as mesmas regras do BATCH-01:
+- uma troca exata por mutação, que precisa aparecer uma vez só, com o diff mostrado;
+- a pasta de resultados do `app` apagada antes de cada rodada, e um XML mais novo que o início exigido;
+- só as classes de teste da mutação rodadas;
+- o arquivo devolvido byte a byte num `finally`.
+
+**Controle antes, sem mutação:** 6 testes do carregador e do cache, sem falha. **Depois:** `git status` limpo.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M1 | Cache sem limite (`Int.MAX_VALUE`) | Pega | 4 MiB em bytes, o mais antigo primeiro |
+| M2 | Sem o `sizeOf` (limite em itens) | Pega | 4 MiB em bytes, o mais antigo primeiro |
+| M2b | `LruCache(4)` sem o `sizeOf` | Pega | 4 MiB em bytes, o mais antigo primeiro (os oito pequenos não cabem) |
+| M3 | Pacote desinstalado lança (`throw expected`) | Pega | pacote desinstalado dá `null` |
+| M4 | `catch (expected: Exception)` | Pega pelo teste; **o detekt passou** (saída 0, nenhum achado) | outra exceção sobe |
+| M5 | Sem o `withContext(ioDispatcher)` | Pega | leitura e desenho na thread de IO |
+| M6 | Sem o `cache.get` | Pega | segundo pedido do cache; 4 MiB em bytes |
+| M7 | Chave sem o tamanho | Pega | segundo pedido do cache (o de 96 px saía do cache com 48 px) |
+| M8 | Sem o `setBounds` | Pega | ícone no tamanho pedido |
+| M9 | Bitmap na metade do tamanho | Pega | ícone no tamanho pedido |
+
+**Nenhuma sobreviveu.**
+- A M4 confirma a emenda 1.2: o detekt não recusa a captura ampliada, e sem o caso 4 ela passaria.
+- As duas formas de "limite em itens" (M2 e M2b) caem: a primeira porque nada sai, a segunda porque os oito ícones pequenos (128 KiB) não cabem em quatro itens.

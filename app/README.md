@@ -19,10 +19,10 @@ Pacote base `io.github.valossa515.tapguard`:
 | Pacote | Conteúdo |
 |--------|----------|
 | raiz | `MainActivity` (`@AndroidEntryPoint` desde a SPEC-030): única Activity exportada; só chama `TapGuardTheme { Surface { TapGuardNavHost() } }` |
-| `di` | Hilt da detecção (SPEC-018): `DispatcherQualifiers.kt` (`@IoDispatcher`, `@DefaultDispatcher`), `DispatchersModule`, `ClockModule`, `InventoryModule` e `DetectionModule` (seção Hilt) |
+| `di` | Hilt da detecção (SPEC-018): `DispatcherQualifiers.kt` (`@IoDispatcher`, `@DefaultDispatcher`), `DispatchersModule`, `ClockModule`, `InventoryModule`, `DetectionModule` e `AppIconModule` (SPEC-031) (seção Hilt) |
 | `navigation` | `Routes.kt` (rotas `@Serializable`, uma por tela) e `TapGuardNavHost.kt` (o grafo; único lugar que conhece o `NavController`). O parâmetro `homeScreen` desenha a T2; o padrão é a `HomeScreen` com estado, com o único `hiltViewModel()` do app (SPEC-030) |
 | `ui/theme` | `Color.kt` (paleta fixa, inclusive as cores dos níveis) e `Theme.kt` (`TapGuardTheme`: segue claro/escuro do sistema, sem cores dinâmicas; fornece o modo em uso por `LocalTapGuardDarkTheme`) |
-| `ui/components` | `RiskLevelUi` (`GREEN`, `YELLOW`, `RED`) e `RiskLevel.toUi()` (um para um, SPEC-030), `riskLevelColors` (função pura) e `RiskLevelIndicator(level, modifier)` (cor + ícone + frase, no modo do `TapGuardTheme` em volta) |
+| `ui/components` | `RiskLevelUi` (`GREEN`, `YELLOW`, `RED`) e `RiskLevel.toUi()` (um para um, SPEC-030), `riskLevelColors` (função pura) e `RiskLevelIndicator(level, modifier)` (cor + ícone + frase, no modo do `TapGuardTheme` em volta). Ícones dos apps (SPEC-031 BATCH-02, ADR-027): `AppIconLoader` (`fun interface`), `PackageManagerAppIconLoader` (lê e desenha no `@IoDispatcher`; pacote desinstalado vira `null`, o resto sobe) e `CachedAppIconLoader` (4 MiB em bytes, chave pacote e tamanho, para o ViewModel da T3) |
 | `ui/home` | T2 (SPEC-030): `HomeScreen` com estado (`hiltViewModel()` e `collectAsStateWithLifecycle`), `HomeContent` sem estado, `HomeViewModel`, `HomeUiState` e `HomeSummary`, `HomeNavigation` (as quatro saídas) e `lastScanLabel` (hoje, ontem ou a data) |
 | `ui/<tela>` | um `{Feature}Screen` vazio por tela: `onboarding`, `scanresult`, `appdetail`, `cardtestintro`, `cardtestreading`, `emergency`, `settings`, `alerthistory` |
 
@@ -82,10 +82,11 @@ Módulos do `app` (SPEC-018, ADR-023), todos em `SingletonComponent` e sem escop
 | `ClockModule` | `Clock.systemUTC()`, o mesmo para o S6 e para o início e o fim da varredura |
 | `InventoryModule` | `AppInventory` = `PackageManagerAppInventory` com `@IoDispatcher`. Separado para o teste ponta a ponta trocá-lo (`@UninstallModules`) |
 | `DetectionModule` | `List<SignalCollector>` com os nove coletores (S1 a S9) e o `ScanDevice` = `DefaultScanDevice` com `@DefaultDispatcher` |
+| `AppIconModule` | `AppIconLoader` = `PackageManagerAppIconLoader` (`@Binds`, SPEC-031). Sem cache: o cache em bytes é do ViewModel da T3 e morre com a tela |
 
 - **Conjuntos do S1 dentro do provider:** `InstallSourceCollector(trustedInstallers = TrustedStores.packageNames, knownBankPackages = KnownBanks.apps.map { it.packageName }.toSet(), knownCloneApps = KnownCloneApps.packageNames)`, com argumentos nomeados. Nenhum `Set<String>` entra no grafo: três ligações do mesmo tipo seriam fáceis de trocar. S7 com `KnownWallets.packageNames`, S9 com `KnownBanks.apps`, S6 com o `Clock` do grafo.
 - **`@JvmSuppressWildcards`** na lista recebida pelo provider do `ScanDevice` (e no campo do teste): sem ele, o Dagger vê `List<? extends SignalCollector>` e não acha a ligação.
-- **Testes:** `DetectionModuleTest` (o grafo, uma classe de cada coletor, os conjuntos do S1 não trocados, as listas do S7 e do S9) e `ScanDeviceEndToEndTest` (grafo real com o inventário trocado por um falso: 300 apps em até 5 s, medidos só na chamada, e um app com os nove sinais em score 100, vermelho). O custo do `PackageManager` em aparelho fica na SPEC-022.
+- **Testes:** `DetectionModuleTest` (o grafo, uma classe de cada coletor, os conjuntos do S1 não trocados, as listas do S7 e do S9) e `ScanDeviceEndToEndTest` (grafo real com o inventário trocado por um falso: 300 apps em até 5 s, medidos só na chamada, e um app com os nove sinais em score 100, vermelho). O custo do `PackageManager` em aparelho fica na SPEC-022. Ícones (SPEC-031 BATCH-02): `AppIconModuleTest` (a ligação, que nada injeta antes do BATCH-03), `PackageManagerAppIconLoaderTest` (tamanho, pacote desinstalado, thread de IO e outra exceção subindo) e `CachedAppIconLoaderTest` (mesmo ícone não lido duas vezes, `null` não guardado, 4 MiB em bytes com o mais antigo saindo primeiro).
 
 ## Backup
 
