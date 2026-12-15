@@ -1,7 +1,16 @@
-# Estas regras a configuração padrão do detekt 1.23.8 isenta só em pastas de teste como **/test/**.
-# As pastas de teste das variantes (src/testNfcOnly, src/testHce...) não casam com esses padrões e
-# seriam tratadas como produção (nomes de teste entre crases, números mágicos). '**/src/test*/**'
-# as isenta como a src/test (ADR-024). O resto de cada lista repete a padrão.
+# Configuração do detekt comum a todos os módulos (SPEC-031 BATCH-03). Cada módulo usa esta, com
+# buildUponDefaultConfig, e o próprio detekt.yml por cima quando tem um: config.setFrom(files(comum,
+# local)). O último arquivo vence, chave por chave.
+#
+# 1. TooGenericExceptionCaught com allowedExceptionNameRegex '^$': o padrão (_|(ignore|expected).*)
+#    deixaria passar catch (expected: Exception). Exception, RuntimeException e Throwable são recusados
+#    com qualquer nome de variável. A SwallowedException fica com o padrão: o nome expected continua
+#    marcando a exceção esperada e descartada (ADR-027).
+# 2. Isenções de pasta de teste: a configuração padrão do detekt 1.23.8 isenta estas regras só em
+#    pastas como **/test/**. As pastas de teste das variantes (src/testDebug no app; src/testNfcOnly,
+#    src/testHce... no decoy-app) não casariam e seriam tratadas como produção (nomes de teste entre
+#    crases, números mágicos). '**/src/test*/**' as isenta como a src/test (ADR-024, SPEC-021). O resto
+#    de cada lista repete a padrão. O core-domain repõe as listas padrão no próprio arquivo.
 complexity:
   TooManyFunctions:
     excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/src/test*/**']
@@ -11,6 +20,7 @@ exceptions:
   ThrowingExceptionsWithoutMessageOrCause:
     excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/src/test*/**']
   TooGenericExceptionCaught:
+    allowedExceptionNameRegex: '^$'
     excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/src/test*/**']
 naming:
   FunctionNaming:
