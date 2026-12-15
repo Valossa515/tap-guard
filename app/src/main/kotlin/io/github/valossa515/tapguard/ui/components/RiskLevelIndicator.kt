@@ -51,7 +51,7 @@ fun RiskLevelIndicator(
 }
 
 @DrawableRes
-private fun RiskLevelUi.iconRes(): Int =
+internal fun RiskLevelUi.iconRes(): Int =
     when (this) {
         RiskLevelUi.GREEN -> R.drawable.ic_level_green
         RiskLevelUi.YELLOW -> R.drawable.ic_level_yellow

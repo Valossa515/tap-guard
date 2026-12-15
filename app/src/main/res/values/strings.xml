@@ -10,6 +10,28 @@
     <string name="risk_level_yellow_icon_description">Nível amarelo</string>
     <string name="risk_level_red_icon_description">Nível vermelho</string>
 
+    <!-- Selo do nível na linha da T3 (SPEC-031): o texto curto é o que o leitor de tela lê. -->
+    <string name="risk_level_green_short">Nada suspeito</string>
+    <string name="risk_level_yellow_short">Merece atenção</string>
+    <string name="risk_level_red_short">Perfil de golpe</string>
+
+    <!-- Rótulos curtos dos sinais (SPEC-031), juntados nos motivos da linha da T3 e reaproveitados pela T4.
+         "pode" só nos sinais que vêm de uma declaração ou de um pedido de permissão; os outros descrevem um fato
+         ou um estado do aparelho. -->
+    <string name="signal_untrusted_install_source_label">instalado fora da loja</string>
+    <string name="signal_nfc_permission_label">pode usar NFC</string>
+    <string name="signal_card_emulation_service_label">pode se passar por cartão</string>
+    <string name="signal_accessibility_service_enabled_label">tem acessibilidade ligada</string>
+    <string name="signal_overlay_permission_label">pode aparecer por cima de outros apps</string>
+    <string name="signal_recently_installed_label">instalado há poucos dias</string>
+    <string name="signal_unknown_default_payment_app_label">é o app de pagamento por aproximação</string>
+    <string name="signal_sms_permission_label">pode ler ou receber SMS</string>
+    <string name="signal_bank_lookalike_label">nome parecido com o de um banco</string>
+
+    <!-- Junção dos motivos da linha da T3 (SPEC-031): por recursos, e não pelo ListFormatter, para seguir o idioma dos rótulos. -->
+    <string name="scan_result_reasons_join">%1$s, %2$s</string>
+    <string name="scan_result_reasons_join_last">%1$s e %2$s</string>
+
     <!-- Títulos das telas: nomes da especificação (seção 10); a T1 em português, sem termo técnico (RNF-07). -->
     <string name="onboarding_title">Boas-vindas</string>
     <string name="home_title">Início</string>

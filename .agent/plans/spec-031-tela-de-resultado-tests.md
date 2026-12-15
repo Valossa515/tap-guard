@@ -344,3 +344,95 @@ Não é teste, mas foi conferida do mesmo jeito:
   - no `core-domain/src/testFixtures`, o detekt acusou `MagicNumber`: o arquivo local vence o comum, e as fixtures continuam analisadas como produção;
   - no `decoy-app/src/testFull`, não acusou: a pasta de teste da variante continua isenta.
 - **Código atual que caiu:** só o `catch (expected: RuntimeException)` do `PackageManagerAppInventory`. Ganhou `@Suppress` pontual, por decisão do usuário.
+
+## BATCH-04 — Linha da T3
+
+### Escopo
+
+- **`ScanResultRow`** (a linha sem estado, em `ScanResultScreen.kt`):
+  - a frase dos motivos: um, dois e três motivos, e a linha com os nove sinais;
+  - a `lookalike` com o motivo do banco, na ordem dos sinais;
+  - o verde sem frase;
+  - um nó só para o leitor de tela, com o texto do selo de cada nível;
+  - o toque com o pacote nos três níveis;
+  - o quadrado neutro no lugar do ícone.
+- **Por tabela, pela linha:** o `RiskLevelBadge` (texto curto e ícone sem descrição), o `Signal.labelRes()` (os nove rótulos) e o `AppIconPlaceholder`.
+
+O `ScanResultContent` (estados, lista e lista recolhida) é do BATCH-05. O `AppIcon` com o carregador é do BATCH-06: no BATCH-04 a linha ainda não tem ícone, e o quadrado neutro é o que aparece.
+
+**Emenda 1.6 do contrato e 1.4 do aceite, antes do código.** Pedidos do usuário:
+- **O quadrado neutro** (`row-without-icon-shows-neutral-placeholder-AC-015`): o `AppIconPlaceholder` ganha o `testTag` `app-icon-placeholder`. O quadrado não tem texto pelo qual um teste o ache, e o `testTag` não é lido pelo leitor de tela. É o caso que a skill de testes do Android admite ("só quando não há texto estável").
+- **Os nove rótulos exatos:** o caso de muitos motivos usa os nove sinais. Assim, um "pode" num sinal que é fato e um sinal sem rótulo derrubam um teste. Só a `lookalike` (S1, S2, S6 e S9) deixaria S4, S5, S7 e S8 sem conferência.
+- **O texto do selo no nó unido e nenhuma descrição de ícone:** um selo sem texto para o leitor de tela e um ícone com descrição repetindo o nível derrubam o caso do nó único.
+- **O verde com sinais:** um verde sem sinais não teria frase nem com a condição do nível tirada.
+
+### Infraestrutura
+
+- **Execução:** Robolectric `@Config(sdk = [36])`, JUnit 4 e `createEmptyComposeRule()` do `v2`, sem Hilt, como o `HomeContentTest`.
+- **Tela:** `Robolectric.buildActivity(ComponentActivity::class.java)` com `TapGuardTheme` e as linhas numa `Column` com rolagem.
+- **Dados:** `ResultApp` com `aRiskResult` (`testFixtures` do `core-domain`). Os sinais entram fora da ordem de S1 a S9: o `RiskResult` guarda a ordem de entrada (`LinkedHashSet`), então ordenar pelo conjunto derruba um teste.
+- **Valores escritos à mão:** os textos esperados, com a junção e a maiúscula.
+- **Nó unido:** a lista `SemanticsProperties.Text` do nó clicável da linha.
+
+### Unitários — `ScanResultContentTest`
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | Linhas com um (S2), dois (S6 e S1), três (S8, S3 e S5) e os nove motivos (de S9 a S1) | "Pode usar NFC"; "Instalado fora da loja e instalado há poucos dias"; "Pode se passar por cartão, pode aparecer por cima de outros apps e pode ler ou receber SMS"; a frase dos nove, na ordem de S1 a S9 | AC-010, AC-011 |
+| 2 | A `lookalike` com S9, S6, S2 e S1 | "Instalado fora da loja, pode usar NFC, instalado há poucos dias e nome parecido com o de um banco" | AC-010, AC-011 |
+| 3 | Um verde confiável com S1 e S2 | O nome e "Nada suspeito"; nenhum texto com "fora da loja" nem "NFC" | AC-010 |
+| 4 | Um vermelho, um amarelo e um verde | Três nós clicáveis; o texto de cada um é o nome, o selo ("Perfil de golpe", "Merece atenção" ou "Nada suspeito") e, nos alertas, a frase; nenhum com descrição | AC-010 |
+| 5 | Toque no vermelho, no amarelo e no verde | O lambda recebe o pacote de cada um, nessa ordem | AC-013 |
+| 6 | Duas linhas | Dois quadrados neutros, de 40 por 40 dp | AC-015 |
+
+### Conferência por mutação planejada (nenhuma commitada)
+
+| # | Mutação | Deve ser pega por |
+| --- | --- | --- |
+| M1 | Verde com a frase dos motivos: sem a condição do nível | 3, 4 |
+| M2 | Selo sem texto para o leitor de tela: `clearAndSetSemantics {}` no texto do selo | 4 |
+| M2b | Ícone do selo com descrição ("Nível vermelho"), repetindo o nível | 4 |
+| M3 | "pode" num sinal que é fato: S9 como "pode ter nome parecido com o de um banco" | 1, 2 |
+| M3b | "pode" num sinal que é fato: S4 como "pode ter acessibilidade ligada" | 1 |
+| M4 | Um sinal sem rótulo: S5 com o texto vazio | 1 |
+| M4b | Um sinal sem rótulo: o S8 fora do filtro | 1 |
+| M5 | Junção errada com dois motivos: a última junção com vírgula | 1 |
+| M5b | Junção errada: os dois lados da última junção trocados | 1, 2 |
+| M6 | Os rótulos na ordem do conjunto, e não de S1 a S9 | 1, 2 |
+| M7 | Sem a maiúscula | 1, 2, 4 |
+| M8 | A linha sem o quadrado neutro | 6 |
+| M9 | O toque passando o nome, e não o pacote | 5 |
+
+### Resultados do BATCH-04 — 2026-12-15
+
+- **`ScanResultContentTest`:** 6, todos verdes, com XML novo.
+- **Só no CI:** nenhum.
+- **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação.
+
+### Conferência por mutação do BATCH-04 (nenhuma commitada)
+
+**Como rodou:** script no scratchpad (`spec031_b04_mutations.py`), com as mesmas regras do BATCH-03:
+- uma ou mais trocas exatas por mutação, cada uma aparecendo uma vez só;
+- o diff mostrado;
+- os resultados do `app` apagados antes de cada rodada, e um XML novo exigido;
+- o arquivo devolvido byte a byte num `finally`.
+
+**Controle antes, sem mutação:** 6 testes, sem falha. **Depois:** `git status` sem mudança em produção.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M1 | Verde com a frase (sem a condição do nível) | Pega | verde sem motivos; nó único |
+| M2 | `clearAndSetSemantics {}` no texto do selo | Pega | nó único; verde sem motivos; `lookalike` |
+| M2b | Ícone do selo com a descrição "Nível vermelho" | Pega | nó único |
+| M3 | S9 como "pode ter nome parecido com o de um banco" | Pega | um, dois, três e nove; `lookalike`; nó único |
+| M3b | S4 como "pode ter acessibilidade ligada" | Pega | um, dois, três e nove |
+| M4 | S5 com o texto vazio | Pega | um, dois, três e nove |
+| M4b | S8 fora do filtro | Pega | um, dois, três e nove; nó único |
+| M5 | A última junção com vírgula | Pega | um, dois, três e nove; `lookalike` |
+| M5b | Os lados da última junção trocados | Pega | um, dois, três e nove; `lookalike` |
+| M6 | Os rótulos na ordem do conjunto | Pega | um, dois, três e nove; `lookalike` |
+| M7 | Sem a maiúscula | Pega | um, dois, três e nove; `lookalike`; nó único |
+| M8 | A linha sem o quadrado neutro | Pega | quadrado neutro |
+| M9 | O toque passando o nome | Pega | toque com o pacote |
+
+**Nenhuma sobreviveu.** A M3b e a M4 só caem no caso dos nove sinais: a `lookalike` sozinha não confere S4 nem S5 (emenda 1.6).
