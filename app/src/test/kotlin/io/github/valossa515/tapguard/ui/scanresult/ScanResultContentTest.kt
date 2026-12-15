@@ -21,10 +21,12 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -59,6 +61,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -232,13 +235,18 @@ class ScanResultContentTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `greens header arrow points down collapsed and up expanded with no description`() {
         showContent(withGreens)
         assertArrow(R.drawable.ic_expand_more)
+        val collapsed = arrowPixels()
 
         compose.onNodeWithText(HEADER).performClick()
 
         assertArrow(R.drawable.ic_expand_less)
+        val expanded = arrowPixels()
+        assertEquals(collapsed.size, expanded.size)
+        assertFalse("a seta desenhada não mudou com o estado", collapsed.contentEquals(expanded))
     }
 
     @Test
@@ -377,6 +385,18 @@ class ScanResultContentTest {
     private fun placeholderCount() = placeholders().fetchSemanticsNodes().size
 
     private fun placeholders() = compose.onAllNodesWithTag(APP_ICON_PLACEHOLDER_TAG, useUnmergedTree = true)
+
+    /**
+     * Os pixels da seta como ela foi desenhada, para conferir a pintura e não só a chave de semântica
+     * (a chave e o `painterResource` poderiam ler valores diferentes).
+     */
+    private fun arrowPixels(): IntArray {
+        val image =
+            compose
+                .onNode(SemanticsMatcher.keyIsDefined(ArrowDrawableKey), useUnmergedTree = true)
+                .captureToImage()
+        return IntArray(image.width * image.height).also { image.readPixels(it) }
+    }
 
     private fun assertArrow(drawable: Int) {
         val config = compose.onNodeWithText(HEADER).fetchSemanticsNode().config
