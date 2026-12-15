@@ -7,15 +7,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.valossa515.tapguard.R
 import io.github.valossa515.tapguard.core.domain.scan.ResultApp
+import io.github.valossa515.tapguard.core.domain.scan.ScanResult
 import io.github.valossa515.tapguard.core.domain.signal.Signal
 import io.github.valossa515.tapguard.ui.components.AppIconPlaceholder
 import io.github.valossa515.tapguard.ui.components.RiskLevelBadge
@@ -42,6 +50,100 @@ fun ScanResultScreen(
         }
     }
 }
+
+/**
+ * T3 sem estado (SPEC-031): mostra o [uiState] e repassa os toques, sem ViewModel.
+ *
+ * - **Por estado:** `Loading` mostra só o progresso, descrito como "Carregando" para o leitor de
+ *   tela; `Empty`, a frase de primeira vez; `Error`, a mensagem e "Tentar de novo"; `Content`, a
+ *   lista.
+ * - **A lista:** um `LazyColumn` só, com os alertas na ordem do domínio ou, sem alertas, "Nada
+ *   suspeito encontrado.". A chave de cada linha é o pacote, e a das outras linhas tem `:`, que um
+ *   pacote nunca tem: numa nova emissão, a linha na tela continua a mesma. O [listState] vem de fora
+ *   para os testes conferirem a rolagem.
+ */
+@Composable
+fun ScanResultContent(
+    uiState: ScanResultUiState,
+    onAppClick: (String) -> Unit,
+    onRetryClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        Text(
+            text = stringResource(id = R.string.scan_result_title),
+            modifier = Modifier.padding(all = 24.dp),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        when (uiState) {
+            ScanResultUiState.Loading -> {
+                val description = stringResource(id = R.string.home_loading_description)
+                CircularProgressIndicator(
+                    modifier =
+                        Modifier
+                            .padding(horizontal = 24.dp)
+                            .semantics { contentDescription = description },
+                )
+            }
+
+            ScanResultUiState.Empty -> {
+                Message(text = stringResource(id = R.string.home_first_time))
+            }
+
+            ScanResultUiState.Error -> {
+                Column(
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(space = 16.dp),
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.scan_result_error),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Button(onClick = onRetryClick) {
+                        Text(text = stringResource(id = R.string.scan_result_retry))
+                    }
+                }
+            }
+
+            is ScanResultUiState.Content -> {
+                ResultList(result = uiState.result, onAppClick = onAppClick, listState = listState)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultList(
+    result: ScanResult,
+    onAppClick: (String) -> Unit,
+    listState: LazyListState,
+) {
+    LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
+        if (result.alerts.isEmpty()) {
+            item(key = NO_ALERTS_KEY, contentType = MESSAGE_TYPE) {
+                Message(text = stringResource(id = R.string.risk_level_green_text))
+            }
+        } else {
+            items(items = result.alerts, key = { it.packageName }, contentType = { APP_TYPE }) {
+                ScanResultRow(app = it, onAppClick = onAppClick)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Message(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+        style = MaterialTheme.typography.bodyLarge,
+    )
+}
+
+private const val APP_TYPE = "app"
+private const val MESSAGE_TYPE = "message"
+private const val NO_ALERTS_KEY = "message:no-alerts"
 
 /**
  * Uma linha da T3 (SPEC-031), sem estado: o espaço do ícone, o nome gravado na varredura, o
