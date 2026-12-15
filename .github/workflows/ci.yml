@@ -153,7 +153,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
+
+      # O cache do setup-java (cache: gradle) so restaura com a chave exata: um PR que mexe em
+      # qualquer .gradle.kts, ou o primeiro push na main depois de um build que falhou, baixa
+      # todas as dependencias do Maven Central de novo e esbarra no limite de requisicoes (429).
+      # Aqui o restore-keys aproveita o cache mais proximo e so baixa o que mudou.
+      - name: Cache das dependencias do Gradle
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
 
       # O Robolectric baixa as imagens do Android (android-all-instrumented) do Maven
       # Central na hora do teste, fora do cache do Gradle. Uma falha de rede nesse
@@ -366,7 +379,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
+
+      # O cache do setup-java (cache: gradle) so restaura com a chave exata: um PR que mexe em
+      # qualquer .gradle.kts, ou o primeiro push na main depois de um build que falhou, baixa
+      # todas as dependencias do Maven Central de novo e esbarra no limite de requisicoes (429).
+      # Aqui o restore-keys aproveita o cache mais proximo e so baixa o que mudou.
+      - name: Cache das dependencias do Gradle
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
 
       # O emulador precisa da aceleracao do KVM, que o runner tem mas so o root acessa.
       - name: Liga o KVM
