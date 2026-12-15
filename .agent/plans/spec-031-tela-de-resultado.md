@@ -412,7 +412,7 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A relação
   - **Robolectric:** 129 testes unitários do `app` passando; o `ScanResultContentTest` com 19.
   - **Instrumentado:** o `HomeScreenTest` com a T3 e as iscas, verde no emulador da API 37 junto com os outros 10. No CI, roda no job "Ponta a ponta".
   - **Um caso antigo da navegação ajustado:** a T2 ficou 40 dp mais alta (plano de testes).
-- **Mutações:** 10 de 11 pegas, com controle antes e resultados novos exigidos. Entre elas, a chave pela posição, que tinha sobrevivido no BATCH-05. A M11 (a pintura da seta fixa, com a chave seguindo o estado) sobreviveu: é o limite da chave de semântica, registrado no plano de testes.
+- **Mutações:** 11 de 11 pegas, com controle antes e resultados novos exigidos. Entre elas, a chave pela posição, que tinha sobrevivido no BATCH-05. A M11 (a pintura da seta fixa, com a chave seguindo o estado) sobreviveu na primeira rodada. Caiu na segunda, depois que o caso da seta passou a comparar as imagens do nó por `captureToImage` com `@GraphicsMode(NATIVE)` (pedido do usuário antes do push).
 - **C-10 (2026-12-15, emulador da API 37):** conferida, com a depuração sem fio do A54 desligada e o adb sem nenhum aparelho antes.
   - O release foi assinado com a chave de debug local no scratchpad e passou no `apksigner verify`; o pacote ficou sem `DEBUGGABLE`.
   - Na T3, "Banco Tap Guard Teste" tem "Perfil de golpe" e "Instalado fora da loja, pode usar NFC e instalado há poucos dias", **sem "nome parecido com o de um banco"**.

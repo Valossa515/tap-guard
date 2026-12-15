@@ -557,7 +557,7 @@ A chave e o `contentType` do `LazyColumn` não têm teste neste batch. A rolagem
 | 16 | `ScanResultContentTest` | 300 itens: rolar até o último índice | "App g149" à vista | AC-016 |
 | 17 | `ScanResultContentTest` | 300 alertas, rolados até "App a100"; nova emissão com um app novo no topo | "App a100" no mesmo lugar da tela | AC-016 |
 | 18 | `ScanResultContentTest` | 300 alertas com um carregador que fica suspenso; depois rolar até o fim | Na abertura, de 1 a 40 pacotes pedidos, com "a000" e sem "a299", e um quadrado por linha composta; no fim, "a299" pedido e menos de 300 no total | AC-015, AC-016 |
-| 19 | `ScanResultContentTest` | O cabeçalho dos verdes antes e depois do toque | A seta para baixo, depois para cima; o cabeçalho sem descrição | AC-012 |
+| 19 | `ScanResultContentTest` | O cabeçalho dos verdes antes e depois do toque | A seta para baixo, depois para cima (a chave e a imagem do nó por `captureToImage`, diferentes nos dois estados); o cabeçalho sem descrição | AC-012 |
 | N1 | `TapGuardNavHostTest` | "Ver apps" | A T3 falsa com a linha "App falso" | AC-014 |
 | N2 | `TapGuardNavHostTest` | Toque em "App falso" | A T4 com "Pacote: com.example.fake" | AC-014 |
 | H1 | `HomeContentTest` | `Empty` e `Content`, sem e com varredura | "Verificar agora" e "Acho que caí em um golpe" nos mesmos limites; "Verificando seu aparelho…" só com varredura | AC-019 |
@@ -606,6 +606,10 @@ Controle antes (51 testes das três classes, todos verdes). Para cada mutação:
 | M8 | Os alertas compostos todos num item só | Pega | os quatro casos dos 300 itens |
 | M9 | "Ver apps" levando à T4 | Pega | os dois casos novos da navegação |
 | M10 | O aviso da T2 lido pelo leitor de tela fora da varredura | Pega | três casos da SPEC-030 e o novo da T2 |
-| M11 | A pintura da seta fixa, com a chave seguindo o estado | **Sobreviveu** | — |
+| M11 | A pintura da seta fixa, com a chave seguindo o estado | Pega (na segunda rodada) | `greens header arrow…`, pela comparação das imagens ("a seta desenhada não mudou com o estado") |
 
-**10 de 11 pegas.** A M11 é o limite da chave de semântica (emenda 1.8). O teste lê a chave, e não o desenho, porque um `Icon` sem descrição não deixa nada na árvore de semântica, e o Robolectric não compara pinturas. A chave e o `painterResource` leem a mesma variável `arrow`, e só uma mudança que separe as duas escapa. A M3, que fixa a variável, é pega.
+**11 de 11 pegas.**
+
+- **Primeira rodada:** a M11 sobreviveu. O teste lia só a chave de semântica, e um `Icon` sem descrição não deixa o desenho na árvore de semântica.
+- **Correção, pedida pelo usuário antes do push:** o caso 19 captura a imagem do nó da seta com `captureToImage`, com a lista recolhida e com ela aberta, e confere que as duas são diferentes. O caso roda com `@GraphicsMode(NATIVE)`, só nele: é o primeiro uso no projeto. A chave continua para dizer qual seta, e a imagem prova que a pintura mudou.
+- **Segunda rodada** (controle verde antes, com a M3 junto): a M11 caiu pela comparação das imagens, e a M3 continua pega.
