@@ -10,6 +10,11 @@
     <string name="risk_level_yellow_icon_description">Nível amarelo</string>
     <string name="risk_level_red_icon_description">Nível vermelho</string>
 
+    <!-- Selo do nível na linha da T3 (SPEC-031): o texto curto é o que o leitor de tela lê. -->
+    <string name="risk_level_green_short">Nada suspeito</string>
+    <string name="risk_level_yellow_short">Merece atenção</string>
+    <string name="risk_level_red_short">Perfil de golpe</string>
+
     <!-- Títulos das telas: nomes da especificação (seção 10); a T1 em português, sem termo técnico (RNF-07). -->
     <string name="onboarding_title">Boas-vindas</string>
     <string name="home_title">Início</string>
