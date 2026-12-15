@@ -16,10 +16,17 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.valossa515.tapguard.R
 import io.github.valossa515.tapguard.core.domain.scan.ResultApp
@@ -58,9 +65,12 @@ fun ScanResultScreen(
  *   tela; `Empty`, a frase de primeira vez; `Error`, a mensagem e "Tentar de novo"; `Content`, a
  *   lista.
  * - **A lista:** um `LazyColumn` só, com os alertas na ordem do domínio ou, sem alertas, "Nada
- *   suspeito encontrado.". A chave de cada linha é o pacote, e a das outras linhas tem `:`, que um
- *   pacote nunca tem: numa nova emissão, a linha na tela continua a mesma. O [listState] vem de fora
- *   para os testes conferirem a rolagem.
+ *   suspeito encontrado."; depois, o cabeçalho dos verdes e, só com a lista aberta, os verdes. A
+ *   lista dos verdes começa recolhida, e o estado aberto fica num `rememberSaveable` fora da lista,
+ *   que sobrevive à rotação. Sem verdes, não há cabeçalho.
+ * - **Chaves:** a de cada linha é o pacote, e a das outras tem `:`, que um pacote nunca tem: numa
+ *   nova emissão, a linha na tela continua a mesma. O [listState] vem de fora para os testes
+ *   conferirem a rolagem.
  */
 @Composable
 fun ScanResultContent(
@@ -70,6 +80,7 @@ fun ScanResultContent(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
+    var greensExpanded by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxSize()) {
         Text(
             text = stringResource(id = R.string.scan_result_title),
@@ -107,7 +118,13 @@ fun ScanResultContent(
             }
 
             is ScanResultUiState.Content -> {
-                ResultList(result = uiState.result, onAppClick = onAppClick, listState = listState)
+                ResultList(
+                    result = uiState.result,
+                    greensExpanded = greensExpanded,
+                    onGreensHeaderClick = { greensExpanded = !greensExpanded },
+                    onAppClick = onAppClick,
+                    listState = listState,
+                )
             }
         }
     }
@@ -116,6 +133,8 @@ fun ScanResultContent(
 @Composable
 private fun ResultList(
     result: ScanResult,
+    greensExpanded: Boolean,
+    onGreensHeaderClick: () -> Unit,
     onAppClick: (String) -> Unit,
     listState: LazyListState,
 ) {
@@ -129,7 +148,47 @@ private fun ResultList(
                 ScanResultRow(app = it, onAppClick = onAppClick)
             }
         }
+        if (result.greens.isNotEmpty()) {
+            item(key = GREENS_HEADER_KEY, contentType = HEADER_TYPE) {
+                GreensHeader(
+                    count = result.greens.size,
+                    expanded = greensExpanded,
+                    onClick = onGreensHeaderClick,
+                )
+            }
+        }
+        if (greensExpanded) {
+            items(items = result.greens, key = { it.packageName }, contentType = { APP_TYPE }) {
+                ScanResultRow(app = it, onAppClick = onAppClick)
+            }
+        }
     }
+}
+
+/**
+ * O cabeçalho dos verdes: "N apps sem nada suspeito", um botão que abre e fecha a lista, com o
+ * estado "recolhida" ou "aberta" para o leitor de tela.
+ */
+@Composable
+private fun GreensHeader(
+    count: Int,
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    val state =
+        stringResource(
+            id = if (expanded) R.string.scan_result_greens_expanded else R.string.scan_result_greens_collapsed,
+        )
+    Text(
+        text = pluralStringResource(id = R.plurals.home_count_green, count = count, count),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { stateDescription = state }
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+        style = MaterialTheme.typography.titleSmall,
+    )
 }
 
 @Composable
@@ -142,8 +201,10 @@ private fun Message(text: String) {
 }
 
 private const val APP_TYPE = "app"
+private const val HEADER_TYPE = "header"
 private const val MESSAGE_TYPE = "message"
 private const val NO_ALERTS_KEY = "message:no-alerts"
+private const val GREENS_HEADER_KEY = "header:greens"
 
 /**
  * Uma linha da T3 (SPEC-031), sem estado: o espaço do ícone, o nome gravado na varredura, o
