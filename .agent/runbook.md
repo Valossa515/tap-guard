@@ -254,12 +254,24 @@ Cuidados: a contagem sai do banco do app (`run-as`, cópia apagada no fim), só 
 
 ### T3 no aparelho (SPEC-031)
 
-**Não feito no BATCH-06** (fora do pedido do batch; fica para a próxima rodada no A54). Com as mesmas iscas e os mesmos cuidados:
+**Só o app de debug, sem isca.** Mesmos cuidados: só o A54 no `$ADB devices` (um guarda que aborta com outro aparelho) e `ANDROID_SERIAL`. Nenhum nome de app sai do aparelho: só contagens e tempos.
 
-1. `INSTALAR=0 bash .github/scripts/ponta-a-ponta.sh rodar nfcOnly,hce,hceDisabled,lookalike io.github.valossa515.tapguard.ui.home.HomeScreenTest`: o caso `seeAppsListsDecoysAsScamProfileAndOpensDetail` confere as iscas entre os alertas da T3 e a T4 com o pacote.
-2. `./gradlew :app:installDebug`, abrir a T3 com os apps do aparelho, abrir os verdes e rolar até o fim e voltar; depois `$ADB shell dumpsys gfxinfo io.github.valossa515.tapguard`: anotar só os quadros e a porcentagem de quadros lentos ("Janky frames").
-3. Ícones: anotar só se algum ícone ficou no quadrado neutro com o app instalado, e a contagem (nenhum nome de app).
-4. Desinstalar no fim.
+1. `./gradlew :app:assembleDebug` e `$ADB install` (avisar antes); conferir que não havia pacote `tapguard`.
+2. **Tempo até a T3:** abrir a frio (`am start -W`), passar a T1 e esperar a varredura. Depois, três vezes: voltar à T2, `dumpsys gfxinfo <pacote> reset`, tocar em "Ver apps" e ler o `framestats`, do quadro que tratou o toque até o último quadro (inclui a animação da navegação). O `uiautomator dump` não serve para medir: um dump leva ~2,4 s.
+3. **Rolagem até o fim:** abrir os verdes, `gfxinfo reset`, 35 arrastos rápidos (`input swipe` de 200 ms) e ler `dumpsys gfxinfo`. O fim é conferido por um arrasto a mais que não muda a tela (hash dos textos).
+4. **Ícones ao rolar:** entrar de novo na T3 (ViewModel e cache novos), abrir os verdes e, em cinco pontos da lista, contar as cores do quadrado do ícone de cada linha num `screencap` cru, 1,5 s depois do arrasto. O quadrado neutro tem uma cor só; o controle é um quadrado vazio à direita de cada linha, que também tem de dar uma. Sem olhar nem guardar as capturas.
+5. `$ADB uninstall`, `adb disconnect` e desligar a depuração sem fio no celular.
+
+**Registro (2026-12-15, A54, Android 17, depuração por Wi-Fi, só o app de debug, sem isca):**
+
+| Medida | Real |
+| --- | --- |
+| Aparelho | 113 apps: 0 vermelhos, 13 amarelos e 100 verdes (contagens da T2) |
+| Abertura a frio (`am start -W`) | 1.183 ms; a T2 com "Ver apps" ~2,6 s depois de "Começar" (varredura da abertura) |
+| Toque em "Ver apps" até o último quadro da T3 | 785, 782 e 797 ms (três rodadas, 41 a 43 quadros, com a animação da navegação) |
+| Rolagem até o fim, verdes abertos, cache frio | 1.226 quadros; **quadros lentos 28 (2,28%)** (legado: 126, 10,28%); percentis 50/90/95/99: 7, 17, 26 e 40 ms; 28 com a thread da interface lenta, 0 uploads de bitmap lentos, 2 vsync perdidos |
+| Ícones ao rolar | Carregam: nos cinco pontos (39 linhas), nenhum quadrado neutro 1,5 s depois do arrasto; o controle deu uma cor nas 8 linhas medidas. A medida logo depois do arrasto não vale, porque a lista ainda se movia |
+| Fim | `adb uninstall`, nenhum pacote `tapguard`, `adb disconnect`; pedido ao usuário para desligar a depuração sem fio no celular |
 
 Com as iscas do roteiro acima, nunca a `full`, o `HomeScreenTest` roda pelo script: `INSTALAR=0 bash .github/scripts/ponta-a-ponta.sh rodar nfcOnly,hce,hceDisabled,lookalike io.github.valossa515.tapguard.ui.home.HomeScreenTest`.
 

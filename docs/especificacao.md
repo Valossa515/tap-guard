@@ -391,6 +391,7 @@ Os testes não usam malware real. O alvo é um app isca próprio, inofensivo, qu
 - **Interface sem Hilt (Robolectric):** a T3 é testada pelo `ScanResultContent` sem estado: a linha (selo, motivos com um, dois e três sinais e os nove rótulos), os estados, a lista recolhida dos verdes com a seta, a restauração e 300 itens (só uma janela composta, a rolagem até o fim, a mesma linha no mesmo lugar numa nova emissão e os ícones pedidos só para as linhas à vista). O `ScanResultViewModel` é testado sozinho, e a navegação usa uma T3 falsa.
 - **T2 sem deslocamento:** os botões ficam no mesmo lugar com e sem varredura.
 - **Ponta a ponta:** o teste instrumentado da T2 também abre a T3 e confere cada isca entre os alertas, com "Perfil de golpe", a `lookalike` com "nome parecido com o de um banco" e o toque abrindo a T4 com o pacote. Roda no job "Ponta a ponta" do CI.
+- **No A54 (só o app de debug):** a T3 aparece em ~0,8 s depois de "Ver apps", com 113 apps; ao rolar até o fim, 2,28% de quadros lentos, e os ícones carregam (runbook).
 - **C-10 (no emulador da API 37):** o release assinado só na máquina, com a `lookalike`, mostra a isca sem "nome parecido com o de um banco". O APK assinado não sai da máquina e é apagado no fim (runbook).
 - **Conferência por mutação:** o plano de testes da SPEC-031 lista cada mutação.
 

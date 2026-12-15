@@ -215,7 +215,7 @@ Seis tarefas desde a emenda 1.2 (2026-12-14), uma por batch:
      - uma seta em vetor no `res/drawable` (sem `material-icons`), que muda com o estado aberto ou recolhido;
      - decorativa, sem descrição, porque o estado já vai para o leitor de tela pelo `stateDescription`;
      - com teste e conferência por mutação (a seta que não muda com o estado);
-   - a C-10 no emulador (com a depuração sem fio do A54 desligada antes); a rodada no A54 (ícones e `gfxinfo`), **não feita**: fora do pedido do batch, com os passos no runbook;
+   - a C-10 no emulador (com a depuração sem fio do A54 desligada antes); a rodada no A54 (ícones e `gfxinfo`), feita antes do push, a pedido do usuário;
    - a documentação; `./gradlew build` e a validação do SDD. Fecha a #19.
 
 ## Documentação
@@ -418,7 +418,12 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A relação
   - Na T3, "Banco Tap Guard Teste" tem "Perfil de golpe" e "Instalado fora da loja, pode usar NFC e instalado há poucos dias", **sem "nome parecido com o de um banco"**.
   - Nenhuma mudança no `build.gradle.kts`, no `ci.yml` nem no `ponta-a-ponta.sh`. Os pacotes foram desinstalados, o APK assinado apagado e o emulador desligado.
   - Registro no runbook e na linha C-10 do plano da SPEC-022.
-- **Rodada no A54 (ícones e `gfxinfo`):** não feita, porque estava fora do pedido do batch. Os passos estão no runbook › "T3 no aparelho (SPEC-031)".
+- **Rodada no A54 (2026-12-15, antes do push, a pedido do usuário; só o app de debug, sem isca, sem nomes de apps):** registro no runbook › "T3 no aparelho (SPEC-031)".
+  - 113 apps: 0 vermelhos, 13 amarelos e 100 verdes.
+  - Do toque em "Ver apps" ao último quadro da T3: ~790 ms nas três rodadas, com a animação.
+  - Rolagem até o fim com os verdes abertos e o cache frio: 1.226 quadros, 2,28% lentos, percentil 90 de 17 ms.
+  - Ícones: nenhum quadrado neutro 1,5 s depois de cada arrasto, nos cinco pontos medidos.
+  - O app foi desinstalado, com `adb disconnect` no fim.
 - **Review:**
   - **Um achado, corrigido:** o KDoc da `MainActivity` falava só do `hiltViewModel()` da T2.
   - **Conferido:** os dois `hiltViewModel()` só nos padrões dos parâmetros do `NavHost` (AC-020); nenhum `@Suppress` novo; nenhuma permissão nova; nenhuma biblioteca nova; nenhum resto de `scan_result_provisional_app` nem do `listState`. O ícone e o quadrado têm o mesmo tamanho, então a linha não pula quando o ícone chega.
