@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,10 +20,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -168,8 +172,10 @@ private fun LazyListScope.resultItems(
 }
 
 /**
- * O cabeçalho dos verdes: "N apps sem nada suspeito", um botão que abre e fecha a lista, com o
- * estado "recolhida" ou "aberta" para o leitor de tela.
+ * O cabeçalho dos verdes: "N apps sem nada suspeito" e uma seta, num botão que abre e fecha a lista,
+ * com o estado "recolhida" ou "aberta" para o leitor de tela. A seta aponta para baixo com a lista
+ * recolhida e para cima com ela aberta. É decorativa, sem descrição, porque o estado já vai para o
+ * leitor de tela; o desenho vai em [ArrowDrawableKey], que só os testes leem.
  */
 @Composable
 private fun GreensHeader(
@@ -181,17 +187,32 @@ private fun GreensHeader(
         stringResource(
             id = if (expanded) R.string.scan_result_greens_expanded else R.string.scan_result_greens_collapsed,
         )
-    Text(
-        text = pluralStringResource(id = R.plurals.home_count_green, count = count, count),
+    val arrow = if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more
+    Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { stateDescription = state }
                 .padding(horizontal = 24.dp, vertical = 16.dp),
-        style = MaterialTheme.typography.titleSmall,
-    )
+        horizontalArrangement = Arrangement.spacedBy(space = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = pluralStringResource(id = R.plurals.home_count_green, count = count, count),
+            modifier = Modifier.weight(weight = 1f),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Icon(
+            painter = painterResource(id = arrow),
+            contentDescription = null,
+            modifier = Modifier.semantics { this[ArrowDrawableKey] = arrow },
+        )
+    }
 }
+
+/** O drawable da seta do cabeçalho dos verdes, para os testes. O leitor de tela não lê esta chave. */
+internal val ArrowDrawableKey = SemanticsPropertyKey<Int>(name = "ArrowDrawable")
 
 @Composable
 private fun Message(text: String) {
