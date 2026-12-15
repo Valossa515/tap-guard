@@ -423,19 +423,19 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A relação
   - **Um achado, corrigido:** o KDoc da `MainActivity` falava só do `hiltViewModel()` da T2.
   - **Conferido:** os dois `hiltViewModel()` só nos padrões dos parâmetros do `NavHost` (AC-020); nenhum `@Suppress` novo; nenhuma permissão nova; nenhuma biblioteca nova; nenhum resto de `scan_result_provisional_app` nem do `listState`. O ícone e o quadrado têm o mesmo tamanho, então a linha não pula quando o ícone chega.
 - **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação. Inclui ktlint, o detekt nos seis módulos, `lintDebug`, `lintRelease`, o lint de cada variante e o `koverVerify`. `validate-spec.sh` com as 62 especificações válidas.
-- **Tamanho real:** 431 linhas adicionadas e 100 removidas (148 de Kotlin, 20 dos dois vetores, 1 removida do `strings.xml` e 263 de testes, sem Markdown nem artefatos do SDD), contra ~356 (81 + 275): 21% acima, e abaixo de 500.
+- **Tamanho real:** 451 linhas adicionadas e 100 removidas (148 de Kotlin, 20 dos dois vetores, 1 removida do `strings.xml` e 283 de testes, sem Markdown nem artefatos do SDD), contra ~356 (81 + 275): 27% acima, e abaixo de 500. Eram 431 antes das 20 linhas da comparação das imagens da seta, pedida antes do push.
   - **O código (+87, 168 contra 81):**
     - a seta da emenda 1.8 (o cabeçalho numa `Row` com o `Icon` e a chave, ~25 linhas, e os 20 dos dois vetores), que a estimativa não tinha;
     - a lista em `LazyListScope.resultItems`, que reindentou ~30 linhas, contadas como removidas e adicionadas;
     - os KDocs do `AppIcon`, da tela com estado e do aviso da T2.
-  - **Os testes (−12, 263 contra 275).**
+  - **Os testes (+8, 283 contra 275):** 263 até a conferência e 20 da comparação das imagens da seta.
 - **Divergências do contrato:** só as da emenda 1.8, nenhuma de comportamento.
 
 ## Fecho da SPEC-031 — 2026-12-15
 
 - **Seis batches:** a T3 lista os apps da última varredura, a mesma da T2, com os alertas por score, o selo do nível e os motivos em português, e os verdes numa lista recolhida. Os ícones são lidos só para as linhas à vista. O toque abre a T4 com o pacote, e a C-10 foi conferida.
-- **Tamanho real da spec:** 2.329 linhas adicionadas (431, 364, 343, 396, 364 e 431, sem Markdown nem artefatos do SDD; a configuração comum do detekt do BATCH-03 fica à parte):
-  - contra ~1.570 da primeira estimativa (quatro batches): 48% acima;
-  - contra ~2.058 da reestimativa da emenda 1.2 (seis batches): 13% acima.
+- **Tamanho real da spec:** 2.349 linhas adicionadas (431, 364, 343, 396, 364 e 451, sem Markdown nem artefatos do SDD; a configuração comum do detekt do BATCH-03 fica à parte):
+  - contra ~1.570 da primeira estimativa (quatro batches): 50% acima;
+  - contra ~2.058 da reestimativa da emenda 1.2 (seis batches): 14% acima.
   - O excesso veio dos cenários pedidos depois das estimativas (as emendas 1.4 a 1.8), dos KDocs e das quebras de linha do ktlint e do detekt.
 
