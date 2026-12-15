@@ -211,6 +211,10 @@ Seis tarefas desde a emenda 1.2 (2026-12-14), uma por batch:
 6. [ ] BATCH-06 — **ligação e fecho:**
    - o `AppIcon`; a tela com estado e a navegação; a T2 sem deslocamento;
    - os testes dos 300 itens, da navegação, da T2 e o instrumentado;
+   - **a seta do cabeçalho dos verdes** (pedido do usuário depois do review do BATCH-05), com emenda do contrato antes do código:
+     - uma seta em vetor no `res/drawable` (sem `material-icons`), que muda com o estado aberto ou recolhido;
+     - decorativa, sem descrição, porque o estado já vai para o leitor de tela pelo `stateDescription`;
+     - com teste e conferência por mutação (a seta que não muda com o estado);
    - a C-10 no emulador (com a depuração sem fio do A54 desligada antes); a rodada no A54 (ícones e `gfxinfo`);
    - a documentação; `./gradlew build` e a validação do SDD. Fecha a #19.
 
