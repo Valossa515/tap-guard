@@ -377,13 +377,22 @@ Os testes não usam malware real. O alvo é um app isca próprio, inofensivo, qu
 
   A `full` nunca é instalada em aparelho pessoal.
 - **A notificação** fica para a vigia (Etapa 5).
-- **Não conferidos, com o motivo:** 300 apps em aparelho, Android 8, 12 e 14 com NFC e a tela de acessibilidade da `full`. A matriz completa está no plano da SPEC-022. A `lookalike` no release (C-10) fica para a SPEC-031, que confere a falta do S9, não o nível.
+- **Não conferidos, com o motivo:** 300 apps em aparelho, Android 8, 12 e 14 com NFC e a tela de acessibilidade da `full`. A matriz completa está no plano da SPEC-022. A `lookalike` no release (C-10) foi conferida na SPEC-031, no emulador da API 37: sem o S9, como esperado (o nível não é conferido).
 
 **Tela de início (SPEC-030, concluída em 2026-12-10)**
 
 - **Interface sem Hilt (Robolectric):** a T2 é testada pelo `HomeContent` sem estado, nos quatro estados, com o semáforo, as contagens (zero, um e vários), o modo escuro e a descrição para o leitor de tela. O `HomeViewModel` é testado sozinho, com falsos escritos à mão. A navegação usa uma T2 falsa, e nenhum teste de tela ou de navegação roda varredura.
 - **Ponta a ponta:** um teste instrumentado abre o app com o grafo real, espera a varredura da abertura e confere a T2 com "hoje" na data e o semáforo não verde com as iscas instaladas; "Ver apps" leva à T3. Roda no job "Ponta a ponta" do CI, junto com os testes da SPEC-022.
 - **Conferência por mutação:** cada batch mudou o código de propósito para provar que os testes pegam o erro (o plano de testes da SPEC-030 lista cada mutação).
+
+**Tela de resultado (SPEC-031, concluída em 2026-12-15)**
+
+- **Domínio e leitura:** a ordem (alertas por score, verdes em ordem alfabética, desempate sem caixa e sem acento) tem testes de unidade no `core-domain`; a leitura da última varredura numa transação, com a mesma varredura da T2, tem testes no Room.
+- **Interface sem Hilt (Robolectric):** a T3 é testada pelo `ScanResultContent` sem estado: a linha (selo, motivos com um, dois e três sinais e os nove rótulos), os estados, a lista recolhida dos verdes com a seta, a restauração e 300 itens (só uma janela composta, a rolagem até o fim, a mesma linha no mesmo lugar numa nova emissão e os ícones pedidos só para as linhas à vista). O `ScanResultViewModel` é testado sozinho, e a navegação usa uma T3 falsa.
+- **T2 sem deslocamento:** os botões ficam no mesmo lugar com e sem varredura.
+- **Ponta a ponta:** o teste instrumentado da T2 também abre a T3 e confere cada isca entre os alertas, com "Perfil de golpe", a `lookalike` com "nome parecido com o de um banco" e o toque abrindo a T4 com o pacote. Roda no job "Ponta a ponta" do CI.
+- **C-10 (no emulador da API 37):** o release assinado só na máquina, com a `lookalike`, mostra a isca sem "nome parecido com o de um banco". O APK assinado não sai da máquina e é apagado no fim (runbook).
+- **Conferência por mutação:** o plano de testes da SPEC-031 lista cada mutação.
 
 **Casos fixos do motor de score**
 

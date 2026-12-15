@@ -57,6 +57,8 @@ Repositórios, DAOs e entidades Room ficam no `core-data` (SPEC-004 e SPEC-018).
 
 **Navegação da T2 (SPEC-030):** o `TapGuardNavHost` recebe a T2 pelo parâmetro `homeScreen: @Composable (HomeNavigation) -> Unit`. O padrão é a `HomeScreen` com estado, que tem o único `hiltViewModel()` do app (a `MainActivity` é `@AndroidEntryPoint`); o `NavHost` monta o `HomeNavigation` com as saídas para a T5, a T7, a T8 e, por "Ver apps", a T3. "Verificar agora" só varre. Os testes de navegação passam uma T2 falsa e rodam sem Hilt e sem varredura.
 
+**Navegação da T3 (SPEC-031):** o `TapGuardNavHost` recebe também a T3 pelo parâmetro `scanResultScreen: @Composable ((String) -> Unit) -> Unit`. O padrão é a `ScanResultScreen` com estado, o segundo `hiltViewModel()` do app; o toque numa linha abre a T4 com o pacote dela (`AppDetailRoute(packageName)`). O pacote provisório só sobra na T9, até existir o histórico de alertas. Os testes de navegação passam uma T3 falsa, também sem Hilt.
+
 No `app`, o `ScanDevice` vem do `DetectionModule` (Hilt, SPEC-018 BATCH-04): o laço roda no `@DefaultDispatcher` (`Dispatchers.Default`), o inventário no `@IoDispatcher` (`Dispatchers.IO`) e o Room no executor próprio. Um só `Clock` (`Clock.systemUTC()`) serve ao S6 e ao início e fim da varredura.
 
 ## Signal Collection (planned, especificação §8)

@@ -582,3 +582,30 @@ A chave e o `contentType` do `LazyColumn` não têm teste neste batch. A rolagem
 | M8 | Sem o `LazyColumn`: o `items` dos alertas trocado por um laço que compõe todas as linhas | 15, 18 |
 | M9 | "Ver apps" levando à rota errada | N1 |
 | M10 | O aviso da T2 lido pelo leitor de tela fora da varredura (sem o `clearAndSetSemantics`) | testes da SPEC-030 (`assertDoesNotExist(SCANNING)`) |
+
+### Resultados do BATCH-06
+
+- **Robolectric:** os 129 testes unitários do `app` passaram, com 19 no `ScanResultContentTest` (13 do BATCH-04 e do BATCH-05, o 6º trocado pelo caso do carregador e 5 novos), 2 casos trocados no `TapGuardNavHostTest` e 1 novo no `HomeContentTest`.
+- **Um caso antigo ajustado:** `card test reading returns to existing home and back closes the app`. Com o lugar do aviso sempre ocupado, a T2 passa da altura padrão do Robolectric (470 dp) e volta rolada até "Testar meu cartão". O teste rola até o título antes de conferir.
+- **Instrumentados, no emulador da API 37** (`ponta-a-ponta.sh rodar`, as cinco iscas, 2026-12-15): os 11 passaram, com o `seeAppsListsDecoysAsScamProfileAndOpensDetail` em 9 s. No CI, o job "Ponta a ponta" roda o mesmo script nas APIs 26, 31 e 34.
+- **Infraestrutura que mudou:** no caso dos ícones, um `waitForIdle()` depois da rolagem, porque os `produceState` das linhas novas só rodam quando o relógio do teste avança.
+
+### Conferência por mutação do BATCH-06
+
+Controle antes (51 testes das três classes, todos verdes). Para cada mutação: trocas exatas que aparecem uma vez só, o diff mostrado, os resultados apagados antes e um XML novo exigido; o arquivo foi devolvido byte a byte num `finally`. Nenhuma mutação foi commitada.
+
+| # | Mutação | Resultado | Pega por |
+| --- | --- | --- | --- |
+| M1 | Chave pela posição (sem `key` nas duas listas) | Pega | `key keeps the same row in the same place on a new emission` (a que sobreviveu no BATCH-05) |
+| M2 | Ícones pedidos para todas as linhas (`LaunchedEffect` por alerta antes do `LazyColumn`) | Pega | `icons are requested only for composed rows…` |
+| M3 | A seta que não muda com o estado | Pega | `greens header arrow points down collapsed and up expanded…` |
+| M4 | O botão da T2 que desce durante a varredura (o aviso só com varredura) | Pega | `buttons keep their place when the scan starts…` |
+| M5 | O toque numa linha levando ao pacote provisório | Pega | `scan result row goes to app detail with its package` |
+| M6 | O carregador devolvendo `null` sem o quadrado neutro | Pega | o caso do carregador e o dos ícones |
+| M7 | O ícone nunca aparece | Pega | `row shows the neutral placeholder when the loader returns null` |
+| M8 | Os alertas compostos todos num item só | Pega | os quatro casos dos 300 itens |
+| M9 | "Ver apps" levando à T4 | Pega | os dois casos novos da navegação |
+| M10 | O aviso da T2 lido pelo leitor de tela fora da varredura | Pega | três casos da SPEC-030 e o novo da T2 |
+| M11 | A pintura da seta fixa, com a chave seguindo o estado | **Sobreviveu** | — |
+
+**10 de 11 pegas.** A M11 é o limite da chave de semântica (emenda 1.8). O teste lê a chave, e não o desenho, porque um `Icon` sem descrição não deixa nada na árvore de semântica, e o Robolectric não compara pinturas. A chave e o `painterResource` leem a mesma variável `arrow`, e só uma mudança que separe as duas escapa. A M3, que fixa a variável, é pega.

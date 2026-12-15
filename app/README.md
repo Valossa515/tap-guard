@@ -20,13 +20,13 @@ Pacote base `io.github.valossa515.tapguard`:
 |--------|----------|
 | raiz | `MainActivity` (`@AndroidEntryPoint` desde a SPEC-030): única Activity exportada; só chama `TapGuardTheme { Surface { TapGuardNavHost() } }` |
 | `di` | Hilt da detecção (SPEC-018): `DispatcherQualifiers.kt` (`@IoDispatcher`, `@DefaultDispatcher`), `DispatchersModule`, `ClockModule`, `InventoryModule`, `DetectionModule` e `AppIconModule` (SPEC-031) (seção Hilt) |
-| `navigation` | `Routes.kt` (rotas `@Serializable`, uma por tela) e `TapGuardNavHost.kt` (o grafo; único lugar que conhece o `NavController`). O parâmetro `homeScreen` desenha a T2; o padrão é a `HomeScreen` com estado, com o único `hiltViewModel()` do app (SPEC-030) |
+| `navigation` | `Routes.kt` (rotas `@Serializable`, uma por tela) e `TapGuardNavHost.kt` (o grafo; único lugar que conhece o `NavController`). Os parâmetros `homeScreen` e `scanResultScreen` desenham a T2 e a T3; os padrões são as telas com estado, com os dois `hiltViewModel()` do app (SPEC-030 e SPEC-031). O toque numa linha da T3 abre a T4 com o pacote dela |
 | `ui/theme` | `Color.kt` (paleta fixa, inclusive as cores dos níveis) e `Theme.kt` (`TapGuardTheme`: segue claro/escuro do sistema, sem cores dinâmicas; fornece o modo em uso por `LocalTapGuardDarkTheme`) |
 | `ui/components` | `RiskLevelUi` (`GREEN`, `YELLOW`, `RED`) e `RiskLevel.toUi()` (um para um, SPEC-030), `riskLevelColors` (função pura) e `RiskLevelIndicator(level, modifier)` (cor + ícone + frase, no modo do `TapGuardTheme` em volta). Ícones dos apps (SPEC-031 BATCH-02, ADR-027): `AppIconLoader` (`fun interface`), `PackageManagerAppIconLoader` (lê e desenha no `@IoDispatcher`; pacote desinstalado vira `null`, o resto sobe) e `CachedAppIconLoader` (4 MiB em bytes, chave pacote e tamanho, para o ViewModel da T3). Linha da T3 (SPEC-031 BATCH-04): `RiskLevelBadge(level, modifier)` (selo com cor, ícone sem descrição e texto curto), `Signal.labelRes()` (rótulo curto de cada sinal, reaproveitado pela T4; "pode" só em S2, S3, S5 e S8) e `AppIconPlaceholder` (`internal`; quadrado neutro de 40 dp, com o `testTag` `app-icon-placeholder`) |
 | `ui/home` | T2 (SPEC-030): `HomeScreen` com estado (`hiltViewModel()` e `collectAsStateWithLifecycle`), `HomeContent` sem estado, `HomeViewModel`, `HomeUiState` e `HomeSummary`, `HomeNavigation` (as quatro saídas) e `lastScanLabel` (hoje, ontem ou a data) |
 | `ui` (raiz) | `ExpectedFailure.kt`: `isExpectedFailure()` (`internal`), as falhas que a T2 e a T3 mostram como erro (`SecurityException`, `android.database.SQLException`, `IllegalStateException`, `IllegalArgumentException`; o cancelamento nunca), movido do `HomeViewModel` na SPEC-031 |
-| `ui/scanresult` | T3 (SPEC-031, em construção): `ScanResultUiState` (carregando, vazio, conteúdo com o `ScanResult` e erro) e `ScanResultViewModel` (só lê; "Tentar de novo" assina a leitura de novo; `icons` com o cache de 4 MiB, que vive e morre com o ViewModel) e `ScanResultRow` (`internal`, BATCH-04: o quadrado neutro, o nome, o selo e, só nos amarelos e vermelhos, os motivos juntados por `scan_result_reasons_join` e `scan_result_reasons_join_last`; um nó só para o leitor de tela; o toque passa o pacote) e `ScanResultContent` (BATCH-05, sem estado: carregando, vazio, erro com "Tentar de novo" e o conteúdo num `LazyColumn` com chave pelo pacote; os alertas por cima ou "Nada suspeito encontrado."; o cabeçalho dos verdes como botão, com "recolhida" ou "aberta" para o leitor de tela; os verdes só abaixo dele, com a lista aberta guardada num `rememberSaveable`). A `ScanResultScreen` continua provisória até o BATCH-06 |
-| `ui/<tela>` | um `{Feature}Screen` vazio por tela: `onboarding`, `scanresult`, `appdetail`, `cardtestintro`, `cardtestreading`, `emergency`, `settings`, `alerthistory` |
+| `ui/scanresult` | T3 (SPEC-031): `ScanResultScreen` com estado (`hiltViewModel()` e `collectAsStateWithLifecycle`, BATCH-06),  `ScanResultUiState` (carregando, vazio, conteúdo com o `ScanResult` e erro) e `ScanResultViewModel` (só lê; "Tentar de novo" assina a leitura de novo; `icons` com o cache de 4 MiB, que vive e morre com o ViewModel) e `ScanResultRow` (`internal`, BATCH-04: o ícone pelo `AppIcon` (BATCH-06), o nome, o selo e, só nos amarelos e vermelhos, os motivos juntados por `scan_result_reasons_join` e `scan_result_reasons_join_last`; um nó só para o leitor de tela; o toque passa o pacote) e `ScanResultContent` (BATCH-05, sem estado: carregando, vazio, erro com "Tentar de novo" e o conteúdo num `LazyColumn` com chave pelo pacote; os alertas por cima ou "Nada suspeito encontrado."; o cabeçalho dos verdes como botão, com "recolhida" ou "aberta" para o leitor de tela e uma seta decorativa; os verdes só abaixo dele, com a lista aberta guardada num `rememberSaveable`). |
+| `ui/<tela>` | um `{Feature}Screen` vazio por tela: `onboarding`, `appdetail`, `cardtestintro`, `cardtestreading`, `emergency`, `settings`, `alerthistory` |
 
 ### Navegação provisória (especificação, seção 10)
 
@@ -56,10 +56,17 @@ Cada par fundo/texto tem contraste AA (4,5:1) ou melhor, em claro e escuro.
 
 ### T2 Início (SPEC-030, ADR-025)
 
-- **Estados:** `Loading` (progresso descrito como "Carregando"), `Empty` ("Ainda não verificamos seu aparelho"), `Content` (semáforo, contagens, data e "Ver apps") e `Error` ("Não conseguimos verificar seu aparelho agora. Tente de novo.", com o resultado anterior quando a falha foi da varredura). Durante a varredura, "Verificando seu aparelho…" aparece por cima do que já está na tela, e "Verificar agora" fica desativado.
+- **Estados:** `Loading` (progresso descrito como "Carregando"), `Empty` ("Ainda não verificamos seu aparelho"), `Content` (semáforo, contagens, data e "Ver apps") e `Error` ("Não conseguimos verificar seu aparelho agora. Tente de novo.", com o resultado anterior quando a falha foi da varredura). Durante a varredura, "Verificando seu aparelho…" aparece por cima do que já está na tela, e "Verificar agora" fica desativado. Fora dela, o lugar do aviso fica reservado (invisível e fora da semântica), e os botões não mudam de lugar quando ela começa (SPEC-031).
 - **Contagens:** vermelho e amarelo sempre, com a frase de zero ("Nenhum app…"); a linha verde some no zero; `plurals` com `one` e `other`.
 - **Varredura:** `APP_OPEN` uma vez por ViewModel (não na rotação nem na volta de outra tela) e `MANUAL` pelo botão, uma por vez. Só as falhas conhecidas viram erro; o cancelamento é relançado.
 - **Testes sem Hilt:** `HomeContentTest` (os quatro estados, o semáforo, as contagens e o modo escuro, no Robolectric), `HomeViewModelTest` (JUnit 4 com falsos à mão), `LastScanLabelTest`, `RiskLevelUiTest` e o `TapGuardNavHostTest`, que abre uma `ComponentActivity` com uma T2 falsa pelo parâmetro `homeScreen`: nenhum teste do Robolectric abre a `MainActivity` nem roda varredura. O Hilt só entra no instrumentado (`HomeScreenTest`).
+
+### T3 Resultado (SPEC-031, ADR-027)
+
+- **Estados:** carregando, vazio ("Ainda não verificamos seu aparelho"), erro com "Tentar de novo" e o conteúdo: os amarelos e os vermelhos por score, e os verdes numa lista recolhida, abaixo de um cabeçalho com a contagem e a seta.
+- **Linha:** o ícone, o nome gravado na varredura, o selo do nível ("Perfil de golpe", "Merece atenção" ou "Nada suspeito") e, só nos amarelos e nos vermelhos, os motivos. O toque abre a T4 com o pacote.
+- **Ícones:** pedidos só para as linhas compostas, pelo `AppIcon`, ao carregador com o cache de 4 MiB do `ScanResultViewModel`. O quadrado neutro fica enquanto carrega e quando o app foi desinstalado.
+- **Testes sem Hilt:** `ScanResultContentTest` (a linha, os estados, a lista recolhida, a restauração e os 300 itens: a janela composta, a rolagem, a mesma linha numa nova emissão e os ícones só das linhas à vista), `ScanResultViewModelTest` e o `TapGuardNavHostTest` com uma T3 falsa. O Hilt só entra no instrumentado (`HomeScreenTest`).
 
 ## Provisórios
 
@@ -68,7 +75,7 @@ Cada par fundo/texto tem contraste AA (4,5:1) ou melhor, em claro e escuro.
 
 ## Ícones
 
-Vetores em `src/main/res/drawable`, sem a dependência `material-icons`: `ic_launcher_shield` (`shield`), `ic_level_green` (`check_circle`), `ic_level_yellow` (`warning`) e `ic_level_red` (`error`).
+Vetores em `src/main/res/drawable`, sem a dependência `material-icons`: `ic_launcher_shield` (`shield`), `ic_level_green` (`check_circle`), `ic_level_yellow` (`warning`) e `ic_level_red` (`error`); desde a SPEC-031, `ic_expand_more` e `ic_expand_less`, a seta do cabeçalho dos verdes da T3 (Material Icons, mesma licença).
 
 **Origem:** [Material Symbols](https://github.com/google/material-design-icons) (estilo Rounded, preenchido), do Google, sob a licença **Apache 2.0**. Arquivos Android do repositório `google/material-design-icons`, commit `10ecc14`. O `android:tint` de tema foi retirado: a cor vem do componente, e no ícone do app vem da cor primária fixa.
 
@@ -132,7 +139,7 @@ Nada sai do aparelho por backup (RNF-01):
   - a primeira varredura em até 5 s.
 
   O log tem só contagens e tempos.
-- **`HomeScreenTest` (SPEC-030, `ui/home`):** a `MainActivity` com o grafo real do Hilt. Passa a T1, espera até 60 s a varredura da abertura terminar e confere a T2 com "hoje" na data e o semáforo não verde com as iscas esperadas; "Ver apps" leva à T3.
+- **`HomeScreenTest` (SPEC-030, `ui/home`):** a `MainActivity` com o grafo real do Hilt. Passa a T1, espera até 60 s a varredura da abertura terminar e confere a T2 com "hoje" na data e o semáforo não verde com as iscas esperadas; "Ver apps" leva à T3. Na T3 (SPEC-031), cada isca esperada está entre os alertas com "Perfil de golpe", a `lookalike` com "nome parecido com o de um banco", e o toque numa isca abre a T4 com o pacote dela.
 - **Ajudante `DecoyScan.kt`:** acha a isca, aplica a regra "contém e nunca" e roda comandos pelo shell da instrumentação.
 - **Argumento `decoys`:** variantes esperadas, separadas por vírgula. Ausente: as cinco. Variante fora do argumento: ignorada com o motivo. Esperada e não instalada: falha. Nome desconhecido: falha.
 - **Como rodar:** `bash .github/scripts/ponta-a-ponta.sh montar` e `... rodar [variantes] [testes]`, com `INSTALAR=0` para não reinstalar as iscas (runbook › How to Test). O job "Ponta a ponta" do CI roda o mesmo script nas APIs 26, 31 e 34; o roteiro do aparelho está no runbook › "Teste ponta a ponta no aparelho (SPEC-022)".

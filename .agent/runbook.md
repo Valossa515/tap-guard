@@ -43,8 +43,8 @@ A `lookalike` ("Banco Tap Guard Teste") só ganha S9 no **debug** do Tap Guard, 
 
 | Tap Guard instalado | Sinais da `lookalike` | Nível |
 | --- | --- | --- |
-| Debug (`:app:installDebug`, ou o artefato `app-debug` do CI) | S1, S2, S9 (65; 75 com S6) | Vermelho |
-| Release | S1, S2 (45; 55 com S6) | Amarelo |
+| Debug (`:app:installDebug`, ou o artefato `app-debug` do CI) | S1, S2, S9 (65; 80 com S6) | Vermelho |
+| Release | S1, S2 (45, amarelo; 60 com S6, vermelho desde a SPEC-023) | Amarelo sem o S6, vermelho com ele |
 
 - **O teste ponta a ponta (SPEC-022) usa o debug.** É o build que os testes instrumentados usam por padrão, e o único em que o S9 da isca aparece.
 - **Para ver o release no aparelho:** o `./gradlew build` só monta `app-release-unsigned.apk`, que o Android não instala sem assinatura. Para um teste local, assine-o com a chave de debug. Debug e release têm o mesmo applicationId, então um substitui o outro:
@@ -56,7 +56,7 @@ A `lookalike` ("Banco Tap Guard Teste") só ganha S9 no **debug** do Tap Guard, 
 adb install -r app-release-debugkey.apk   # substitui o Tap Guard de debug, se ele foi assinado com a mesma chave
 ```
 
-  Esse APK é só para o aparelho de teste: nunca o distribua. Ele foi assinado e conferido com `apksigner verify` no BATCH-03, mas não chegou a ser instalado em aparelho.
+  Esse APK é só para o aparelho de teste: nunca o distribua. Ele foi assinado e conferido com `apksigner verify` no BATCH-03 da SPEC-021, e instalado pela primeira vez na C-10 da SPEC-031 (abaixo).
 - **Conferir o dex como o CI:** o passo "Banco de teste só no APK de debug" procura "Tap Guard Teste" e "tapguard.testbank" nos `classes*.dex` dos dois APKs. Esperado: 1 e 1 no debug, 0 e 0 no release, e `Nubank` 1 nos dois:
 
 ```bash
@@ -69,6 +69,19 @@ done
 ```
 
   O Git Bash do Windows pode vir sem `unzip`. Nesse caso, rode no WSL ou leia o APK com o `zipfile` do Python, que foi o que o BATCH-03 fez.
+
+### C-10: a `lookalike` sem o S9 no release (SPEC-031)
+
+**Só no emulador**, nunca no aparelho pessoal. Antes de ligar o emulador, desligue a depuração sem fio do A54 e confira com `$ADB devices` e `$ADB mdns services` que nada aparece. O APK assinado sai no scratchpad da sessão, nunca no repositório, num commit, num PR, numa issue nem num artefato do CI. Nada muda no `build.gradle.kts`, no `ci.yml` nem no `ponta-a-ponta.sh`, e não há `signingConfig`.
+
+1. `./gradlew :app:assembleRelease :decoy-app:assembleLookalikeDebug`.
+2. Assinar com a chave de debug local (`apksigner.bat` do build-tools 36.0.0, `--ks %USERPROFILE%\.android\debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey`), entrada `app/build/outputs/apk/release/app-release-unsigned.apk`, saída no scratchpad; `apksigner verify`.
+3. No emulador (`ANDROID_SERIAL=emulator-5554`): desinstalar todo pacote `tapguard`; instalar o release assinado e a `lookalike` de debug por `adb install`; conferir que o pacote do Tap Guard não tem `DEBUGGABLE` (`dumpsys package`).
+4. Abrir o app, passar a T1, esperar a varredura da abertura e tocar em "Ver apps".
+5. `uiautomator dump` para o scratchpad e conferir a linha "Banco Tap Guard Teste": com "Instalado fora da loja, pode usar NFC e instalado há poucos dias", sem "nome parecido com o de um banco". O nível não é conferido (com o S6 ele é vermelho).
+6. `git diff` sem mudança nos três arquivos; desinstalar os dois pacotes; apagar o APK assinado; `adb emu kill`.
+
+**Registro (2026-12-15, emulador `Medium_Phone_API_37.0`, Android 17, API 37):** release assinado e verificado; instalado sem `DEBUGGABLE`. Na T3, a única linha: "Banco Tap Guard Teste", "Perfil de golpe" (S1, S2 e S6, 60) e "Instalado fora da loja, pode usar NFC e instalado há poucos dias", **sem "nome parecido com o de um banco"**: conferido. Nenhuma mudança no `build.gradle.kts`, no `ci.yml` nem no `ponta-a-ponta.sh`; os dois pacotes desinstalados, o APK assinado apagado e o emulador desligado. Na mesma sessão, antes da C-10, os 11 instrumentados do `rodar` (com o `HomeScreenTest` novo da T3) passaram no mesmo emulador com as cinco iscas.
 
 ### Acessibilidade da `full` (S4)
 
@@ -238,6 +251,15 @@ Verificações automáticas de privacidade **(planned)**:
 | Depois (SPEC-023) | **0 / 13 / 98** | O mesmo app ficou S1 S2 S5, 55, amarelo. Nenhum app com score diferente da regra nova; 38 apps atualizados na semana sem S6. Amarelos: 9 só com S1, 2 com S1 S2, 1 com S1 S5, 1 com S1 S2 S5 (os só com S1: #96) |
 
 Cuidados: a contagem sai do banco do app (`run-as`, cópia apagada no fim), só números. A depuração sem fio do A54 volta sozinha pelo mDNS depois do `adb disconnect` e do `kill-server`: antes de usar o emulador, e no fim de cada sessão, **desligue a depuração sem fio no celular**.
+
+### T3 no aparelho (SPEC-031)
+
+**Não feito no BATCH-06** (fora do pedido do batch; fica para a próxima rodada no A54). Com as mesmas iscas e os mesmos cuidados:
+
+1. `INSTALAR=0 bash .github/scripts/ponta-a-ponta.sh rodar nfcOnly,hce,hceDisabled,lookalike io.github.valossa515.tapguard.ui.home.HomeScreenTest`: o caso `seeAppsListsDecoysAsScamProfileAndOpensDetail` confere as iscas entre os alertas da T3 e a T4 com o pacote.
+2. `./gradlew :app:installDebug`, abrir a T3 com os apps do aparelho, abrir os verdes e rolar até o fim e voltar; depois `$ADB shell dumpsys gfxinfo io.github.valossa515.tapguard`: anotar só os quadros e a porcentagem de quadros lentos ("Janky frames").
+3. Ícones: anotar só se algum ícone ficou no quadrado neutro com o app instalado, e a contagem (nenhum nome de app).
+4. Desinstalar no fim.
 
 Com as iscas do roteiro acima, nunca a `full`, o `HomeScreenTest` roda pelo script: `INSTALAR=0 bash .github/scripts/ponta-a-ponta.sh rodar nfcOnly,hce,hceDisabled,lookalike io.github.valossa515.tapguard.ui.home.HomeScreenTest`.
 
