@@ -207,10 +207,14 @@ Seis tarefas desde a emenda 1.2 (2026-12-14), uma por batch:
    - conferência por mutação; documentação do batch.
 3. [x] BATCH-03 — **estado da T3:** `ExpectedFailure.kt` e o `HomeViewModel` usando-o; `ScanResultUiState` e `ScanResultViewModel` já com o cache; `ScanResultViewModelTest` (8). O `HomeViewModelTest` passa sem mudança.
 4. [x] BATCH-04 — **linha da T3:** `RiskLevelBadge`, `Signal.labelRes()`, `AppIconPlaceholder`, o `iconRes()` interno, os textos da linha e a linha; `ScanResultContentTest` com os 5 casos da linha.
-5. [ ] BATCH-05 — **conteúdo da T3:** `ScanResultContent` com os quatro estados, só verdes e a lista recolhida com o estado salvo; os textos dos estados; `ScanResultContentTest` +7.
+5. [x] BATCH-05 — **conteúdo da T3:** `ScanResultContent` com os quatro estados, só verdes e a lista recolhida com o estado salvo; os textos dos estados; `ScanResultContentTest` +7.
 6. [ ] BATCH-06 — **ligação e fecho:**
    - o `AppIcon`; a tela com estado e a navegação; a T2 sem deslocamento;
    - os testes dos 300 itens, da navegação, da T2 e o instrumentado;
+   - **a seta do cabeçalho dos verdes** (pedido do usuário depois do review do BATCH-05), com emenda do contrato antes do código:
+     - uma seta em vetor no `res/drawable` (sem `material-icons`), que muda com o estado aberto ou recolhido;
+     - decorativa, sem descrição, porque o estado já vai para o leitor de tela pelo `stateDescription`;
+     - com teste e conferência por mutação (a seta que não muda com o estado);
    - a C-10 no emulador (com a depuração sem fio do A54 desligada antes); a rodada no A54 (ícones e `gfxinfo`);
    - a documentação; `./gradlew build` e a validação do SDD. Fecha a #19.
 
@@ -364,3 +368,28 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A relação
     - a conferência do nó unido de cada nível;
     - as funções auxiliares (`show`, `app` e `assertRowNode`), que o BATCH-05 reaproveita.
 - **Divergências do contrato:** só as da emenda 1.6, nenhuma de comportamento.
+
+## Conferência do BATCH-05 — 2026-12-15
+
+- **Antes do código, num commit próprio: a emenda 1.7 do contrato e a 1.5 do aceite.** Pedidos do usuário:
+  - o 8º caso, o toque numa linha pelo conteúdo;
+  - a ordem dos alertas, do cabeçalho e dos verdes abertos;
+  - o fechar de novo e o papel de botão do cabeçalho;
+  - a restauração por um `SaveableStateRegistry` no teste, porque o `StateRestorationTester` pede o `ui-test-manifest`;
+  - a chave pela posição deixada para o teste de nova emissão do BATCH-06.
+- **Entrou, um commit por tarefa:**
+  - `ScanResultContent` sem estado: carregando com o progresso descrito, vazio, erro com "Tentar de novo" e o conteúdo num `LazyColumn`, com os alertas na ordem do domínio ou "Nada suspeito encontrado."; chave pelo pacote e `contentType`;
+  - a lista recolhida dos verdes: o cabeçalho "N apps sem nada suspeito" como botão, com "recolhida" ou "aberta"; os verdes só abaixo dele e só com a lista aberta; o estado num `rememberSaveable` fora da lista; sem verdes, nenhum cabeçalho;
+  - os textos no `strings.xml`, cada um no commit da tarefa que o usa (o erro, "Tentar de novo", "recolhida" e "aberta");
+  - a documentação do batch.
+- **Só verdes:** "Nada suspeito encontrado." e os verdes a um toque, no cabeçalho recolhido (D7 e D8).
+- **Testes:** `ScanResultContentTest` com 14 (6 do BATCH-04 e 8 novos: 7 do contrato e 1 da emenda 1.7). Nenhum teste só no CI.
+- **Mutações:** 11 de 12 caíram, com controle antes e resultados novos exigidos. A M5, a chave pela posição, sobreviveu como previsto, e fica com o `key-keeps-the-same-row-on-new-emission-AC-016` do BATCH-06 (plano de testes).
+- **Review:** nenhum achado de erro nem de aviso.
+  - Conferido: os arquivos do contrato, nenhum `@Suppress` novo, nenhuma mudança de build nem de schema, e nenhum S1 a S9, HCE, APDU nem "score" no `strings.xml`.
+  - Uma sugestão, sem mudança: o cabeçalho dos verdes só tem o texto, sem um sinal visual de que abre e fecha. O leitor de tela recebe o botão e o estado; quem enxerga, só o texto. O contrato não pede ícone, e não há `material-icons`.
+- **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação. Inclui ktlint, o detekt nos seis módulos, `lintDebug`, `lintRelease`, o lint de cada variante e o `koverVerify`. `validate-spec.sh` com as 62 especificações válidas.
+- **Tamanho real:** 364 linhas adicionadas e 7 removidas (163 de Kotlin, 8 do `strings.xml` e 193 de testes, sem Markdown nem artefatos do SDD), contra ~320 (141 + 179): 14% acima, e abaixo de 500.
+  - **O código (+30, 171 contra 141):** o KDoc do conteúdo e do cabeçalho; as chaves nos ramos do `when`, que o ktlint pede; os argumentos em linhas próprias, pelo limite de linha do detekt.
+  - **Os testes (+14, 193 contra 179):** o 8º caso, da emenda 1.7, e o registro de estado da restauração (~25 linhas) no lugar do `StateRestorationTester`. As 7 linhas removidas são a montagem da tela do BATCH-04, que virou a função comum `setContent`.
+- **Divergências do contrato:** só as da emenda 1.7, nenhuma de comportamento.

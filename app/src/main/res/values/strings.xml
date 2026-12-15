@@ -32,6 +32,14 @@
     <string name="scan_result_reasons_join">%1$s, %2$s</string>
     <string name="scan_result_reasons_join_last">%1$s e %2$s</string>
 
+    <!-- Erro da T3 (SPEC-031): a T3 só lê, então a falha é de leitura. -->
+    <string name="scan_result_error">Não conseguimos mostrar a lista agora. Tente de novo.</string>
+    <string name="scan_result_retry">Tentar de novo</string>
+
+    <!-- Estado da lista dos verdes da T3 (SPEC-031), lido pelo leitor de tela no cabeçalho. -->
+    <string name="scan_result_greens_collapsed">recolhida</string>
+    <string name="scan_result_greens_expanded">aberta</string>
+
     <!-- Títulos das telas: nomes da especificação (seção 10); a T1 em português, sem termo técnico (RNF-07). -->
     <string name="onboarding_title">Boas-vindas</string>
     <string name="home_title">Início</string>

@@ -5,13 +5,25 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -22,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import io.github.valossa515.tapguard.core.domain.aRiskResult
 import io.github.valossa515.tapguard.core.domain.risk.RiskLevel
 import io.github.valossa515.tapguard.core.domain.scan.ResultApp
+import io.github.valossa515.tapguard.core.domain.scan.ScanResult
 import io.github.valossa515.tapguard.core.domain.signal.Signal
 import io.github.valossa515.tapguard.ui.components.APP_ICON_PLACEHOLDER_TAG
 import io.github.valossa515.tapguard.ui.theme.TapGuardTheme
@@ -41,6 +54,8 @@ class ScanResultContentTest {
     val compose = createEmptyComposeRule()
 
     private val clicks = mutableListOf<String>()
+    private var retries = 0
+    private val state = mutableStateOf<ScanResultUiState>(ScanResultUiState.Loading)
 
     @Test
     fun `reasons with one two and three labels and the nine labels in signal order`() {
@@ -139,19 +154,171 @@ class ScanResultContentTest {
         }
     }
 
+    @Test
+    fun `loading shows only the described progress under the title`() {
+        showContent(ScanResultUiState.Loading)
+
+        compose
+            .onNode(hasContentDescription(LOADING) and hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
+            .assertExists()
+        assertExists(TITLE)
+        assertDoesNotExist(FIRST_TIME, ERROR, RETRY)
+    }
+
+    @Test
+    fun `empty shows the first time message without progress`() {
+        showContent(ScanResultUiState.Empty)
+
+        assertExists(FIRST_TIME)
+        assertProgressCount(0)
+        assertDoesNotExist(ERROR, RETRY)
+    }
+
+    @Test
+    fun `error shows the message and retry calls the lambda`() {
+        showContent(ScanResultUiState.Error)
+
+        assertExists(ERROR)
+        compose.onNodeWithText(RETRY).performClick()
+
+        assertEquals(1, retries)
+        assertProgressCount(0)
+    }
+
+    @Test
+    fun `only greens shows nothing suspicious and the collapsed header`() {
+        showContent(content(app("a-green", RiskLevel.GREEN), app("b-green", RiskLevel.GREEN)))
+
+        assertExists(NOTHING_SUSPICIOUS, "2 apps sem nada suspeito")
+        assertDoesNotExist("App a-green", "App b-green")
+    }
+
+    @Test
+    @Config(qualifiers = "h800dp")
+    fun `alerts come first in the given order with badge texts and greens only below the header`() {
+        showContent(withGreens)
+
+        assertClickableOrder("App red", "App yellow", HEADER)
+        assertRowNode("App red", "Perfil de golpe", "Nome parecido com o de um banco")
+        assertRowNode("App yellow", "Merece atenção", "Pode ler ou receber SMS")
+        compose.onNodeWithText(HEADER).performClick()
+
+        assertClickableOrder("App red", "App yellow", HEADER, "App a-green", "App b-green")
+        assertDoesNotExist(NOTHING_SUSPICIOUS)
+    }
+
+    @Test
+    fun `greens start collapsed open and close by the header button and the header goes away without greens`() {
+        showContent(content(app("red", RiskLevel.RED, Signal.BANK_LOOKALIKE), app("a-green", RiskLevel.GREEN)))
+
+        assertHeader("1 app sem nada suspeito", COLLAPSED)
+        assertDoesNotExist("App a-green")
+        compose.onNodeWithText("1 app sem nada suspeito").performClick()
+        assertHeader("1 app sem nada suspeito", EXPANDED)
+        assertExists("App a-green")
+        compose.onNodeWithText("1 app sem nada suspeito").performClick()
+        assertHeader("1 app sem nada suspeito", COLLAPSED)
+        assertDoesNotExist("App a-green")
+
+        state.value = content(app("red", RiskLevel.RED, Signal.BANK_LOOKALIKE))
+
+        compose.onNodeWithText("sem nada suspeito", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "h800dp")
+    fun `expanded greens survive state restoration`() {
+        val restore = showRestorable(withGreens)
+        compose.onNodeWithText(HEADER).performClick()
+
+        restore()
+
+        assertHeader(HEADER, EXPANDED)
+        assertExists("App a-green", "App b-green")
+    }
+
+    @Test
+    @Config(qualifiers = "h800dp")
+    fun `clicking an alert and an open green in the content passes their packages`() {
+        showContent(withGreens)
+
+        compose.onNodeWithText("App yellow").performClick()
+        compose.onNodeWithText(HEADER).performClick()
+        compose.onNodeWithText("App b-green").performClick()
+
+        assertEquals(listOf("com.example.yellow", "com.example.b-green"), clicks)
+    }
+
     private fun show(vararg apps: ResultApp) {
+        setContent {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                apps.forEach { ScanResultRow(app = it, onAppClick = { packageName -> clicks += packageName }) }
+            }
+        }
+    }
+
+    private fun showContent(uiState: ScanResultUiState) {
+        state.value = uiState
+        setContent { ScanResultContent(state.value, onAppClick = { clicks += it }, onRetryClick = { retries++ }) }
+    }
+
+    /**
+     * Como o `StateRestorationTester`, que pede o `ui-test-manifest`: guarda o estado pelo registro,
+     * descarta o conteúdo e o compõe de novo com os valores guardados.
+     */
+    private fun showRestorable(uiState: ScanResultUiState): () -> Unit {
+        var emit by mutableStateOf(true)
+        var saved: Map<String, List<Any?>>? = null
+        var registry: SaveableStateRegistry? = null
+        setContent {
+            if (emit) {
+                val restored = remember { SaveableStateRegistry(saved) { true } }
+                registry = restored
+                CompositionLocalProvider(LocalSaveableStateRegistry provides restored) {
+                    ScanResultContent(uiState, onAppClick = {}, onRetryClick = {})
+                }
+            }
+        }
+        return {
+            saved = registry!!.performSave()
+            emit = false
+            compose.waitForIdle()
+            emit = true
+            compose.waitForIdle()
+        }
+    }
+
+    private fun setContent(content: @Composable () -> Unit) {
         Robolectric
             .buildActivity(ComponentActivity::class.java)
             .setup()
             .get()
-            .setContent {
-                TapGuardTheme {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        apps.forEach { ScanResultRow(app = it, onAppClick = { packageName -> clicks += packageName }) }
-                    }
-                }
-            }
+            .setContent { TapGuardTheme(content = content) }
     }
+
+    private fun assertDoesNotExist(vararg texts: String) {
+        texts.forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+    }
+
+    private fun assertProgressCount(count: Int) {
+        compose.onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertCountEquals(count)
+    }
+
+    private fun assertClickableOrder(vararg firstTexts: String) {
+        val nodes = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+        assertEquals(firstTexts.toList(), nodes.map { it.config[SemanticsProperties.Text].first().text })
+    }
+
+    private fun assertHeader(
+        text: String,
+        stateDescription: String,
+    ) {
+        val config = compose.onNodeWithText(text).fetchSemanticsNode().config
+        assertEquals(stateDescription, config[SemanticsProperties.StateDescription])
+        assertEquals(Role.Button, config[SemanticsProperties.Role])
+    }
+
+    private fun content(vararg apps: ResultApp) = ScanResultUiState.Content(ScanResult(apps.toList()))
 
     private fun assertExists(vararg texts: String) {
         texts.forEach { compose.onNodeWithText(it).assertExists() }
@@ -178,7 +345,26 @@ class ScanResultContentTest {
         risk = aRiskResult(score = score, level = level, signals = linkedSetOf(*signals)),
     )
 
+    private val withGreens =
+        content(
+            app("b-green", RiskLevel.GREEN),
+            app("yellow", RiskLevel.YELLOW, Signal.SMS_PERMISSION, score = 45),
+            app("a-green", RiskLevel.GREEN),
+            app("red", RiskLevel.RED, Signal.BANK_LOOKALIKE),
+        )
+
     private companion object {
+        // Textos exatos da tabela de textos do plano e da seção 10 da especificação.
+        const val TITLE = "Resultado"
+        const val LOADING = "Carregando"
+        const val FIRST_TIME = "Ainda não verificamos seu aparelho"
+        const val ERROR = "Não conseguimos mostrar a lista agora. Tente de novo."
+        const val RETRY = "Tentar de novo"
+        const val NOTHING_SUSPICIOUS = "Nada suspeito encontrado."
+        const val HEADER = "2 apps sem nada suspeito"
+        const val COLLAPSED = "recolhida"
+        const val EXPANDED = "aberta"
+
         // Os nove rótulos da tabela de textos do plano, na ordem de S1 a S9.
         const val ALL_NINE_REASONS =
             "Instalado fora da loja, pode usar NFC, pode se passar por cartão, tem acessibilidade ligada, " +

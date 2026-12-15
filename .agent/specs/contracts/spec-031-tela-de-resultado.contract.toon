@@ -11,11 +11,12 @@
 # Emenda 1.4 (2026-12-14; inicio do BATCH-03, pedido do usuario num commit proprio): a regra da emenda 1.3 vai a todos os modulos por config/detekt/detekt.yml (TooGenericExceptionCaught em '^$' e as isencoes de pasta de teste que se repetiam no app e no decoy-app); cada modulo usa files(comum; local) ou so a comum, com buildUponDefaultConfig; nenhuma outra regra muda (o core-domain repoe as listas padrao porque src/test* casaria com src/testFixtures); o unico codigo que caiu foi o catch (expected: RuntimeException) do PackageManagerAppInventory, que ganha @Suppress(TooGenericExceptionCaught) por decisao do usuario: excecao ao limite sem @Suppress novo, registrada no ADR-021 e nas convencoes
 # Emenda 1.5 (2026-12-14; BATCH-03, pedido do usuario antes dos testes): ScanResultViewModelTest passa a 11 cenarios com only-greens-is-content-without-alerts-AC-006 (a mutacao verdes contando como alerta) e injected-constructor-has-only-the-result-port-and-icon-loader-AC-006 (a T3 nunca chama a varredura: um ViewModel do Hilt so alcanca uma dependencia pelo construtor injetado) e icon-cache-lives-with-each-view-model-AC-015; tipo robolectric porque o CachedAppIconLoader cria um android.util.LruCache no construtor do ViewModel, que o android.jar da JVM nao executa
 # Emenda 1.6 (2026-12-15; BATCH-04, pedido do usuario antes do codigo): ScanResultContentTest do BATCH-04 passa a 6 cenarios com row-without-icon-shows-neutral-placeholder-AC-015 (a linha sem icone mostra o quadrado neutro de 40 dp; o AppIcon com o carregador continua no BATCH-06); o AppIconPlaceholder ganha testTag app-icon-placeholder porque o quadrado nao tem texto para ser achado (o leitor de tela nao le testTag e o quadrado continua sem descricao); reasons-with-one-two-and-many-labels confere um e dois e tres motivos e a linha com os nove sinais (cada rotulo exato: pega pode num sinal que e fato e um sinal sem rotulo); row-is-one-merged-node confere no no unido o texto do selo de cada nivel e nenhuma descricao de icone (pega o selo sem texto para o leitor de tela); green-row-has-no-reasons usa um verde com sinais (um verde sem sinais nao pegaria a frase nos verdes)
+# Emenda 1.7 (2026-12-15; BATCH-05, pedido do usuario antes do codigo): ScanResultContentTest do BATCH-05 passa a 8 cenarios com row-click-in-content-passes-package-for-alert-and-green-AC-013 (o teste do BATCH-04 toca a linha sozinha; so um toque pelo conteudo pega o onAppClick nao repassado); alerts-in-given-order-with-badge-texts confere a ordem dos nos clicaveis (os alertas e o cabecalho e so com a lista aberta os verdes abaixo dele; pega os verdes misturados com os alertas); greens-collapsed-then-expanded confere tambem o fechar de novo e o Role.Button do cabecalho; expanded-survives-state-restoration troca o StateRestorationTester por um SaveableStateRegistry no proprio teste (o StateRestorationTester pede um ComposeContentTestRule ou um ComposeUiTest e os dois pedem o ui-test-manifest que o app nao usa) com o conteudo descartado e recriado com os valores salvos; a chave pela posicao no LazyColumn nao e pega no BATCH-05 (sem lista com rolagem nem nova emissao) e fica com key-keeps-the-same-row-on-new-emission-AC-016 no BATCH-06
 # Cada linha diz o batch
 
 contract:
   feature-ref: FT-031
-  version: 1.6
+  version: 1.7
 
 layers:
   core-domain-model:
@@ -189,7 +190,7 @@ test-strategy:
       file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/scanresult/ScanResultContentTest.kt
       type: robolectric-compose
       batch: BATCH-05
-      scenarios[7]:
+      scenarios[8]:
         loading-shows-described-progress-AC-009
         empty-shows-first-time-message-AC-009
         error-shows-message-and-retry-calls-lambda-AC-009
@@ -197,6 +198,7 @@ test-strategy:
         alerts-in-given-order-with-badge-texts-AC-010
         greens-collapsed-then-expanded-with-state-description-and-no-header-without-greens-AC-012
         expanded-survives-state-restoration-AC-012
+        row-click-in-content-passes-package-for-alert-and-green-AC-013
     - target: ScanResultContent (300 itens e icones)
       file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/scanresult/ScanResultContentTest.kt
       type: robolectric-compose

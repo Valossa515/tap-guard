@@ -436,3 +436,88 @@ O `ScanResultContent` (estados, lista e lista recolhida) é do BATCH-05. O `AppI
 | M9 | O toque passando o nome | Pega | toque com o pacote |
 
 **Nenhuma sobreviveu.** A M3b e a M4 só caem no caso dos nove sinais: a `lookalike` sozinha não confere S4 nem S5 (emenda 1.6).
+
+## BATCH-05 — Conteúdo da T3
+
+### Escopo
+
+- **`ScanResultContent`** (sem estado, em `ScanResultScreen.kt`):
+  - os quatro estados e o caso só com verdes;
+  - os alertas por cima, na ordem do domínio, com o texto do selo;
+  - a lista recolhida dos verdes: o cabeçalho como botão, com o estado "recolhida" ou "aberta", abrindo e fechando, e sumindo sem verdes;
+  - o estado aberto depois da restauração;
+  - o toque numa linha pelo conteúdo.
+- **Só verdes:** a mensagem "Nada suspeito encontrado." e os verdes a um toque, no cabeçalho recolhido (D7 e D8 do plano).
+
+A chave e o `contentType` do `LazyColumn` não têm teste neste batch. A rolagem, a janela de 300 linhas e a chave numa nova emissão são do BATCH-06 (`key-keeps-the-same-row-on-new-emission-AC-016`).
+
+**Emenda 1.7 do contrato e 1.5 do aceite, antes do código.** Pedidos do usuário:
+- **O toque pelo conteúdo** (`row-click-in-content-passes-package-for-alert-and-green-AC-013`): o caso do BATCH-04 toca a linha sozinha. Só um toque pelo `ScanResultContent` pega um `onAppClick` não repassado.
+- **A ordem dos nós clicáveis** no caso dos alertas (os alertas, o cabeçalho e, aberta, os verdes): pega os verdes misturados com os alertas.
+- **O fechar de novo e o papel de botão do cabeçalho**, no caso da lista recolhida.
+- **A restauração por um `SaveableStateRegistry` no próprio teste:** o `StateRestorationTester` pede um `ComposeContentTestRule` ou um `ComposeUiTest`, e os dois pedem o `ui-test-manifest`, que o app não usa. O teste guarda o estado pelo registro, descarta o conteúdo e o compõe de novo com os valores guardados, como o `StateRestorationTester` faz.
+
+### Infraestrutura
+
+- **A mesma do BATCH-04:** Robolectric `@Config(sdk = [36])`, `createEmptyComposeRule()` do `v2`, `TapGuardTheme`, a função `app(...)` e a `ComponentActivity` montada pelo Robolectric. A montagem da tela vira uma função comum (`setContent`) para a linha e o conteúdo.
+- **Estado:** um `mutableStateOf<ScanResultUiState>` para trocar o estado sem montar a tela de novo.
+- **Resultados:** `ScanResult` real, montado de `ResultApp` (a ordem é do domínio).
+- **Tela mais alta** (`h800dp`) nos casos com dois alertas e dois verdes abertos: na altura padrão do Robolectric, o `LazyColumn` não compõe a última linha.
+- **Valores escritos à mão:** os textos, a contagem do cabeçalho e a ordem esperada.
+
+### Unitários — `ScanResultContentTest` (+8)
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 7 | `Loading` | O título e um progresso indeterminado descrito como "Carregando"; sem a frase de primeira vez nem o erro | AC-009 |
+| 8 | `Empty` | "Ainda não verificamos seu aparelho"; sem progresso | AC-009 |
+| 9 | `Error` e o toque em "Tentar de novo" | A mensagem de erro; o lambda chamado uma vez; sem progresso | AC-009 |
+| 10 | Só verdes (dois) | "Nada suspeito encontrado." e "2 apps sem nada suspeito"; os verdes escondidos | AC-009 |
+| 11 | Um vermelho, um amarelo e dois verdes; depois o cabeçalho tocado | Recolhida: os alertas na ordem do domínio, com "Perfil de golpe" e "Merece atenção", e o cabeçalho; aberta: os verdes abaixo do cabeçalho; nunca "Nada suspeito encontrado." | AC-010, AC-012 |
+| 12 | Cabeçalho tocado duas vezes; depois um conteúdo só com alertas | Botão com "recolhida", depois "aberta" com os verdes, depois "recolhida" sem eles; sem verdes, nenhum cabeçalho | AC-012 |
+| 13 | Lista aberta, estado guardado e o conteúdo composto de novo | Continua "aberta", com os verdes | AC-012 |
+| 14 | Toque num alerta e, aberta a lista, num verde | O lambda recebe os dois pacotes, nessa ordem | AC-013 |
+
+### Conferência por mutação planejada (nenhuma commitada)
+
+| # | Mutação | Deve ser pega por |
+| --- | --- | --- |
+| M1 | Verdes começando abertos | 10, 11, 12 |
+| M2 | Verdes misturados com os alertas: os verdes na lista dos alertas, sem a lista recolhida | 10, 11 |
+| M3 | Cabeçalho sem estado para o leitor de tela | 12 |
+| M3b | Cabeçalho sem o papel de botão | 12 |
+| M4 | "Tentar de novo" sem chamar o lambda | 9 |
+| M5 | Chave do `LazyColumn` pela posição, e não pelo pacote | Nenhum do BATCH-05: `key-keeps-the-same-row-on-new-emission-AC-016`, no BATCH-06 |
+| M6 | `remember` no lugar do `rememberSaveable` | 13 |
+| M7 | "Nada suspeito encontrado." também com alertas | 11 |
+| M8 | Cabeçalho também sem verdes | 12 |
+| M9 | O conteúdo não repassa o toque | 14 |
+| M10 | Progresso sem descrição | 7 |
+| M11 | Vazio com a mensagem de erro | 8 |
+
+### Resultados do BATCH-05 — 2026-12-15
+
+- **`ScanResultContentTest`:** 14 (6 do BATCH-04 e 8 novos), todos verdes, com XML novo.
+- **Só no CI:** nenhum.
+- **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação.
+
+### Conferência por mutação do BATCH-05 (nenhuma commitada)
+
+**Como rodou:** script no scratchpad (`spec031_b05_mutations.py`), com as mesmas regras do BATCH-04. **Controle antes, sem mutação:** 14 testes, sem falha. **Depois:** `git status` sem mudança em produção.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M1 | Verdes começando abertos | Pega | só verdes; alertas por cima; recolhida e aberta; restauração; toque pelo conteúdo |
+| M2 | Verdes na lista dos alertas, sem a lista recolhida | Pega | alertas por cima; recolhida e aberta |
+| M3 | Cabeçalho sem `stateDescription` | Pega | recolhida e aberta; restauração |
+| M3b | Cabeçalho sem `Role.Button` | Pega | recolhida e aberta; restauração |
+| M4 | "Tentar de novo" com `onClick = {}` | Pega | erro e "Tentar de novo" |
+| M5 | Chave pela posição (sem `key` nas duas listas) | **Sobreviveu** | nenhum |
+| M6 | `remember` no lugar do `rememberSaveable` | Pega | restauração |
+| M7 | "Nada suspeito encontrado." também com alertas | Pega | alertas por cima |
+| M8 | Cabeçalho também sem verdes | Pega | recolhida e aberta |
+| M9 | O conteúdo passa `onAppClick = {}` às linhas | Pega | toque pelo conteúdo |
+| M10 | Progresso sem descrição | Pega | carregando |
+| M11 | Vazio com a mensagem de erro | Pega | vazio |
+
+**A M5 sobreviveu, como a emenda 1.7 previa.** Sem rolagem nem nova emissão com a lista mudando de posição, a chave pela posição dá a mesma tela. Quem a pega é o `key-keeps-the-same-row-on-new-emission-AC-016`, no BATCH-06: a lista rolada, uma nova emissão com um app a mais no topo e a mesma linha à vista. Com a chave pela posição, o `LazyListState` fica no mesmo índice, e a linha à vista muda.

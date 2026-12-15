@@ -161,6 +161,7 @@ A SPEC-018 monta os três conjuntos no Hilt do `app`: `TrustedStores.packageName
 |-----------------|--------|----------------|
 | `HomeViewModel` | `app` (`ui/home`) | T2 (SPEC-030, ADR-025): `StateFlow<HomeUiState>` com `Loading`, `Empty`, `Content` e `Error`; varre `APP_OPEN` na criação e `MANUAL` pelo botão, uma por vez; observa o `ScanSummaryRepository` |
 | `HomeScreen`, `HomeContent`, `HomeNavigation` | `app` (`ui/home`) | A T2 com estado (`hiltViewModel()`, o único do app, pelo padrão do `homeScreen` do `TapGuardNavHost`), a T2 sem estado e as quatro saídas |
+| `ScanResultContent`, `ScanResultRow` | `app` (`ui/scanresult`) | A T3 sem estado (SPEC-031 BATCH-05): carregando, vazio, erro com "Tentar de novo" e o conteúdo num `LazyColumn` (os alertas por cima e a lista recolhida dos verdes); a linha sem estado (BATCH-04). A tela com estado e o `ScanResultViewModel` se ligam no BATCH-06 |
 
 Workers e receptores: TODO: no code yet.
 
