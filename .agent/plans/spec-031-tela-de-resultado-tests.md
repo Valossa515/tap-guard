@@ -494,3 +494,30 @@ A chave e o `contentType` do `LazyColumn` não têm teste neste batch. A rolagem
 | M9 | O conteúdo não repassa o toque | 14 |
 | M10 | Progresso sem descrição | 7 |
 | M11 | Vazio com a mensagem de erro | 8 |
+
+### Resultados do BATCH-05 — 2026-12-15
+
+- **`ScanResultContentTest`:** 14 (6 do BATCH-04 e 8 novos), todos verdes, com XML novo.
+- **Só no CI:** nenhum.
+- **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação.
+
+### Conferência por mutação do BATCH-05 (nenhuma commitada)
+
+**Como rodou:** script no scratchpad (`spec031_b05_mutations.py`), com as mesmas regras do BATCH-04. **Controle antes, sem mutação:** 14 testes, sem falha. **Depois:** `git status` sem mudança em produção.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M1 | Verdes começando abertos | Pega | só verdes; alertas por cima; recolhida e aberta; restauração; toque pelo conteúdo |
+| M2 | Verdes na lista dos alertas, sem a lista recolhida | Pega | alertas por cima; recolhida e aberta |
+| M3 | Cabeçalho sem `stateDescription` | Pega | recolhida e aberta; restauração |
+| M3b | Cabeçalho sem `Role.Button` | Pega | recolhida e aberta; restauração |
+| M4 | "Tentar de novo" com `onClick = {}` | Pega | erro e "Tentar de novo" |
+| M5 | Chave pela posição (sem `key` nas duas listas) | **Sobreviveu** | nenhum |
+| M6 | `remember` no lugar do `rememberSaveable` | Pega | restauração |
+| M7 | "Nada suspeito encontrado." também com alertas | Pega | alertas por cima |
+| M8 | Cabeçalho também sem verdes | Pega | recolhida e aberta |
+| M9 | O conteúdo passa `onAppClick = {}` às linhas | Pega | toque pelo conteúdo |
+| M10 | Progresso sem descrição | Pega | carregando |
+| M11 | Vazio com a mensagem de erro | Pega | vazio |
+
+**A M5 sobreviveu, como a emenda 1.7 previa.** Sem rolagem nem nova emissão com a lista mudando de posição, a chave pela posição dá a mesma tela. Quem a pega é o `key-keeps-the-same-row-on-new-emission-AC-016`, no BATCH-06: a lista rolada, uma nova emissão com um app a mais no topo e a mesma linha à vista. Com a chave pela posição, o `LazyListState` fica no mesmo índice, e a linha à vista muda.

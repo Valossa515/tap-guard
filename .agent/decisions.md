@@ -693,7 +693,7 @@
 
 ## ADR-027 — Tela de resultado: ordem no domínio, os apps da última varredura lidos numa transação e os ícones com cache em bytes
 - **Date:** 2026-12-11
-- **Status:** Aceita (SPEC-031 BATCH-01, #19). Estende o ADR-025. Ícones no BATCH-02 e estado da T3 no BATCH-03 (2026-12-14); linha da T3 no BATCH-04 (2026-12-15).
+- **Status:** Aceita (SPEC-031 BATCH-01, #19). Estende o ADR-025. Ícones no BATCH-02 e estado da T3 no BATCH-03 (2026-12-14); linha e conteúdo da T3 no BATCH-04 e no BATCH-05 (2026-12-15).
 - **Context:**
   - A T3 (RF-105) mostra os apps da última varredura: os amarelos e os vermelhos primeiro, "ordenados por score decrescente", e os verdes numa lista recolhida.
   - A T2 já mostra as contagens dessa varredura (ADR-025). Se a T3 lesse outra varredura, a lista não bateria com o semáforo.
@@ -739,6 +739,12 @@
     - os motivos são os rótulos de `Signal.labelRes()` na ordem de S1 a S9, juntados por dois recursos ("a, b" e "a e b") e não pelo `ListFormatter`, que seguiria o idioma do aparelho;
     - os verdes não têm motivos, e a linha é um nó só pelo `clickable`;
     - o `AppIconPlaceholder` leva um `testTag`, porque o quadrado não tem texto pelo qual um teste o ache (emenda 1.6).
+  - **Conteúdo da T3 (BATCH-05):**
+    - o `ScanResultContent` é um `LazyColumn` só, com chave pelo pacote nas linhas e chaves com `:` no cabeçalho e na mensagem;
+    - a lista dos verdes começa recolhida, com o estado aberto num `rememberSaveable` fora da lista;
+    - o cabeçalho é um botão com o estado "recolhida" ou "aberta" para o leitor de tela, e some sem verdes;
+    - só verdes: "Nada suspeito encontrado." e os verdes a um toque;
+    - a restauração é testada por um `SaveableStateRegistry` no próprio teste, porque o `StateRestorationTester` pede o `ui-test-manifest` (emenda 1.7).
   - **Conferência por mutação** (nenhuma commitada): detalhe em `spec-031-tela-de-resultado-tests.md`.
 
 ## Pending decisions (especificação, seção 13)
