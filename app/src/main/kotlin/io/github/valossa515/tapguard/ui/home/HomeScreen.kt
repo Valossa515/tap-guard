@@ -3,6 +3,7 @@ package io.github.valossa515.tapguard.ui.home
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,8 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -57,7 +60,8 @@ fun HomeScreen(
  *   "Ver apps"; `Error`, a mensagem e, quando há, o semáforo, as contagens e a data anteriores,
  *   sem "Ver apps".
  * - **Varredura em andamento:** "Verificando seu aparelho…" por cima do que já está na tela, e
- *   "Verificar agora" desativado.
+ *   "Verificar agora" desativado. O lugar do aviso fica reservado fora da varredura, e os botões não
+ *   mudam de lugar quando ela começa (SPEC-031).
  * - **Sempre:** "Testar meu cartão", "Acho que caí em um golpe" e "Configurações" (RF-401).
  */
 @Composable
@@ -81,9 +85,7 @@ fun HomeContent(
             style = MaterialTheme.typography.headlineSmall,
         )
         StateSection(uiState = uiState, onSeeAppsClick = navigation.onSeeAppsClick)
-        if (isScanning) {
-            ScanningIndicator()
-        }
+        ScanningIndicator(isScanning = isScanning)
         Button(onClick = onScanNowClick, enabled = !isScanning) {
             Text(text = stringResource(id = R.string.home_scan_now))
         }
@@ -180,14 +182,27 @@ private fun CountLine(
     Text(text = text, style = MaterialTheme.typography.bodyMedium)
 }
 
+/**
+ * "Verificando seu aparelho…" com o progresso. O lugar fica sempre ocupado, para os botões não mudarem
+ * de lugar quando a varredura começa (SPEC-031): sem varredura, a mesma linha tem um espaço de 24 dp no
+ * lugar do progresso e o texto invisível, e o leitor de tela não acha nenhum dos dois.
+ */
 @Composable
-private fun ScanningIndicator() {
+private fun ScanningIndicator(isScanning: Boolean) {
     Row(
+        modifier = if (isScanning) Modifier else Modifier.clearAndSetSemantics {},
         horizontalArrangement = Arrangement.spacedBy(space = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(size = 24.dp))
-        Text(text = stringResource(id = R.string.home_scanning))
+        if (isScanning) {
+            CircularProgressIndicator(modifier = Modifier.size(size = 24.dp))
+        } else {
+            Box(modifier = Modifier.size(size = 24.dp))
+        }
+        Text(
+            text = stringResource(id = R.string.home_scanning),
+            modifier = if (isScanning) Modifier else Modifier.alpha(alpha = 0f),
+        )
     }
 }
 
