@@ -206,7 +206,7 @@ Seis tarefas desde a emenda 1.2 (2026-12-14), uma por batch:
    - `PackageManagerAppIconLoaderTest` (4), `CachedAppIconLoaderTest` (2) e `AppIconModuleTest` (1);
    - conferência por mutação; documentação do batch.
 3. [x] BATCH-03 — **estado da T3:** `ExpectedFailure.kt` e o `HomeViewModel` usando-o; `ScanResultUiState` e `ScanResultViewModel` já com o cache; `ScanResultViewModelTest` (8). O `HomeViewModelTest` passa sem mudança.
-4. [ ] BATCH-04 — **linha da T3:** `RiskLevelBadge`, `Signal.labelRes()`, `AppIconPlaceholder`, o `iconRes()` interno, os textos da linha e a linha; `ScanResultContentTest` com os 5 casos da linha.
+4. [x] BATCH-04 — **linha da T3:** `RiskLevelBadge`, `Signal.labelRes()`, `AppIconPlaceholder`, o `iconRes()` interno, os textos da linha e a linha; `ScanResultContentTest` com os 5 casos da linha.
 5. [ ] BATCH-05 — **conteúdo da T3:** `ScanResultContent` com os quatro estados, só verdes e a lista recolhida com o estado salvo; os textos dos estados; `ScanResultContentTest` +7.
 6. [ ] BATCH-06 — **ligação e fecho:**
    - o `AppIcon`; a tela com estado e a navegação; a T2 sem deslocamento;
@@ -335,3 +335,32 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A relação
 
   Fora da estimativa do batch.
 - **Divergências do contrato:** só as das emendas 1.4 e 1.5, nenhuma de comportamento.
+
+## Conferência do BATCH-04 — 2026-12-15
+
+- **Antes do código, num commit próprio: a emenda 1.6 do contrato e a 1.4 do aceite.** Pedidos do usuário:
+  - o 6º caso, a linha sem ícone mostrando o quadrado neutro, com o `testTag` `app-icon-placeholder` no `AppIconPlaceholder`;
+  - os nove rótulos exatos;
+  - o texto do selo de cada nível no nó unido;
+  - o verde com sinais.
+- **Entrou, um commit por tarefa:**
+  - `RiskLevelBadge` (cor, ícone sem descrição e texto curto) e o `iconRes()` do `RiskLevelIndicator` como `internal`;
+  - `Signal.labelRes()` em `ui/components`, com "pode" só em S2, S3, S5 e S8;
+  - a frase dos motivos: os rótulos na ordem de S1 a S9, juntados por `scan_result_reasons_join` e `scan_result_reasons_join_last`, sem `ListFormatter`;
+  - `ScanResultRow` (`internal`, sem estado) e `AppIconPlaceholder`;
+  - os textos no `strings.xml`, cada um no commit da tarefa que o usa (3 selos, 9 rótulos e 2 junções);
+  - a documentação do batch.
+- **Testes:** `ScanResultContentTest` com 6 (5 do contrato e 1 da emenda 1.6). Nenhum teste só no CI.
+- **Mutações:** as 13 caíram, com controle antes e resultados novos exigidos (plano de testes).
+- **Review:** nenhum achado de erro nem de aviso.
+  - Conferido: os arquivos do contrato, nenhum `@Suppress` novo, nenhuma mudança de build nem de schema, e nenhum S1 a S9, HCE, APDU nem "score" no `strings.xml`.
+  - Uma sugestão, sem mudança: um alerta sem sinais (o `RiskResult` não proíbe, mas o motor não gera) fica sem frase, e nenhum teste o cobre.
+- **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação. Inclui ktlint, o detekt nos seis módulos, `lintDebug`, `lintRelease`, o lint de cada variante e o `koverVerify`. `validate-spec.sh` com as 62 especificações válidas.
+- **Tamanho real:** 396 linhas adicionadas e 1 removida (186 de Kotlin, 22 do `strings.xml` e 188 de testes, sem Markdown nem artefatos do SDD), contra ~305 (177 + 128): 30% acima, e abaixo de 500.
+  - **O código (+31, 208 contra 177):** os KDocs do selo, dos rótulos, do quadrado e da linha; a constante do `testTag`; as quebras de linha do ktlint nos modificadores.
+  - **Os testes (+60, 188 contra 128):**
+    - o 6º caso, da emenda 1.6;
+    - o caso dos nove sinais, com a frase de três linhas escrita à mão;
+    - a conferência do nó unido de cada nível;
+    - as funções auxiliares (`show`, `app` e `assertRowNode`), que o BATCH-05 reaproveita.
+- **Divergências do contrato:** só as da emenda 1.6, nenhuma de comportamento.

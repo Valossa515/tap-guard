@@ -693,7 +693,7 @@
 
 ## ADR-027 — Tela de resultado: ordem no domínio, os apps da última varredura lidos numa transação e os ícones com cache em bytes
 - **Date:** 2026-12-11
-- **Status:** Aceita (SPEC-031 BATCH-01, #19). Estende o ADR-025. Ícones no BATCH-02 e estado da T3 no BATCH-03 (2026-12-14).
+- **Status:** Aceita (SPEC-031 BATCH-01, #19). Estende o ADR-025. Ícones no BATCH-02 e estado da T3 no BATCH-03 (2026-12-14); linha da T3 no BATCH-04 (2026-12-15).
 - **Context:**
   - A T3 (RF-105) mostra os apps da última varredura: os amarelos e os vermelhos primeiro, "ordenados por score decrescente", e os verdes numa lista recolhida.
   - A T2 já mostra as contagens dessa varredura (ADR-025). Se a T3 lesse outra varredura, a lista não bateria com o semáforo.
@@ -734,6 +734,11 @@
   - **Seis batches desde a emenda 1.2:** os ícones no BATCH-02; o estado da T3 no BATCH-03; a linha e os motivos no BATCH-04; o conteúdo no BATCH-05; a ligação no BATCH-06.
   - **Até o BATCH-03, nada injeta o `AppIconLoader`:** o `AppIconModuleTest` confere a ligação, porque o Dagger só valida as ligações alcançadas. Desde o BATCH-03, o `ScanResultViewModel` o injeta.
   - **Estado da T3 (BATCH-03):** o `ScanResultViewModel` só lê. O construtor com `@Inject` recebe só o `ScanResultRepository` e o `AppIconLoader`, então a T3 não alcança o `ScanDevice`. O erro usa o predicado da T2, movido para `ui/ExpectedFailure.kt`. O "Tentar de novo" assina a leitura de novo, porque o fluxo termina quando falha.
+  - **Linha da T3 (BATCH-04):**
+    - o `RiskLevelBadge` tem o ícone sem descrição, porque o texto curto já diz o nível e o leitor de tela não repetiria "Nível vermelho, Perfil de golpe";
+    - os motivos são os rótulos de `Signal.labelRes()` na ordem de S1 a S9, juntados por dois recursos ("a, b" e "a e b") e não pelo `ListFormatter`, que seguiria o idioma do aparelho;
+    - os verdes não têm motivos, e a linha é um nó só pelo `clickable`;
+    - o `AppIconPlaceholder` leva um `testTag`, porque o quadrado não tem texto pelo qual um teste o ache (emenda 1.6).
   - **Conferência por mutação** (nenhuma commitada): detalhe em `spec-031-tela-de-resultado-tests.md`.
 
 ## Pending decisions (especificação, seção 13)

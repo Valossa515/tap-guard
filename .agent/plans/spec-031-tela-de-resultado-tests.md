@@ -402,3 +402,37 @@ O `ScanResultContent` (estados, lista e lista recolhida) é do BATCH-05. O `AppI
 | M7 | Sem a maiúscula | 1, 2, 4 |
 | M8 | A linha sem o quadrado neutro | 6 |
 | M9 | O toque passando o nome, e não o pacote | 5 |
+
+### Resultados do BATCH-04 — 2026-12-15
+
+- **`ScanResultContentTest`:** 6, todos verdes, com XML novo.
+- **Só no CI:** nenhum.
+- **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação.
+
+### Conferência por mutação do BATCH-04 (nenhuma commitada)
+
+**Como rodou:** script no scratchpad (`spec031_b04_mutations.py`), com as mesmas regras do BATCH-03:
+- uma ou mais trocas exatas por mutação, cada uma aparecendo uma vez só;
+- o diff mostrado;
+- os resultados do `app` apagados antes de cada rodada, e um XML novo exigido;
+- o arquivo devolvido byte a byte num `finally`.
+
+**Controle antes, sem mutação:** 6 testes, sem falha. **Depois:** `git status` sem mudança em produção.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M1 | Verde com a frase (sem a condição do nível) | Pega | verde sem motivos; nó único |
+| M2 | `clearAndSetSemantics {}` no texto do selo | Pega | nó único; verde sem motivos; `lookalike` |
+| M2b | Ícone do selo com a descrição "Nível vermelho" | Pega | nó único |
+| M3 | S9 como "pode ter nome parecido com o de um banco" | Pega | um, dois, três e nove; `lookalike`; nó único |
+| M3b | S4 como "pode ter acessibilidade ligada" | Pega | um, dois, três e nove |
+| M4 | S5 com o texto vazio | Pega | um, dois, três e nove |
+| M4b | S8 fora do filtro | Pega | um, dois, três e nove; nó único |
+| M5 | A última junção com vírgula | Pega | um, dois, três e nove; `lookalike` |
+| M5b | Os lados da última junção trocados | Pega | um, dois, três e nove; `lookalike` |
+| M6 | Os rótulos na ordem do conjunto | Pega | um, dois, três e nove; `lookalike` |
+| M7 | Sem a maiúscula | Pega | um, dois, três e nove; `lookalike`; nó único |
+| M8 | A linha sem o quadrado neutro | Pega | quadrado neutro |
+| M9 | O toque passando o nome | Pega | toque com o pacote |
+
+**Nenhuma sobreviveu.** A M3b e a M4 só caem no caso dos nove sinais: a `lookalike` sozinha não confere S4 nem S5 (emenda 1.6).
