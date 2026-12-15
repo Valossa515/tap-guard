@@ -9,11 +9,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.valossa515.tapguard.R
+import io.github.valossa515.tapguard.core.domain.aRiskResult
 import io.github.valossa515.tapguard.core.domain.risk.RiskLevel
+import io.github.valossa515.tapguard.core.domain.scan.ResultApp
+import io.github.valossa515.tapguard.core.domain.scan.ScanResult
+import io.github.valossa515.tapguard.core.domain.signal.Signal
 import io.github.valossa515.tapguard.ui.home.HomeContent
 import io.github.valossa515.tapguard.ui.home.HomeSummary
 import io.github.valossa515.tapguard.ui.home.HomeUiState
 import io.github.valossa515.tapguard.ui.home.LastScanLabel
+import io.github.valossa515.tapguard.ui.scanresult.ScanResultContent
+import io.github.valossa515.tapguard.ui.scanresult.ScanResultUiState
 import io.github.valossa515.tapguard.ui.theme.TapGuardTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -26,9 +32,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Navegação sem Hilt (SPEC-030): uma `ComponentActivity` simples com uma T2 falsa, o [HomeContent] com
- * um resultado fixo, sem ViewModel e sem varredura. Se o `NavHost` ignorasse o `homeScreen`, o
- * `hiltViewModel()` do padrão quebraria nesta Activity.
+ * Navegação sem Hilt (SPEC-030 e SPEC-031): uma `ComponentActivity` simples com uma T2 e uma T3 falsas,
+ * o [HomeContent] e o [ScanResultContent] com resultados fixos, sem ViewModel e sem varredura. Se o
+ * `NavHost` ignorasse o `homeScreen` ou o `scanResultScreen`, o `hiltViewModel()` do padrão quebraria
+ * nesta Activity.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -51,6 +58,14 @@ class TapGuardNavHostTest {
                 TapGuardNavHost(
                     homeScreen = { navigation ->
                         HomeContent(FAKE_HOME, onScanNowClick = { scanClicks++ }, navigation = navigation)
+                    },
+                    scanResultScreen = { onAppClick ->
+                        ScanResultContent(
+                            FAKE_RESULT,
+                            onAppClick = onAppClick,
+                            onRetryClick = {},
+                            iconLoader = { _, _ -> null },
+                        )
                     },
                 )
             }
@@ -99,12 +114,13 @@ class TapGuardNavHostTest {
     }
 
     @Test
-    fun `see apps goes to scan result`() {
+    fun `see apps goes to the fake scan result`() {
         goToHome()
 
         clickOnHome(R.string.home_see_apps)
 
         assertShown(R.string.scan_result_title)
+        compose.onNodeWithText(FAKE_APP_LABEL).assertIsDisplayed()
     }
 
     @Test
@@ -119,14 +135,15 @@ class TapGuardNavHostTest {
     }
 
     @Test
-    fun `scan result goes to app detail with provisional package name`() {
+    fun `scan result row goes to app detail with its package`() {
         goToHome()
         clickOnHome(R.string.home_see_apps)
 
-        click(R.string.scan_result_provisional_app)
+        compose.onNodeWithText(FAKE_APP_LABEL).performClick()
+        compose.waitForIdle()
 
         assertShown(R.string.app_detail_title)
-        compose.onNodeWithText(PROVISIONAL_PACKAGE_TEXT).assertIsDisplayed()
+        compose.onNodeWithText("Pacote: com.example.fake").assertIsDisplayed()
     }
 
     @Test
@@ -168,7 +185,9 @@ class TapGuardNavHostTest {
         click(R.string.card_test_intro_continue)
 
         click(R.string.card_test_reading_done)
-        assertShown(R.string.home_title)
+        // A T2 volta rolada até "Testar meu cartão": com o lugar do aviso da varredura sempre ocupado
+        // (SPEC-031), ela passa da altura padrão do Robolectric (470 dp).
+        compose.onNodeWithText(text(R.string.home_title)).performScrollTo().assertIsDisplayed()
         pressBack()
 
         assertTrue(activity.isFinishing)
@@ -215,6 +234,20 @@ class TapGuardNavHostTest {
     private companion object {
         const val PROVISIONAL_PACKAGE_TEXT = "Pacote: io.github.valossa515.tapguard.decoy"
         const val FAKE_HOME_DATE = "Última verificação: hoje às 14:32"
+        const val FAKE_APP_LABEL = "App falso"
+        val FAKE_RESULT =
+            ScanResultUiState.Content(
+                ScanResult(
+                    listOf(
+                        ResultApp(
+                            packageName = "com.example.fake",
+                            label = FAKE_APP_LABEL,
+                            risk =
+                                aRiskResult(score = 80, level = RiskLevel.RED, signals = setOf(Signal.BANK_LOOKALIKE)),
+                        ),
+                    ),
+                ),
+            )
         val FAKE_HOME =
             HomeUiState.Content(
                 HomeSummary(

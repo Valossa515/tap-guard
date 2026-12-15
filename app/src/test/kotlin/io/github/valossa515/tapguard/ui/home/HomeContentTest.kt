@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -220,6 +221,27 @@ class HomeContentTest {
         assertEquals(riskLevelColors(RiskLevelUi.RED, darkTheme = true).content, textColor(RED_TEXT))
         assertExists("1 app com perfil de golpe", "2 apps merecem atenção", "40 apps sem nada suspeito")
     }
+
+    @Test
+    fun `buttons keep their place when the scan starts in empty and in content`() {
+        show(HomeUiState.Empty(isScanning = false))
+        val idle = buttonBounds()
+
+        state.value = HomeUiState.Empty(isScanning = true)
+
+        assertExists(SCANNING)
+        assertEquals(idle, buttonBounds())
+        state.value = HomeUiState.Content(summary(LastScanLabel.Today("14:32")), isScanning = false)
+        val contentIdle = buttonBounds()
+        assertDoesNotExist(SCANNING)
+        state.value = HomeUiState.Content(summary(LastScanLabel.Today("14:32")), isScanning = true)
+        assertExists(SCANNING)
+        assertEquals(contentIdle, buttonBounds())
+    }
+
+    private fun buttonBounds() = listOf(SCAN_NOW, EMERGENCY).map { bounds(it) }
+
+    private fun bounds(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
 
     private fun show(uiState: HomeUiState) {
         state.value = uiState
