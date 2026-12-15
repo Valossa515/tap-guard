@@ -85,7 +85,6 @@
     <!-- Provisórios: rótulos e itens que existem só para a navegação desta etapa. -->
     <string name="home_settings">Configurações</string>
     <string name="onboarding_continue">Começar</string>
-    <string name="scan_result_provisional_app">App de teste</string>
     <string name="app_detail_package_name">Pacote: %1$s</string>
     <string name="card_test_intro_continue">Continuar</string>
     <string name="card_test_reading_done">Voltar ao início</string>

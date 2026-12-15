@@ -27,6 +27,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.valossa515.tapguard.R
 import io.github.valossa515.tapguard.core.domain.scan.ResultApp
 import io.github.valossa515.tapguard.core.domain.scan.ScanResult
@@ -38,24 +40,26 @@ import io.github.valossa515.tapguard.ui.components.RiskLevelUi
 import io.github.valossa515.tapguard.ui.components.labelRes
 import io.github.valossa515.tapguard.ui.components.toUi
 
-/** T3 Resultado (vazia). O item provisório abre a T4. */
+/**
+ * T3 Resultado com estado (SPEC-031): liga o [ScanResultViewModel] ao [ScanResultContent], com o
+ * carregador de ícones do ViewModel (o cache vive e morre com ele). O `hiltViewModel()` daqui só roda
+ * pelo padrão do `scanResultScreen` do `TapGuardNavHost`: os testes de navegação passam uma T3 falsa,
+ * sem ViewModel.
+ */
 @Composable
 fun ScanResultScreen(
-    onAppClick: () -> Unit,
+    onAppClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: ScanResultViewModel = hiltViewModel(),
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(all = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(space = 16.dp),
-    ) {
-        Text(
-            text = stringResource(id = R.string.scan_result_title),
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        Button(onClick = onAppClick) {
-            Text(text = stringResource(id = R.string.scan_result_provisional_app))
-        }
-    }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    ScanResultContent(
+        uiState = uiState,
+        onAppClick = onAppClick,
+        onRetryClick = viewModel::onRetryClick,
+        iconLoader = viewModel.icons,
+        modifier = modifier,
+    )
 }
 
 /**
