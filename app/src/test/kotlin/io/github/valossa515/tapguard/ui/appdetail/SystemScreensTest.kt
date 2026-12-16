@@ -52,7 +52,7 @@ class SystemScreensTest {
     }
 
     @Test
-    fun `missing system screen shows a short message and does not close the app`() {
+    fun `missing activity shows short message and does not crash`() {
         val activity = activity()
         shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true)
 

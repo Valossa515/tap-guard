@@ -22,7 +22,8 @@ internal fun appInfoIntent(packageName: String): Intent =
 
 /**
  * Abre uma tela do sistema. Num celular sem essa tela, mostra "Não foi possível abrir essa tela neste
- * celular." num aviso curto, sem fechar o app (SPEC-032).
+ * celular." num aviso curto, sem fechar o app (SPEC-032). Recebe o contexto da atividade (o
+ * `LocalContext` da T4): o intent sai sem `FLAG_ACTIVITY_NEW_TASK`.
  */
 internal fun Context.startSystemScreen(intent: Intent) {
     try {
