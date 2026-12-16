@@ -221,10 +221,22 @@ Cada batch compila e passa no `./gradlew build` sozinho; o ViewModel e o conteú
 
 ## Tarefas
 
-1. [ ] BATCH-01 — frases e plataforma: `Signal.explanationRes()` e as nove frases aprovadas; a leitura de "instalado" e o `@Binds`; os intents; a permissão (D2); os testes; conferência por mutação; ADR; plano de testes.
+1. [x] BATCH-01 — frases e plataforma: `Signal.explanationRes()` e as nove frases aprovadas; a leitura de "instalado" e o `@Binds`; os intents; a permissão (D2); os testes; conferência por mutação; ADR; plano de testes.
 2. [ ] BATCH-02 — estado da T4: `AppDetailUiState`, `AppDetailViewModel` e o teste; conferência por mutação.
 3. [ ] BATCH-03 — conteúdo da T4: `AppDetailContent` com os estados e as frases; os textos; o teste; conferência por mutação.
 4. [ ] BATCH-04 — ações, ligação e fecho: botões, tela com estado, navegação e o pedido de varredura; os testes da navegação, da T2 e o instrumentado do marco; a conferência à mão no emulador; a documentação; `./gradlew build` e a validação do SDD. Fecha a #20.
+
+## Conferência do BATCH-01 (2026-12-16)
+
+- **Entregue:** `Signal.explanationRes()` e as nove explicações aprovadas; `InstalledPackageChecker`, `PackageManagerInstalledPackageChecker` e o `InstalledPackageModule`; `SystemScreens.kt` com os dois intents e o aviso "Não foi possível abrir essa tela neste celular." (emenda 1.1); a `REQUEST_DELETE_PACKAGES` no manifesto; os testes de cada um, com o `MergedManifestTest`.
+- **Testes:** 10 casos novos e 1 alterado, todos verdes. 15 mutações, todas pegas (plano de testes).
+- **Tamanho real:** 421 linhas adicionadas e 3 removidas (151 de código, com 23 de XML, e 270 de testes, sem Markdown nem artefatos do SDD), contra ~375 da revisão do architect: 12% acima, e abaixo de 500. Contra a tabela do plano (~310), código ×1,23 (151 contra 123) e testes ×1,44 (270 contra 188):
+  - o aviso da tela ausente (emenda 1.1): o `Toast`, o texto e o caso do teste;
+  - os KDocs de cada classe, com o motivo da API (o `getPackageInfo` obsoleto, o `ACTION_UNINSTALL_PACKAGE` obsoleto e a permissão);
+  - o `CountingDispatcher` repetido no teste do verificador, porque o do `core-detection` é privado ao teste dele.
+- **Para os próximos batches:** o BATCH-02 tem ~408 na revisão do architect. Se passar de 470, a reserva vai para o BATCH-03, como a revisão já prevê.
+- **Review:** dois achados baixos, corrigidos: o KDoc do `startSystemScreen` não dizia que ele precisa do contexto da atividade, e o caso da tela ausente tinha um nome diferente do cenário do contrato.
+- **Build:** o primeiro `./gradlew build` falhou no ktlint e depois no detekt, por uma linha que um junta (até 140 colunas) e o outro recusa (acima de 120). Os intents passaram por um auxiliar privado, a M7, a M8 e a M9 rodaram de novo (pegas), e o build ficou verde: ktlint, detekt, o lint de cada variante, o `koverVerify` do `core-domain` e os 140 testes de unidade do `app`.
 
 ## Documentação
 

@@ -91,3 +91,46 @@ As mutações M1 a M15 do bloco `mutations` do contrato. A M16 (`ON_START` no lu
 | M13 | `REQUEST_DELETE_PACKAGES` fora do manifesto | manifesto 2 |
 | M14 | `INTERNET` no manifesto | manifesto 1 |
 | M15 | O módulo fornece `InstalledPackageChecker { true }` por `@Provides`, no lugar do `@Binds` | grafo |
+
+### Resultados do BATCH-01 — 2026-12-16
+
+- **Contagem:** `SignalExplanationTest` 2, `PackageManagerInstalledPackageCheckerTest` 3, `InstalledPackageModuleTest` 1, `SystemScreensTest` 4, `MergedManifestTest` 10 (8 antigos e 2 deste batch: o caso da lista mudou, e o da `REQUEST_DELETE_PACKAGES` é novo).
+- **Resultado:** todos passaram, com XML novo.
+- **Só no CI:** nenhum; todos rodam no Windows.
+- **Ajuste antes do primeiro verde:** o `CountingDispatcher` começou repassando a um `UnconfinedTestDispatcher`. Ele lança `UnsupportedOperationException` quando é repassado, por isso o delegado passou a ser um `StandardTestDispatcher`, como no `PackageManagerAppInventoryTest`. Nenhum código de produção mudou por causa dos testes.
+- **Nome do caso da lista:** o cenário `allowlist-has-request-delete-packages-and-still-refuses-internet` é o caso antigo `requested permissions are within the explicit allowlist`, com a permissão nova e a `INTERNET` conferida fora da lista. Ficou com o nome antigo.
+- **Correção do review:** o 4º caso do `SystemScreensTest` ganhou o nome do cenário do contrato (`missing activity shows short message and does not crash`).
+
+### Conferência por mutação do BATCH-01 (nenhuma commitada)
+
+**Como rodou:** um script no scratchpad, fora do repositório (`spec032_b01_mutations.py`), com as mesmas regras da SPEC-031:
+- uma troca exata por mutação, que precisa aparecer uma vez só, com o diff mostrado;
+- a pasta de resultados do `app` apagada antes de cada rodada, e um XML mais novo que o início exigido;
+- só as classes de teste da mutação rodadas;
+- o arquivo devolvido byte a byte num `finally`.
+
+Uma mutação só conta como pega com um teste falhando. Nenhuma quebrou a compilação.
+
+**Controle antes, sem mutação:** 20 testes das cinco classes, sem falha. **Depois:** nenhum arquivo de código alterado (só a documentação em andamento).
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M1 | S2 com o recurso do S3 | Pega | nove explicações distintas (8 recursos) |
+| M2 | S1 com o rótulo curto | Pega | nove explicações distintas; duas frases |
+| M3 | S8 sem a segunda frase | Pega | duas frases |
+| M4 | Ausente como `true` | Pega | ausente dá `false` |
+| M5 | Sem o `withContext(ioDispatcher)` | Pega | leitura pelo dispatcher de IO |
+| M6 | Captura `NameNotFoundException` | Pega | ausente dá `false` (a `IllegalArgumentException` sobe) |
+| M7 | `ACTION_UNINSTALL_PACKAGE` | Pega | intent de desinstalar |
+| M8 | `Uri.parse(pacote)` sem o esquema | Pega | intent de desinstalar |
+| M9 | `ACTION_MANAGE_APPLICATIONS_SETTINGS` | Pega | intent de informações |
+| M10 | Captura sem o aviso | Pega | tela ausente (aviso `null`) |
+| M11 | Sem a captura | Pega | tela ausente (`ActivityNotFoundException`) |
+| M12 | Sem o `startActivity` | Pega | lançamento; tela ausente |
+| M13 | Sem a `REQUEST_DELETE_PACKAGES` | Pega | `REQUEST_DELETE_PACKAGES` exigida |
+| M14 | `INTERNET` no manifesto | Pega | lista de permissões |
+| M15 | `@Provides` com `InstalledPackageChecker { true }` | Pega | grafo |
+
+**Nenhuma sobreviveu.** A M16 (`ON_START` no lugar de `ON_RESUME`) fica para o BATCH-04.
+
+**Segunda rodada da M7, da M8 e da M9:** o `./gradlew build` recusou o `appInfoIntent` (o ktlint junta a expressão numa linha de 136 colunas, abaixo dos 140 dele, e o detekt recusa linhas acima de 120). Os dois intents passaram por um `packageIntent(action, packageName)` privado, com a constante importada. As três mutações foram reescritas sobre o código novo (a ação do desinstalar, o `Uri.parse` no auxiliar comum e a ação das informações) e rodadas de novo, depois de um novo controle com 20 testes: **as três pegas**. Na M8, os dois casos dos intents falham, porque o auxiliar é comum.

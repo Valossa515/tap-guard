@@ -140,7 +140,10 @@ A SPEC-018 monta os três conjuntos no Hilt do `app`: `TrustedStores.packageName
 | `riskLevelColors` | `ui/components` | Função pura: fundo e conteúdo de cada nível, em claro e escuro |
 | `RiskLevelIndicator` | `ui/components` | Nível com cor, ícone e frase exata (RNF-06) |
 | `RiskLevelBadge` | `ui/components` | Selo do nível na linha da T3 (SPEC-031): cor, ícone sem descrição e texto curto ("Perfil de golpe", "Merece atenção", "Nada suspeito"), que é o que o leitor de tela lê |
-| `Signal.labelRes()` | `ui/components` | Rótulo curto de cada sinal (SPEC-031), juntado nos motivos da T3 e reaproveitado pela T4; "pode" só nos sinais de declaração ou de permissão (S2, S3, S5 e S8) |
+| `Signal.labelRes()` | `ui/components` | Rótulo curto de cada sinal (SPEC-031), juntado nos motivos da T3; "pode" só nos sinais de declaração ou de permissão (S2, S3, S5 e S8) |
+| `Signal.explanationRes()` | `ui/components` | Explicação de cada sinal na T4 (SPEC-032, RF-106): duas frases curtas num recurso só, o que o app pode fazer (ou o fato) e por que isso importa num golpe; textos aprovados pelo usuário |
+| `InstalledPackageChecker` | `ui/appdetail` | `fun interface` (SPEC-032): `suspend fun isInstalled(packageName): Boolean`. Implementação: `PackageManagerInstalledPackageChecker(context, ioDispatcher)`, que lê `getApplicationEnabledSetting` no `@IoDispatcher` e só converte a `IllegalArgumentException` do pacote ausente em `false`; ligada pelo `InstalledPackageModule` (`@Binds`, sem escopo) |
+| `uninstallIntent`, `appInfoIntent`, `Context.startSystemScreen` | `ui/appdetail` (`SystemScreens.kt`, `internal`) | Telas do sistema da T4 (SPEC-032, ADR-028): `ACTION_DELETE` e `ACTION_APPLICATION_DETAILS_SETTINGS`, as duas com `package:<pacote>`; sem a tela, um aviso curto ("Não foi possível abrir essa tela neste celular.") e o app não fecha. Pede `android.permission.REQUEST_DELETE_PACKAGES` no manifesto do `app` |
 | `{Feature}Screen` (8) | `ui/<tela>` | Telas vazias: título e botões de saída (a T2 tem dados desde a SPEC-030; ver abaixo) |
 
 ### Persistência e injeção (SPEC-004)
