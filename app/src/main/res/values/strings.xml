@@ -41,6 +41,9 @@
     <string name="signal_sms_permission_explanation">Pode ler ou receber SMS. Golpes usam isso para pegar os códigos de confirmação que o banco manda por mensagem.</string>
     <string name="signal_bank_lookalike_explanation">Tem o nome parecido com o de um banco, mas não é um dos apps oficiais que o Tap Guard conhece. Apps de golpe se disfarçam assim.</string>
 
+    <!-- Aviso curto quando o celular não tem a tela do sistema pedida pela T4 (SPEC-032): o app não fecha. -->
+    <string name="system_screen_unavailable">Não foi possível abrir essa tela neste celular.</string>
+
     <!-- Junção dos motivos da linha da T3 (SPEC-031): por recursos, e não pelo ListFormatter, para seguir o idioma dos rótulos. -->
     <string name="scan_result_reasons_join">%1$s, %2$s</string>
     <string name="scan_result_reasons_join_last">%1$s e %2$s</string>
