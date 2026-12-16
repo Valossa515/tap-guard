@@ -18,6 +18,13 @@
     -->
     <uses-permission android:name="android.permission.NFC" />
 
+    <!--
+        Abrir o diálogo de desinstalar do sistema na T4 (RF-107, ADR-028). Nível normal, sem pedido na
+        tela; desde o targetSdk 28, sem ela o sistema recusa o ACTION_DELETE em silêncio. Não deixa o app
+        desinstalar nada sozinho: quem confirma é o usuário. Só aqui, nunca no core-detection.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <!-- NFC não obrigatório: aparelho sem NFC usa a varredura, a vigia e a emergência (RNF-05). -->
     <uses-feature
         android:name="android.hardware.nfc"
