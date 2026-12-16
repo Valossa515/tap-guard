@@ -1,0 +1,73 @@
+# TOON v3.0 – Feature Specification
+# .agent/specs/features/spec-032-detalhe-do-app.spec.toon
+# SPEC-032 (issue #20) – interface ui: outputs.*.status e o caso do AppDetailUiState mostrado
+# Planejada em 2026-12-16
+# Emenda 1.1 (2026-12-16; decisoes do usuario): nove textos aprovados com duas frases curtas cada (o que o app pode fazer ou o fato e depois por que importa num golpe) e o S7 reescrito pelo usuario; desinstalar pela opcao A (ACTION_DELETE com REQUEST_DELETE_PACKAGES exigida pelo MergedManifestTest e registrada num ADR); verde com Nada suspeito encontrado. no lugar das frases; botoes Desinstalar e Ver nas configuracoes; o pacote sai da tela; desinstalar conferido a mao so no emulador e nada desinstalado do A54
+# Emenda 1.2 (2026-12-16; revisao do architect): estimativa de 1600 pelos arquivos do contrato com os fatores reais da SPEC-031 (375 e 408 e 380 e 430); o pacote entra no ViewModel por injecao assistida; instalado por getApplicationEnabledSetting no ON_RESUME; Verificar agora pelo savedStateHandle da entrada da T2 atendido pelo onScanNowClick; o botao de confiavel ja existe na SPEC-032 mas so aparece com onTrustClick nao nulo (a SPEC-033 so passa a acao); ADR-028
+
+feature:
+  id: FT-032
+  name: SPEC-032 Detalhe do app (T4)
+  version: 1.2
+  status: draft
+  interface: ui
+  estimate-lines: 1600
+
+requirement:
+  summary: A T4 mostra um app da ultima varredura aberto pelo pacote da rota AppDetailRoute; icone e nome e selo do nivel e cada sinal encontrado explicado numa frase propria em linguagem simples (RF-106); acoes desinstalar e ver nas configuracoes que so abrem telas do sistema (RF-107); marcar como confiavel fica para a SPEC-033 com a tela pronta para receber a acao. Estados carregando e conteudo e fora da ultima verificacao e desinstalado e erro. E o primeiro marco demonstravel da #20 (a isca vermelha com a explicacao) provado por teste instrumentado no job Ponta a ponta
+  actor: Usuario do Tap Guard
+  trigger: Usuario toca numa linha da T3 (e mais tarde no alerta da T9 ou na notificacao da vigia)
+
+inputs[5]{name,type,required,constraints}:
+  pacote-da-rota,String de AppDetailRoute(packageName),true,o pacote tocado na T3; pode nao estar na ultima varredura (link antigo ou app instalado depois)
+  apps-da-ultima-varredura,Flow<ScanResult?> do ScanResultRepository.observeLatestResult (core-data),true,a mesma varredura da T2 e da T3; o app e procurado pelo pacote nos alertas e nos verdes; emite de novo a cada gravacao; falha conhecida vira Error
+  pacote-instalado,leitura do PackageManager no app,true,conferida a cada volta da T4 ao primeiro plano; fora da thread principal; so NameNotFoundException vira nao instalado e outra excecao sobe
+  toque-nas-acoes,acao do usuario,false,Desinstalar abre o dialogo do sistema (D2); Ver nas configuracoes abre as informacoes do app; Verificar agora volta para a T2 e comeca a varredura la; Tentar de novo assina a leitura de novo
+  acao-confiavel,lambda anulavel,false,nula na SPEC-032 (o botao nao aparece); a SPEC-033 passa a acao sem refazer a tela
+
+outputs:
+  success:
+    description: A T4 mostra o icone e o nome e o selo do nivel e as frases dos sinais na ordem de S1 a S9 e as acoes
+    status: Content
+    body[4]{name,type,value}:
+      cabecalho,icone e texto e selo,AppIcon (espaco neutro sem icone); nome de app_snapshot.label; RiskLevelBadge com Perfil de golpe ou Merece atencao ou Nada suspeito
+      frases,lista de textos,O que encontramos neste app: e uma frase de Signal.explanationRes por sinal na ordem de S1 a S9; no verde Nada suspeito encontrado. no lugar das frases (Q1)
+      acoes,botoes,Desinstalar e Ver nas configuracoes; Marcar como confiavel ausente ate a SPEC-033
+      atualizacao,fluxo,uma varredura gravada com a T4 aberta atualiza o nivel e as frases
+  errors[4]{code,status,when}:
+    READING_APP,Loading,a primeira leitura ainda nao emitiu; progresso com a descricao Carregando
+    APP_NOT_IN_LAST_SCAN,NotInLastScan,nenhuma varredura ou o pacote nao esta na ultima varredura; mostra Este app nao aparece na ultima verificacao. e Verificar agora
+    APP_UNINSTALLED,Uninstalled,o pacote nao esta mais instalado (tem prioridade sobre a varredura antiga); mostra Este app nao esta mais instalado. e Verificar agora
+    APP_UNREADABLE,Error,a leitura lancou uma falha conhecida (predicado isExpectedFailure); mostra Nao conseguimos mostrar este app agora. Tente de novo. e Tentar de novo
+
+business-rules[13]{id,rule}:
+  BR-001,Estado da T4 num AppDetailViewModel com Hilt no app com um StateFlow de um AppDetailUiState selado com Loading e Content e NotInLastScan e Uninstalled e Error; AppDetailScreen com estado e AppDetailContent sem estado; testes de tela sem Hilt e sem ViewModel no Robolectric; a T4 nao varre
+  BR-002,Fonte unica: ScanResultRepository.observeLatestResult filtrado pelo pacote da rota nos alertas e nos verdes; nenhuma regra de nivel nem de score fora do core-domain; o nivel e os sinais vem prontos do RiskResult; a busca pelo pacote nao e regra de nivel e o architect decide se fica no dominio ou no ViewModel
+  BR-003,Um texto por sinal em Signal.explanationRes (ui/components/SignalLabel.kt ao lado de Signal.labelRes) com when exaustivo; cada texto e um recurso so com duas frases curtas: primeiro o que o app pode fazer ou o fato e depois por que isso importa num golpe; os nove textos exatos sao os da tabela D1 do plano aprovados pelo usuario em 2026-12-16 (o S7 escrito pelo usuario); nenhum texto diz que o app e um golpe; pode so em S2 S3 S5 e S8 e no S4 para o que o servico pode ver; costuma em S1 e S6; que o Tap Guard conhece em S9
+  BR-004,Frases na tela em linhas proprias na ordem de S1 a S9; no verde nenhuma frase e o texto Nada suspeito encontrado. (Q1); texto sem corte
+  BR-005,Instalado conferido a cada volta ao primeiro plano por uma leitura do PackageManager no app fora da thread principal; so NameNotFoundException vira nao instalado; desinstalado tem prioridade sobre o app da ultima varredura
+  BR-006,Desinstalar abre Intent.ACTION_DELETE com package:<pacote> e o app declara android.permission.REQUEST_DELETE_PACKAGES so no manifesto do app (decisao do usuario: opcao A; sem ela o sistema recusa em silencio desde o targetSdk 28); o MergedManifestTest exige a permissao; nunca desinstala sozinho (quem confirma e o usuario no dialogo do sistema); ADR com as fontes e a ressalva da pagina da Play lida pela metade; ACTION_UNINSTALL_PACKAGE fora (obsoleta desde a API 29)
+  BR-007,Ver nas configuracoes abre Settings.ACTION_APPLICATION_DETAILS_SETTINGS com package:<pacote>
+  BR-008,Marcar como confiavel nao aparece na tela da SPEC-032; as acoes chegam ao AppDetailContent num objeto com onTrustClick anulavel; nulo esconde o botao e nao nulo mostra Marcar como confiavel com o pacote; a AppDetailScreen da SPEC-032 passa nulo; a SPEC-033 so passa a acao sem refazer a tela
+  BR-009,Verificar agora (NotInLastScan e Uninstalled) volta para a T2 tirando a T3 e a T4 da pilha e comeca a varredura pelo onScanNowClick do HomeViewModel (um so caminho de varredura); a T4 nao recebe ScanDevice
+  BR-010,Erro com o predicado ui/ExpectedFailure.kt; CancellationException relancada; excecao fora da lista relancada; mensagem unica sem o texto da excecao; Tentar de novo assina a leitura de novo; sem log
+  BR-011,Navegacao: terceiro parametro appDetailScreen no TapGuardNavHost com padrao na AppDetailScreen com estado; hiltViewModel so nos padroes de homeScreen e scanResultScreen e appDetailScreen; TapGuardNavHostTest sem Hilt
+  BR-012,Primeiro marco: teste instrumentado no HomeScreenTest (job Ponta a ponta; APIs 26 31 34; roteiro do aparelho) abre a T4 de uma isca pelo caminho T2 T3 T4 com o grafo real (nfcOnly se esperada senao hce senao a primeira) e confere o nome e Perfil de golpe e a frase exata de cada sinal esperado e nenhuma frase de sinal proibido; frases escritas a mao no teste; os intents das acoes so no Robolectric e numa conferencia a mao so no emulador registrada no runbook; nada e desinstalado do A54
+  BR-013,Textos em strings.xml em portugues sem S1 a S9 nem score nem HCE nem APDU e sem o pacote na tela (sai app_detail_package_name); nenhuma permissao nova alem de REQUEST_DELETE_PACKAGES; nunca INTERNET; nenhum dado de cartao; nenhuma biblioteca nova; ktlint e detekt (sem @Suppress novo) e lint e testes passam; visual minimo com os componentes existentes (SPEC-034 redesenha); ADR novo e documentacao do modulo atualizados
+
+assumptions[9]:
+  Decisoes do usuario em 2026-12-16: os nove textos com duas frases curtas e o S7 reescrito; desinstalar pela opcao A; verde sem frases (Q1); botoes Desinstalar e Ver nas configuracoes (Q2); sem pacote na tela (Q3); conferencia a mao so no emulador e nada desinstalado do A54 (Q4)
+  REQUEST_DELETE_PACKAGES e de nivel normal (concedida na instalacao sem pedido) e nao esta na lista de permissoes restritas da pagina Permissions and APIs that Access Sensitive Information da Play (lida em parte em 2026-12-16); ACTION_UNINSTALL_PACKAGE esta obsoleta desde a API 29
+  Nas APIs 26 e 27 o sistema nao confere a permissao e o dialogo abre igual
+  QUERY_ALL_PACKAGES ja da a visibilidade dos pacotes para a leitura de instalado
+  O dialogo de desinstalar nao devolve resultado confiavel; por isso a conferencia de instalado na volta ao primeiro plano
+  A T4 de um app fora da ultima varredura vira NotInLastScan (link antigo da T9 ou da notificacao da vigia nas SPECs 051 a 054)
+  Os intents nao sao conferidos no instrumentado porque espresso-intents e UiAutomator seriam bibliotecas novas
+  Marcar como confiavel e RF-108 sao da SPEC-033 (#21) que depende desta; o item Atende RF-107 da #20 fica com duas das tres acoes
+  Estimativa 1600 (era 1300 no plano) pela base real da SPEC-031 sobre os arquivos do contrato: codigo x1.48 sobre a estimativa crua por arquivo e strings e manifesto sem fator; testes de ViewModel e de adaptador x1.57; Compose x1.3; sem testes de banco; sem Markdown nem artefatos do SDD; corte de reserva: a conferencia de instalado vai ao BATCH-03 se o BATCH-02 passar de 470
+
+batches[4]{id,scope,estimate}:
+  BATCH-01,Frases e plataforma: Signal.explanationRes e as nove frases; leitura de instalado com Binds; intents de desinstalar e de informacoes do app; permissao e MergedManifestTest; testes; ADR; plano de testes; Refs #20,375 lines
+  BATCH-02,Estado da T4: AppDetailUiState e AppDetailViewModel (leitura filtrada e cinco estados e Tentar de novo e instalado na volta e erro e cancelamento); AppDetailViewModelTest; Refs #20,408 lines
+  BATCH-03,Conteudo da T4: AppDetailContent com os estados e o cabecalho e as frases na ordem de S1 a S9 e o verde; textos dos estados; AppDetailContentTest; Refs #20,380 lines
+  BATCH-04,Acoes e ligacao e fecho: botoes sem o de confiavel; AppDetailScreen com estado; appDetailScreen no NavHost; Verificar agora levando a varredura da T2; testes da navegacao e da T2 e o instrumentado do marco; conferencia a mao no emulador; documentacao; SPEC-032 concluida; fecha a #20,430 lines

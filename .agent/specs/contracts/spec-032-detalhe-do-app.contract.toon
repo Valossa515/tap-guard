@@ -1,0 +1,210 @@
+# TOON v3.0 – Architecture Contract
+# .agent/specs/contracts/spec-032-detalhe-do-app.contract.toon
+# SPEC-032 (issue #20) – camadas = textos e plataforma e estado e tela e navegacao do app e manifesto e testes e docs; nada no core-domain nem no core-data nem no core-detection
+# Revisao do architect em 2026-12-16 sobre o plano e a spec v1.1 (decisoes do usuario: nove textos de duas frases; desinstalar pela opcao A; verde sem frases; botoes Desinstalar e Ver nas configuracoes; sem pacote na tela; conferencia a mao so no emulador)
+# Publicos novos (app): Signal.explanationRes e InstalledPackageChecker e PackageManagerInstalledPackageChecker e AppDetailUiState e AppDetailViewModel e AppDetailActions e AppDetailContent e HomeScanRequest; internos: SystemScreens (uninstallIntent e appInfoIntent e startSystemScreen) e ScanRequestEffect e SCAN_NOW_REQUESTED_KEY
+# Uma permissao nova: android.permission.REQUEST_DELETE_PACKAGES so no manifesto do app (ADR-028); sem @Suppress novo; sem biblioteca nova; sem mudanca de schema nem de build nem de CI
+# Estimativa pelos arquivos com os fatores reais da SPEC-031 (codigo x1.48; testes de ViewModel e adaptador x1.57; Compose x1.3; strings e manifesto sem fator): cerca de 1600 linhas (375 no BATCH-01 e 408 no BATCH-02 e 380 no BATCH-03 e 430 no BATCH-04); corte de reserva: a conferencia de instalado do ViewModel vai ao BATCH-03 se o BATCH-02 passar de 470
+# Emenda 1.1 (2026-12-16; plano aprovado pelo usuario com dois ajustes antes do codigo): (1) a conferencia de instalado roda no ON_RESUME e nunca no ON_START porque o dialogo Desinstalar? do sistema e uma atividade transparente e com ele aberto a T4 so pausa (no retorno vem ON_RESUME e nao ON_START); o efeito vira internal ScreenResumedEffect(onResumed) na AppDetailScreen.kt (BATCH-04) com o teste AppDetailResumeEffectTest que pausa e retoma sem parar (ON_PAUSE e ON_RESUME por um LifecycleRegistry proprio em LocalLifecycleOwner) e a mutacao ON_RESUME por ON_START; (2) quando a tela do sistema nao existe o startSystemScreen mostra a mensagem curta Nao foi possivel abrir essa tela neste celular. (Toast curto; texto system_screen_unavailable) sem fechar o app; cenario missing-activity-shows-short-message-and-does-not-crash-AC-004; bloco mutations com as mutacoes de cada batch
+# Cada linha diz o batch
+
+contract:
+  feature-ref: FT-032
+  version: 1.1
+
+layers:
+  app-texts:
+    files[2]{path,action,description}:
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/components/SignalLabel.kt,modify,BATCH-01: @StringRes fun Signal.explanationRes(): Int com when exaustivo para os nove sinais ao lado de labelRes; KDoc: o texto da T4 (RF-106) com duas frases (o que o app pode fazer ou o fato e depois por que importa num golpe); pode so nos sinais de declaracao ou permissao; o KDoc de labelRes deixa de dizer que a frase completa e da T4 e aponta para explanationRes
+      app/src/main/res/values/strings.xml,modify,BATCH-01: os nove signal_*_explanation com os textos exatos da tabela do documento de arquitetura (com acentos no arquivo) e system_screen_unavailable Nao foi possivel abrir essa tela neste celular. (emenda 1.1); BATCH-03: app_detail_intro O que encontramos neste app: e app_detail_not_in_last_scan Este app nao aparece na ultima verificacao. e app_detail_uninstalled Este app nao esta mais instalado. e app_detail_error Nao conseguimos mostrar este app agora. Tente de novo.; sai app_detail_package_name; BATCH-04: app_detail_uninstall Desinstalar e app_detail_open_settings Ver nas configuracoes e app_detail_trust Marcar como confiavel (usado so com onTrustClick nao nulo); reaproveitados app_detail_title e home_loading_description e home_scan_now e scan_result_retry e risk_level_green_text
+  app-platform:
+    files[4]{path,action,description}:
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/appdetail/InstalledPackageChecker.kt,create,BATCH-01: fun interface InstalledPackageChecker { suspend fun isInstalled(packageName: String): Boolean }; KDoc: conferido a cada volta da T4 ao primeiro plano
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/appdetail/PackageManagerInstalledPackageChecker.kt,create,BATCH-01: class PackageManagerInstalledPackageChecker @Inject constructor(@ApplicationContext context: Context; @IoDispatcher ioDispatcher: CoroutineDispatcher) : InstalledPackageChecker; guarda so o packageManager; isInstalled = withContext(ioDispatcher) { try { getApplicationEnabledSetting(packageName); true } catch (expected: IllegalArgumentException) { false } }; outras excecoes sobem; KDoc: a documentacao do Android lanca IllegalArgumentException para pacote que nao existe; getPackageInfo(String; Int) esta obsoleto desde a API 33 e o @Suppress de DEPRECATION so vale no core-detection; a QUERY_ALL_PACKAGES do app da a visibilidade
+      app/src/main/kotlin/io/github/valossa515/tapguard/di/InstalledPackageModule.kt,create,BATCH-01: @Module @InstallIn(SingletonComponent::class) abstract class InstalledPackageModule com @Binds abstract fun bindInstalledPackageChecker(impl: PackageManagerInstalledPackageChecker): InstalledPackageChecker; sem escopo
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/appdetail/SystemScreens.kt,create,BATCH-01: internal fun uninstallIntent(packageName: String): Intent = Intent(Intent.ACTION_DELETE; Uri.fromParts(package; packageName; null)); internal fun appInfoIntent(packageName: String): Intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS; Uri.fromParts(package; packageName; null)); internal fun Context.startSystemScreen(intent: Intent) com startActivity e catch (expected: ActivityNotFoundException) que mostra Toast.makeText(this; R.string.system_screen_unavailable; LENGTH_SHORT) sem fechar o app (emenda 1.1); KDoc: o app nunca desinstala sozinho e quem confirma e o usuario no dialogo do sistema; ACTION_DELETE exige REQUEST_DELETE_PACKAGES desde o targetSdk 28 (ADR-028); ACTION_UNINSTALL_PACKAGE fora (obsoleta desde a API 29)
+  app-manifest:
+    files[1]{path,action,description}:
+      app/src/main/AndroidManifest.xml,modify,BATCH-01: <uses-permission android:name=android.permission.REQUEST_DELETE_PACKAGES /> com comentario: abrir o dialogo de desinstalar do sistema (RF-107); nivel normal sem pedido na tela; sem ela o sistema recusa em silencio desde o targetSdk 28; so no app e nunca no core-detection (ADR-028)
+  app-state:
+    files[2]{path,action,description}:
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/appdetail/AppDetailUiState.kt,create,BATCH-02: sealed interface AppDetailUiState com data object Loading e data class Content(app: ResultApp) e data object NotInLastScan e data object Uninstalled e data object Error; KDoc de cada estado e da prioridade (Uninstalled sobre a varredura)
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/appdetail/AppDetailViewModel.kt,create,BATCH-02: @HiltViewModel(assistedFactory = AppDetailViewModel.Factory::class) class AppDetailViewModel @AssistedInject constructor(@Assisted packageName: String; results: ScanResultRepository; installed: InstalledPackageChecker; iconLoader: AppIconLoader) : ViewModel; @AssistedFactory interface Factory { fun create(packageName: String): AppDetailViewModel }; readAttempts com flatMapLatest (OptIn so nele) para observeLatestResult mapeado para o app do pacote (alerts mais greens firstOrNull; null sem varredura) e .catch so com isExpectedFailure; isInstalled MutableStateFlow<Boolean?>(null); uiState = combine(leitura; isInstalled) com a prioridade Loading antes da primeira leitura e Error na falha e Uninstalled com false e NotInLastScan sem o app e Content com o app; stateIn(viewModelScope; WhileSubscribed(5_000); Loading); fun onScreenResumed() lanca no viewModelScope installed.isInstalled(packageName) e grava; fun onRetryClick() incrementa readAttempts; val icons: AppIconLoader = iconLoader (sem cache: um icone so); nao recebe ScanDevice; sem log; KDoc
+  app-ui:
+    files[1]{path,action,description}:
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/appdetail/AppDetailScreen.kt,modify,BATCH-03: AppDetailContent(uiState: AppDetailUiState; actions: AppDetailActions; onRetryClick: () -> Unit; iconLoader: AppIconLoader; modifier) sem estado e com rolagem vertical: titulo app_detail_title; Loading com progresso descrito home_loading_description; NotInLastScan e Uninstalled com a mensagem e o botao home_scan_now que chama actions.onScanNowClick; Error com app_detail_error e scan_result_retry; Content com o cabecalho (AppIcon; o label como heading; RiskLevelBadge(level.toUi())) e nos alertas app_detail_intro e um Text por sinal com explanationRes na ordem de Signal.entries sem maxLines e no verde risk_level_green_text e nenhuma frase; data class AppDetailActions(onUninstallClick: (String) -> Unit; onOpenSettingsClick: (String) -> Unit; onScanNowClick: () -> Unit; onTrustClick: ((String) -> Unit)? = null) com KDoc (onTrustClick nulo esconde o botao; a SPEC-033 so passa o lambda); a AppDetailScreen antiga (so o titulo) continua para o NavHost ate o BATCH-04; sai o texto do pacote; BATCH-04: no Content os botoes app_detail_uninstall (Button) e app_detail_open_settings (OutlinedButton) e com onTrustClick nao nulo app_detail_trust (TextButton) que chamam actions com o pacote do app; AppDetailScreen(packageName: String; onScanNowClick: () -> Unit; modifier; viewModel: AppDetailViewModel = hiltViewModel<AppDetailViewModel; AppDetailViewModel.Factory>(creationCallback = { it.create(packageName) })) com collectAsStateWithLifecycle e ScreenResumedEffect(viewModel::onScreenResumed) e LocalContext para startSystemScreen(uninstallIntent) e startSystemScreen(appInfoIntent); onTrustClick nulo; internal @Composable fun ScreenResumedEffect(onResumed: () -> Unit) = LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onResumed() } com KDoc: ON_RESUME e nunca ON_START porque o dialogo de desinstalar e transparente e a T4 so pausa (emenda 1.1); KDoc
+  app-navigation:
+    files[3]{path,action,description}:
+      app/src/main/kotlin/io/github/valossa515/tapguard/navigation/TapGuardNavHost.kt,modify,BATCH-04: homeScreen passa a @Composable (HomeNavigation; HomeScanRequest) -> Unit = { navigation; request -> HomeScreen(navigation = navigation; scanRequest = request) }; composable<HomeRoute> { entry -> } le entry.savedStateHandle.getStateFlow(SCAN_NOW_REQUESTED_KEY; false) com collectAsStateWithLifecycle e passa HomeScanRequest(pending; onHandled = { entry.savedStateHandle[SCAN_NOW_REQUESTED_KEY] = false }); parametro appDetailScreen: @Composable (String; () -> Unit) -> Unit = { packageName; onScanNow -> AppDetailScreen(packageName = packageName; onScanNowClick = onScanNow) } depois de scanResultScreen; composable<AppDetailRoute> chama appDetailScreen(pacote da rota) com onScanNow = { navController.getBackStackEntry<HomeRoute>().savedStateHandle[SCAN_NOW_REQUESTED_KEY] = true; navController.popBackStack<HomeRoute>(inclusive = false) }; internal const val SCAN_NOW_REQUESTED_KEY; KDoc: os tres hiltViewModel do app so nos padroes de homeScreen e scanResultScreen e appDetailScreen; a T2 sempre na pilha abaixo da T4 (a SPEC-053 abre a T4 pela notificacao com pilha sintetica)
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeScanRequest.kt,create,BATCH-04: data class HomeScanRequest(pending: Boolean; onHandled: () -> Unit) com companion val None = HomeScanRequest(false) {}; KDoc: o pedido de varredura deixado pela T4 na entrada da T2; atendido pelo onScanNowClick do HomeViewModel com a trava do toque duplo (uma varredura so)
+      app/src/main/kotlin/io/github/valossa515/tapguard/ui/home/HomeScreen.kt,modify,BATCH-04: HomeScreen ganha scanRequest: HomeScanRequest = HomeScanRequest.None e chama ScanRequestEffect(scanRequest; onScanNow = viewModel::onScanNowClick); internal @Composable fun ScanRequestEffect(request: HomeScanRequest; onScanNow: () -> Unit) com if (request.pending) LaunchedEffect(Unit) { onScanNow(); request.onHandled() }; HomeContent e HomeViewModel sem mudanca; KDoc
+  docs:
+    files[13]{path,action,description}:
+      .agent/decisions.md,modify,revisao do architect: ADR-028 proposto (desinstalar pela opcao A com as fontes e a ressalva da pagina da Play lida pela metade; T4 sobre a porta da T3; instalado na volta ao primeiro plano; pedido de varredura na entrada da T2; injecao assistida; confiavel anulavel); status por batch; BATCH-04: ADR-025 com os tres hiltViewModel
+      .agent/SKILLS.md,modify,BATCH-01: Permissions com REQUEST_DELETE_PACKAGES e a lista do MergedManifestTest; BATCH-02: argumento de rota por injecao assistida no ViewModel; BATCH-04: tres parametros de tela no NavHost e o pedido de varredura pela entrada da T2
+      .agent/architecture.md,modify,BATCH-02: ViewModel da T4; BATCH-04: navegacao T4 para T2
+      .agent/project-reference.md,modify,BATCH-01: permissao; BATCH-04: T4
+      .agent/context.md,modify,BATCH-04: T4 e o primeiro marco
+      .agent/glossary.md,modify,BATCH-01: explicacao do sinal
+      app/README.md,modify,BATCH-01: frases e intents e permissao; BATCH-04: T4 e testes
+      docs/especificacao.md,modify,BATCH-01: secao 8 tabela de permissoes com REQUEST_DELETE_PACKAGES; BATCH-04: secao 10 (T4 e estados) e secao 11 bloco Detalhe do app (SPEC-032) e o marco
+      .agent/runbook.md,modify,BATCH-04: conferencia a mao do desinstalar so no emulador (com a depuracao sem fio do A54 desligada antes; nada desinstalado do A54) e o teste novo no roteiro
+      .agent/backlog_rules.md,modify,BATCH-04: primeiro marco demonstravel cumprido
+      .agent/plans/spec-032-detalhe-do-app.md,modify,cada batch: conferencia do batch; BATCH-04: fecho
+      .agent/plans/spec-032-detalhe-do-app-tests.md,create,BATCH-01: plano de testes (papel tester) e resultados e mutacoes; secoes dos batches seguintes
+      .agent/specs/features/spec-032-detalhe-do-app.spec.toon,modify,revisao do architect: emenda 1.2 com a estimativa de 1560 e os batches
+
+mutations[16]{id,batch,change,caught-by}:
+  M1,BATCH-01,explanationRes do S2 devolve o recurso do S3,SignalExplanationTest nine-distinct-explanations-different-from-labels
+  M2,BATCH-01,explanationRes do S1 devolve labelRes do S1,SignalExplanationTest nine-distinct-explanations-different-from-labels
+  M3,BATCH-01,o texto do S8 perde a segunda frase em strings.xml,SignalExplanationTest each-explanation-has-two-sentences
+  M4,BATCH-01,o catch do verificador devolve true (ausente como instalado),PackageManagerInstalledPackageCheckerTest absent-package-is-false-without-exception
+  M5,BATCH-01,o verificador sem withContext(ioDispatcher),PackageManagerInstalledPackageCheckerTest reads-on-the-io-dispatcher
+  M6,BATCH-01,o verificador captura PackageManager.NameNotFoundException no lugar de IllegalArgumentException,PackageManagerInstalledPackageCheckerTest absent-package-is-false-without-exception
+  M7,BATCH-01,uninstallIntent com Intent.ACTION_UNINSTALL_PACKAGE,SystemScreensTest uninstall-intent-is-action-delete-with-package-uri
+  M8,BATCH-01,uninstallIntent com Uri.parse(packageName) sem o esquema package,SystemScreensTest uninstall-intent-is-action-delete-with-package-uri
+  M9,BATCH-01,appInfoIntent com Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS,SystemScreensTest app-info-intent-is-application-details-settings-with-package-uri
+  M10,BATCH-01,startSystemScreen captura sem mostrar a mensagem,SystemScreensTest missing-activity-shows-short-message-and-does-not-crash
+  M11,BATCH-01,startSystemScreen sem a captura,SystemScreensTest missing-activity-shows-short-message-and-does-not-crash
+  M12,BATCH-01,startSystemScreen sem chamar startActivity,SystemScreensTest start-system-screen-starts-the-intent
+  M13,BATCH-01,REQUEST_DELETE_PACKAGES fora do manifesto do app,MergedManifestTest request-delete-packages-is-requested
+  M14,BATCH-01,INTERNET no manifesto do app,MergedManifestTest allowlist-has-request-delete-packages-and-still-refuses-internet
+  M15,BATCH-01,InstalledPackageModule liga o verificador a uma classe que sempre responde true,InstalledPackageModuleTest graph-provides-package-manager-installed-package-checker
+  M16,BATCH-04,ScreenResumedEffect com Lifecycle.Event.ON_START no lugar de ON_RESUME,AppDetailResumeEffectTest pause-and-resume-without-stop-runs-the-check-again
+
+migrations[0]:
+
+dependencies:
+  uses[12]:
+    ScanResultRepository e observeLatestResult (core-data; SPEC-031)
+    ScanResult e ResultApp e RiskResult e RiskLevel e Signal (core-domain; SPEC-010 e SPEC-031)
+    aRiskResult (core-domain testFixtures)
+    isExpectedFailure (app ui/ExpectedFailure.kt; SPEC-030 e SPEC-031)
+    AppIconLoader e AppIcon e AppIconPlaceholder e RiskLevelBadge e toUi e labelRes (app ui/components; SPEC-031)
+    IoDispatcher (app; SPEC-018)
+    HomeViewModel.onScanNowClick e HomeScreen e HomeNavigation (app; SPEC-030)
+    TapGuardNavHost e AppDetailRoute e HomeRoute e PROVISIONAL_PACKAGE_NAME (app; SPEC-003 e SPEC-031)
+    HomeScreenTest e decoysArgument e DecoyVariant (app androidTest; SPEC-022 e SPEC-031)
+    lifecycle-runtime-compose (LifecycleEventEffect e collectAsStateWithLifecycle) e hilt-lifecycle-viewmodel-compose 1.4.0 (hiltViewModel com creationCallback) e Hilt 2.60.1 (assistedFactory) (catalogo; SPEC-030)
+    junit4 e robolectric e androidx.test.core e kotlinx.coroutines.test e ui-test-junit4 e compose-bom (catalogo)
+    android.content.Intent e Settings e PackageManager.getApplicationEnabledSetting (plataforma; API 26)
+  introduces[0]:
+
+test-strategy:
+  unit-tests:
+    - target: Signal.explanationRes
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/components/SignalExplanationTest.kt
+      type: robolectric
+      batch: BATCH-01
+      scenarios[2]:
+        nine-distinct-explanations-different-from-labels-AC-001
+        each-explanation-has-two-sentences-AC-001
+    - target: SystemScreens
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/appdetail/SystemScreensTest.kt
+      type: robolectric
+      batch: BATCH-01
+      scenarios[4]:
+        uninstall-intent-is-action-delete-with-package-uri-AC-004
+        app-info-intent-is-application-details-settings-with-package-uri-AC-004
+        start-system-screen-starts-the-intent-AC-004
+        missing-activity-shows-short-message-and-does-not-crash-AC-004
+    - target: AppDetailViewModel
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/appdetail/AppDetailViewModelTest.kt
+      type: junit4-jvm
+      batch: BATCH-02
+      scenarios[13]:
+        loading-until-first-read-AC-005
+        no-scan-is-not-in-last-scan-AC-005
+        package-in-alerts-is-content-AC-005
+        package-in-greens-is-content-AC-005
+        package-absent-is-not-in-last-scan-AC-005
+        new-emission-updates-content-AC-005
+        injected-constructor-has-no-scan-device-AC-005
+        nothing-checked-before-screen-resumed-and-one-check-per-resume-AC-006
+        not-installed-is-uninstalled-over-content-and-over-not-in-last-scan-AC-006
+        reinstalled-returns-to-content-AC-006
+        each-expected-type-is-error-and-retry-returns-to-content-AC-007
+        cancellation-never-becomes-error-AC-008
+        unexpected-exception-is-not-an-error-AC-008
+    - target: AppDetailContent
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/appdetail/AppDetailContentTest.kt
+      type: robolectric-compose
+      batch: BATCH-03
+      scenarios[9]:
+        loading-shows-described-progress-AC-009
+        not-in-last-scan-shows-message-and-scan-now-AC-009
+        uninstalled-shows-message-and-scan-now-AC-009
+        error-shows-message-and-retry-AC-009
+        header-has-icon-placeholder-name-heading-and-badge-text-AC-010
+        red-with-nine-signals-shows-nine-exact-texts-in-s1-to-s9-order-AC-010
+        yellow-with-one-signal-shows-only-its-text-and-no-short-label-AC-010
+        green-with-signals-shows-nothing-suspicious-and-no-text-AC-011
+        no-package-name-on-screen-AC-002
+    - target: AppDetailContent (acoes)
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/appdetail/AppDetailContentTest.kt
+      type: robolectric-compose
+      batch: BATCH-04
+      scenarios[4]:
+        uninstall-and-settings-buttons-pass-the-package-AC-012
+        no-trust-action-means-no-trust-button-AC-012
+        trust-action-shows-button-and-passes-the-package-AC-012
+        buttons-only-in-content-AC-012
+    - target: ScreenResumedEffect
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/appdetail/AppDetailResumeEffectTest.kt
+      type: robolectric-compose
+      batch: BATCH-04
+      scenarios[2]:
+        first-resume-runs-the-check-once-AC-006
+        pause-and-resume-without-stop-runs-the-check-again-AC-006
+    - target: ScanRequestEffect
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/home/ScanRequestEffectTest.kt
+      type: robolectric-compose
+      batch: BATCH-04
+      scenarios[3]:
+        pending-request-scans-once-then-marks-handled-AC-014
+        recomposition-does-not-scan-twice-AC-014
+        no-pending-request-does-not-scan-AC-014
+  integration-tests:
+    - target: PackageManagerInstalledPackageChecker
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/appdetail/PackageManagerInstalledPackageCheckerTest.kt
+      type: robolectric
+      batch: BATCH-01
+      scenarios[3]:
+        installed-package-is-true-AC-003
+        absent-package-is-false-without-exception-AC-003
+        reads-on-the-io-dispatcher-AC-003
+    - target: InstalledPackageModule
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/di/InstalledPackageModuleTest.kt
+      type: robolectric-hilt
+      batch: BATCH-01
+      scenarios[1]:
+        graph-provides-package-manager-installed-package-checker-AC-003
+    - target: MergedManifestTest
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/MergedManifestTest.kt
+      type: robolectric-manifest
+      batch: BATCH-01
+      scenarios[2]:
+        allowlist-has-request-delete-packages-and-still-refuses-internet-AC-004
+        request-delete-packages-is-requested-AC-004
+    - target: TapGuardNavHost
+      file: app/src/test/kotlin/io/github/valossa515/tapguard/navigation/TapGuardNavHostTest.kt
+      type: robolectric-compose
+      batch: BATCH-04
+      scenarios[3]:
+        scan-result-row-opens-fake-detail-with-package-AC-013
+        detail-scan-now-pops-to-home-and-delivers-pending-request-AC-014
+        detail-from-alert-history-scan-now-also-pops-to-home-AC-014
+    - target: HomeScreenTest (instrumentado)
+      file: app/src/androidTest/kotlin/io/github/valossa515/tapguard/ui/home/HomeScreenTest.kt
+      type: instrumented-hilt
+      batch: BATCH-04
+      scenarios[2]:
+        see-apps-opens-detail-checked-by-decoy-name-not-package-AC-015
+        decoy-detail-is-scam-profile-with-each-expected-signal-explained-and-no-forbidden-text-AC-015
+  manual-checks[1]{id,where,steps}:
+    AC-016,emulador (nunca o A54; depuracao sem fio do A54 desligada antes),nfcOnly instalada por adb; T2 e T3 e T4 da isca; Desinstalar abre o dialogo do sistema num toque (Cancelar); Ver nas configuracoes abre as informacoes do app; desinstalar por la e voltar; a T4 mostra Este app nao esta mais instalado.; Verificar agora leva a T2 varrendo uma vez; registro no runbook
+  excluded[4]{target,reason}:
+    AppDetailUiState,Tipos selados sem logica
+    AppDetailActions e HomeScanRequest,Data classes de lambdas sem logica (cobertas pelos testes do conteudo e da navegacao)
+    AppDetailScreen com estado,So roda pelo padrao do appDetailScreen; coberta pelo instrumentado (o hiltViewModel com creationCallback e o LifecycleEventEffect) e pela conferencia a mao
+    InstalledPackageChecker (outra excecao subindo),A captura ampliada (RuntimeException ou Exception ou Throwable) e recusada pelo detekt com allowedExceptionNameRegex '^$' (SPEC-031 BATCH-03)

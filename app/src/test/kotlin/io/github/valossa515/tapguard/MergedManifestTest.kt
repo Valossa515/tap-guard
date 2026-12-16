@@ -18,7 +18,9 @@ import org.xmlpull.v1.XmlPullParser
 /**
  * Lê o manifesto mesclado do app (o mesmo que vai no APK). `QUERY_ALL_PACKAGES` tem de estar
  * declarada, porque o inventário depende dela, e `NFC` também, porque o sistema NFC a cobra na consulta do
- * pagamento padrão (ADR-021); o recurso de NFC fica declarado e não obrigatório (§8). Qualquer permissão ou componente
+ * pagamento padrão (ADR-021), e `REQUEST_DELETE_PACKAGES`, sem a qual o sistema recusa o diálogo de desinstalar da
+ * T4 em silêncio (ADR-028); o recurso de NFC fica declarado e não obrigatório (§8). `INTERNET` nunca entra na
+ * lista (RNF-03). Qualquer permissão ou componente
  * exportado novo precisa de decisão registrada no `.agent/SKILLS.md` e de entrar na lista abaixo
  * na mesma spec. A ligação das regras de backup no manifesto é conferida pelo CI ("Regras do projeto").
  */
@@ -34,6 +36,7 @@ class MergedManifestTest {
                 "android.permission.QUERY_ALL_PACKAGES",
                 "android.permission.NFC",
                 "android.permission.POST_NOTIFICATIONS",
+                "android.permission.REQUEST_DELETE_PACKAGES",
                 // Trazida pelo androidx.core; de nível signature, só o próprio app a tem.
                 "${context.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
             )
@@ -42,6 +45,7 @@ class MergedManifestTest {
 
         val notAllowed = requested - allowed
         assertTrue("Permissões fora da lista: $notAllowed", notAllowed.isEmpty())
+        assertTrue("INTERNET na lista", "android.permission.INTERNET" !in allowed)
     }
 
     @Test
@@ -59,6 +63,18 @@ class MergedManifestTest {
         val requested = requestedPermissions()
 
         assertTrue("NFC não declarada", "android.permission.NFC" in requested)
+    }
+
+    @Test
+    fun `request delete packages is requested`() {
+        // Sem ela, desde o targetSdk 28 o ACTION_DELETE da T4 não abre o diálogo de desinstalar, e
+        // nada avisa (ADR-028). O Robolectric não cobra a permissão; só este teste pega.
+        val requested = requestedPermissions()
+
+        assertTrue(
+            "REQUEST_DELETE_PACKAGES não declarada",
+            "android.permission.REQUEST_DELETE_PACKAGES" in requested,
+        )
     }
 
     @Test

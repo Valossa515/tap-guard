@@ -28,6 +28,22 @@
     <string name="signal_sms_permission_label">pode ler ou receber SMS</string>
     <string name="signal_bank_lookalike_label">nome parecido com o de um banco</string>
 
+    <!-- Explicação de cada sinal na T4 (SPEC-032, RF-106), aprovada pelo usuário: duas frases curtas, primeiro o que o
+         app pode fazer (ou o fato) e depois por que isso importa num golpe. Nenhuma diz que o app é um golpe. "pode" nos
+         sinais de declaração ou de permissão e no que o serviço de acessibilidade pode ver. -->
+    <string name="signal_untrusted_install_source_explanation">Foi instalado fora de uma loja de apps confiável. Apps de golpe costumam chegar assim, por um link ou arquivo enviado por mensagem.</string>
+    <string name="signal_nfc_permission_explanation">Pode usar o NFC, a aproximação do celular. Apps de golpe usam isso para ler o cartão encostado no aparelho.</string>
+    <string name="signal_card_emulation_service_explanation">Pode fazer o celular funcionar como um cartão na maquininha. Golpes usam isso para pagar com o cartão de outra pessoa.</string>
+    <string name="signal_accessibility_service_enabled_explanation">Tem a acessibilidade ligada, então pode ver o que aparece na tela e tocar por você. Apps de golpe usam isso para ler senhas e controlar o celular.</string>
+    <string name="signal_overlay_permission_explanation">Pode aparecer por cima de outros apps. Golpes usam isso para cobrir o app do banco com uma tela falsa que pede a sua senha.</string>
+    <string name="signal_recently_installed_explanation">Foi instalado nos últimos 7 dias. No golpe por aproximação, o app costuma ser usado logo depois de instalado, a pedido de alguém que se passa pelo banco.</string>
+    <string name="signal_unknown_default_payment_app_explanation">É o app escolhido para pagar por aproximação neste celular, mas não é uma carteira conhecida. Alguns apps de golpe pedem para ocupar esse lugar.</string>
+    <string name="signal_sms_permission_explanation">Pode ler ou receber SMS. Golpes usam isso para pegar os códigos de confirmação que o banco manda por mensagem.</string>
+    <string name="signal_bank_lookalike_explanation">Tem o nome parecido com o de um banco, mas não é um dos apps oficiais que o Tap Guard conhece. Apps de golpe se disfarçam assim.</string>
+
+    <!-- Aviso curto quando o celular não tem a tela do sistema pedida pela T4 (SPEC-032): o app não fecha. -->
+    <string name="system_screen_unavailable">Não foi possível abrir essa tela neste celular.</string>
+
     <!-- Junção dos motivos da linha da T3 (SPEC-031): por recursos, e não pelo ListFormatter, para seguir o idioma dos rótulos. -->
     <string name="scan_result_reasons_join">%1$s, %2$s</string>
     <string name="scan_result_reasons_join_last">%1$s e %2$s</string>

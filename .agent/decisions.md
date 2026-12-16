@@ -754,6 +754,53 @@
     - na T2, o lugar de "Verificando seu aparelho…" fica sempre ocupado (o texto invisível e fora da semântica sem varredura), e os botões não mudam de lugar quando a varredura começa.
   - **Conferência por mutação** (nenhuma commitada): detalhe em `spec-031-tela-de-resultado-tests.md`.
 
+## ADR-028 — Detalhe do app: desinstalar pelo diálogo do sistema com `REQUEST_DELETE_PACKAGES`, a T4 sobre a porta da T3 e a nova verificação pela T2
+- **Date:** 2026-12-16
+- **Status:** Aceita (SPEC-032 BATCH-01, #20). A opção A do desinstalar foi decidida pelo usuário em 2026-12-16, com dois ajustes na aprovação do plano (`ON_RESUME` e o aviso sem a tela do sistema). Explicações dos sinais, verificação de instalado, telas do sistema e a permissão no BATCH-01 (2026-12-16).
+- **Context:**
+  - A T4 (RF-106, RF-107) mostra um app da última varredura e oferece desinstalar, ver nas configurações e, na SPEC-033, marcar como confiável.
+  - A regra do projeto: o app nunca desinstala nem bloqueia sozinho, só abre a tela do sistema.
+  - **Desde o targetSdk 28**, o `Intent.ACTION_DELETE` (e o `ACTION_UNINSTALL_PACKAGE`) só abre o diálogo de desinstalar se o app que o chama declarar `android.permission.REQUEST_DELETE_PACKAGES`. Sem ela, o `UninstallerActivity` do sistema recusa em silêncio: nenhum diálogo, só uma linha no log. O targetSdk do app é 36.
+  - **A alternativa sem permissão** é `Settings.ACTION_APPLICATION_DETAILS_SETTINGS`: a tela de informações do app, onde o usuário procura "Desinstalar".
+- **Decision:**
+  - **Desinstalar pelo `ACTION_DELETE` com `package:<pacote>`**, com `REQUEST_DELETE_PACKAGES` declarada **só no manifesto do `app`**, nunca no `core-detection`.
+    - A permissão é de nível normal: concedida na instalação, sem pedido na tela.
+    - Ela não deixa o app desinstalar nada sozinho; só deixa o app **pedir** o diálogo, e quem confirma é o usuário.
+    - O `MergedManifestTest` passa a exigi-la e a aceitá-la na lista.
+    - `ACTION_UNINSTALL_PACKAGE` fica fora (obsoleta desde a API 29).
+    - Nas APIs 26 e 27 o sistema não confere a permissão, e o diálogo abre igual.
+  - **"Ver nas configurações"** pelo `ACTION_APPLICATION_DETAILS_SETTINGS` com `package:<pacote>`.
+  - **Lançamento:** os dois intents saem de funções puras (`SystemScreens.kt`) e são lançados com `catch (expected: ActivityNotFoundException)`. Um aparelho sem a tela mostra "Não foi possível abrir essa tela neste celular." e não fecha o app (ajuste do usuário na aprovação do plano).
+  - **Fonte dos dados:** a porta da T3 (`observeLatestResult`), com o app procurado pelo pacote no ViewModel. A busca não é regra de nível. O `AppDetailViewModel` recebe o pacote por injeção assistida (`@HiltViewModel(assistedFactory)` e `hiltViewModel(creationCallback)`), sem `SavedStateHandle`.
+  - **Ainda instalado:** conferido a cada `ON_RESUME` da T4, nunca no `ON_START`: o diálogo de desinstalar é uma atividade transparente, a T4 só pausa e no retorno não há `ON_START` (ajuste do usuário na aprovação do plano) por `getApplicationEnabledSetting`, que lança `IllegalArgumentException` para um pacote que não existe. O `getPackageInfo(String, Int)` está obsoleto desde a API 33 e pediria `@Suppress`.
+    - Desinstalado tem prioridade sobre a varredura antiga.
+    - Fora da última varredura: "Este app não aparece na última verificação.".
+  - **"Verificar agora" na T4:**
+    - O `NavHost` grava um pedido no `savedStateHandle` da entrada da T2 e volta para ela com `popBackStack<HomeRoute>(inclusive = false)`.
+    - A T2 atende o pedido pelo `onScanNowClick` do `HomeViewModel`: uma varredura só, com a trava do toque duplo (inclusive contra a da abertura, se ainda estiver rodando).
+    - A T4 não varre.
+  - **Confiável:** `AppDetailActions.onTrustClick` anulável. Nulo, o botão não aparece. A SPEC-033 só passa a ação.
+- **Fontes:**
+  - [Play Console Help — Permissions and APIs that Access Sensitive Information](https://support.google.com/googleplay/android-developer/answer/16558241?hl=en), lida em 2026-12-16.
+    - A página lista como restritas, ou com formulário de declaração, as permissões de SMS, de registro de chamadas e de localização, `QUERY_ALL_PACKAGES`, `REQUEST_INSTALL_PACKAGES`, `MANAGE_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES` e `READ_MEDIA_VIDEO`, as de sensores e de saúde, e a API de acessibilidade.
+    - A `REQUEST_DELETE_PACKAGES` **não aparece**.
+    - A regra da Play que trata de desinstalação proíbe a acessibilidade de "prevent the ability for users to disable or uninstall any app or service". Não se aplica aqui.
+  - [CommonsWare — REQUEST_DELETE_PACKAGES, For Realz Now](https://commonsware.com/blog/2018/03/09/request-delete-packages-for-realz.html): desde o targetSdk 28, sem a permissão o diálogo de desinstalar não aparece.
+  - [Qiita — ACTION_DELETE e UninstallerActivity](https://qiita.com/yasakan/items/7093037ec73ca1c3f2ad) e o [manifesto do PackageInstaller no AOSP](https://android.googlesource.com/platform/packages/apps/PackageInstaller/+/47cf267/AndroidManifest.xml): o `ACTION_DELETE` passa pelo mesmo `UninstallerActivity`, que cobra a permissão.
+- **Ressalva:** a página da Play foi lida **pela metade**: ~40 mil de 68 mil caracteres no texto e o restante só num resumo, que também não cita a permissão. A ausência na parte não lida não está confirmada palavra por palavra. A conferência definitiva é o formulário de permissões do Play Console na publicação (decisão pendente da §13: "Play Store já na 1.0 ou depois").
+- **Alternatives:**
+  - **B — só `ACTION_APPLICATION_DETAILS_SETTINGS`, sem permissão** (recusada pelo usuário):
+    - dois toques até a confirmação, com o botão em lugar diferente por fabricante;
+    - "Desinstalar" e "Ver no sistema" viram a mesma tela, e o RF-107 teria de mudar.
+  - **A T4 com o `ScanDevice`:** duplicaria a trava, o indicador e o erro da T2, e a T4 deixaria de ser só leitura.
+  - **O pedido de varredura no `SavedStateHandle` do `HomeViewModel`:** o handle da entrada da navegação e o que o Hilt entrega ao ViewModel não são garantidos como o mesmo.
+  - **Um receptor de `ACTION_PACKAGE_REMOVED` com a T4 aberta:** um receptor e um estado a mais para um caso raro; a volta ao primeiro plano basta.
+- **Consequences:**
+  - **Permissão nova:** a lista do `MergedManifestTest`, o SKILLS › Permissions e a §8 da especificação mudam. A `REQUEST_DELETE_PACKAGES` aparece na lista pública de permissões do app na Play.
+  - **Três `hiltViewModel()`** no app, só nos padrões dos três parâmetros de tela do `TapGuardNavHost` (ADR-025).
+  - **A T2 sempre na pilha abaixo da T4:** hoje todo caminho passa por ela. A SPEC-053, que abre a T4 pela notificação, precisa de pilha sintética com a T2.
+  - **Um app desinstalado com a T4 aberta, sem sair dela,** só aparece como desinstalado na próxima volta ao primeiro plano.
+
 ## Pending decisions (especificação, seção 13)
 - Nome de exibição em português. (Identificador do pacote: decidido no ADR-011.)
 - Licença do código.

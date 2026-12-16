@@ -20,6 +20,7 @@
 | **Alerta** (na T3) | App amarelo ou vermelho da lista principal da tela de resultado | SPEC-031, ADR-027 |
 | **Lista recolhida** | Os verdes da tela de resultado, escondidos até o usuário tocar no cabeçalho (RF-105) | SPEC-031, ADR-027 |
 | **Motivo** | O rótulo curto de um sinal encontrado, mostrado na linha de um alerta ("pode usar NFC"); a explicação completa é da T4 | SPEC-031, ADR-027 |
+| **Explicação do sinal** | As duas frases de um sinal na T4: o que o app pode fazer (ou o fato) e por que isso importa num golpe. Nunca diz que o app é um golpe | SPEC-032, ADR-028 |
 | **Semáforo do aparelho** | O pior nível da última varredura na T2, com cor, ícone e a frase da §10, mais a contagem por nível (RF-104) | §10, SPEC-030 |
 | **CardReadResult** | Resultado da leitura do cartão (`CardReader`): `Success`, `UnsupportedCard` ou `ReadInterrupted` | §7, SPEC-010 |
 | **LastFourDigits** | Os quatro últimos dígitos do cartão, único dado numérico do cartão que sai do `core-nfc` | RF-203, ADR-008, SPEC-010 |
