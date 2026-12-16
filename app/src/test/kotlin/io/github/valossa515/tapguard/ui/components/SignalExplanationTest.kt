@@ -24,7 +24,14 @@ class SignalExplanationTest {
         val explanations = Signal.entries.associateWith { context.getString(it.explanationRes()) }
         val labels = Signal.entries.map { context.getString(it.labelRes()) }.toSet()
 
-        assertEquals("recursos repetidos", Signal.entries.size, Signal.entries.map { it.explanationRes() }.toSet().size)
+        assertEquals(
+            "recursos repetidos",
+            Signal.entries.size,
+            Signal.entries
+                .map { it.explanationRes() }
+                .toSet()
+                .size,
+        )
         assertEquals("textos repetidos: $explanations", Signal.entries.size, explanations.values.toSet().size)
         explanations.forEach { (signal, text) ->
             assertTrue("$signal usa um rótulo curto: $text", text !in labels)

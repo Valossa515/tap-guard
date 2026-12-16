@@ -4,7 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.Settings
+import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.widget.Toast
 import io.github.valossa515.tapguard.R
 
@@ -14,11 +14,10 @@ import io.github.valossa515.tapguard.R
  * declara `android.permission.REQUEST_DELETE_PACKAGES`; sem ela, recusa em silêncio. O
  * `ACTION_UNINSTALL_PACKAGE` fica fora: está obsoleto desde a API 29.
  */
-internal fun uninstallIntent(packageName: String): Intent = Intent(Intent.ACTION_DELETE, packageUri(packageName))
+internal fun uninstallIntent(packageName: String) = packageIntent(Intent.ACTION_DELETE, packageName)
 
 /** A tela de informações de [packageName] nas configurações do sistema (RF-107). */
-internal fun appInfoIntent(packageName: String): Intent =
-    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri(packageName))
+internal fun appInfoIntent(packageName: String) = packageIntent(ACTION_APPLICATION_DETAILS_SETTINGS, packageName)
 
 /**
  * Abre uma tela do sistema. Num celular sem essa tela, mostra "Não foi possível abrir essa tela neste
@@ -33,6 +32,9 @@ internal fun Context.startSystemScreen(intent: Intent) {
     }
 }
 
-private fun packageUri(packageName: String): Uri = Uri.fromParts(PACKAGE_SCHEME, packageName, null)
+private fun packageIntent(
+    action: String,
+    packageName: String,
+): Intent = Intent(action, Uri.fromParts(PACKAGE_SCHEME, packageName, null))
 
 private const val PACKAGE_SCHEME = "package"
