@@ -770,9 +770,9 @@
     - `ACTION_UNINSTALL_PACKAGE` fica fora (obsoleta desde a API 29).
     - Nas APIs 26 e 27 o sistema não confere a permissão, e o diálogo abre igual.
   - **"Ver nas configurações"** pelo `ACTION_APPLICATION_DETAILS_SETTINGS` com `package:<pacote>`.
-  - **Lançamento:** os dois intents saem de funções puras (`SystemScreens.kt`) e são lançados com `catch (expected: ActivityNotFoundException)` sem efeito. Um aparelho sem a tela não quebra a T4.
+  - **Lançamento:** os dois intents saem de funções puras (`SystemScreens.kt`) e são lançados com `catch (expected: ActivityNotFoundException)`. Um aparelho sem a tela mostra "Não foi possível abrir essa tela neste celular." e não fecha o app (ajuste do usuário na aprovação do plano).
   - **Fonte dos dados:** a porta da T3 (`observeLatestResult`), com o app procurado pelo pacote no ViewModel. A busca não é regra de nível. O `AppDetailViewModel` recebe o pacote por injeção assistida (`@HiltViewModel(assistedFactory)` e `hiltViewModel(creationCallback)`), sem `SavedStateHandle`.
-  - **Ainda instalado:** conferido a cada `ON_RESUME` da T4 por `getApplicationEnabledSetting`, que lança `IllegalArgumentException` para um pacote que não existe. O `getPackageInfo(String, Int)` está obsoleto desde a API 33 e pediria `@Suppress`.
+  - **Ainda instalado:** conferido a cada `ON_RESUME` da T4, nunca no `ON_START`: o diálogo de desinstalar é uma atividade transparente, a T4 só pausa e no retorno não há `ON_START` (ajuste do usuário na aprovação do plano) por `getApplicationEnabledSetting`, que lança `IllegalArgumentException` para um pacote que não existe. O `getPackageInfo(String, Int)` está obsoleto desde a API 33 e pediria `@Suppress`.
     - Desinstalado tem prioridade sobre a varredura antiga.
     - Fora da última varredura: "Este app não aparece na última verificação.".
   - **"Verificar agora" na T4:**

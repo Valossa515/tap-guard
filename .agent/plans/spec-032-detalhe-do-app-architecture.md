@@ -1,6 +1,12 @@
 # Architecture: SPEC-032 — Detalhe do app (T4)
 
-> Revisão do architect em 2026-12-16 sobre o plano e a spec v1.1 (com as decisões do usuário do mesmo dia). Contrato: `.agent/specs/contracts/spec-032-detalhe-do-app.contract.toon` (v1.0). ADR-028 (`decisions.md`, proposta).
+> Revisão do architect em 2026-12-16 sobre o plano e a spec v1.1 (com as decisões do usuário do mesmo dia). Contrato: `.agent/specs/contracts/spec-032-detalhe-do-app.contract.toon` (v1.1). ADR-028 (`decisions.md`, proposta).
+>
+> **Emenda 1.1 (2026-12-16, plano aprovado com dois ajustes):**
+> 1. **`ON_RESUME`, nunca `ON_START`:** o diálogo "Desinstalar?" do sistema é uma atividade transparente. Com ele aberto, a T4 só pausa, e no retorno vem `ON_RESUME` sem `ON_START`. O efeito vira `ScreenResumedEffect` (BATCH-04), com um teste que pausa e retoma sem parar, e a mutação M16 troca `ON_RESUME` por `ON_START`.
+> 2. **Tela do sistema ausente:** o `startSystemScreen` mostra a mensagem curta "Não foi possível abrir essa tela neste celular." (um `Toast` curto) e não fecha o app. Com teste no BATCH-01.
+>
+> O contrato ganhou o bloco `mutations`, com as mutações de cada batch.
 
 ## Summary
 
@@ -208,7 +214,7 @@ Nenhuma.
 - **A busca pelo pacote no domínio** (`ScanResult.find`): recusada por ora. É uma linha e não é regra. A T9 (SPEC-053) pode movê-la se precisar.
 - **Cache de ícone na T4:** recusado. Um ícone só; a T3, com o cache dela, continua na pilha.
 - **Um `Error` com "Tentar de novo" para a conferência de "instalado":** recusado. A leitura só tem a falha estreita; qualquer outra é defeito e sobe, como no carregador de ícones.
-- **`ActivityNotFoundException`:** captura estreita (`catch (expected: ActivityNotFoundException)`) no `startSystemScreen`. As duas atividades são do sistema e existem nos aparelhos certificados, mas um aparelho sem elas quebraria a tela. Com a captura, o toque não faz nada. Testado com `checkActivities(true)`.
+- **`ActivityNotFoundException`:** captura estreita (`catch (expected: ActivityNotFoundException)`) no `startSystemScreen`, que mostra "Não foi possível abrir essa tela neste celular." num `Toast` curto (emenda 1.1). As duas atividades são do sistema e existem nos aparelhos certificados, mas um aparelho sem elas fecharia o app. O `Toast` dispensa um `Scaffold` com `SnackbarHost` só para isso. Testado com `checkActivities(true)` e o `ShadowToast`.
 
 ## Risks
 

@@ -1,6 +1,6 @@
 # Plan: SPEC-032 — Detalhe do app (T4)
 
-> **Status: planejada em 2026-12-16; decisões do usuário registradas no mesmo dia; revisada pelo architect no mesmo dia (abaixo). Aguarda a conferência do usuário antes do BATCH-01.**
+> **Status: aprovada pelo usuário em 2026-12-16, com dois ajustes registrados antes do código** (emenda 1.1 do contrato e 1.3 do aceite): a conferência de "ainda instalado" no `ON_RESUME` e nunca no `ON_START`, com um teste de pausar e retomar sem parar; e a mensagem "Não foi possível abrir essa tela neste celular." quando a tela do sistema não existe. BATCH-01 na branch `spec-032-detalhe-do-app-batch-01`.
 > [Issue #20](https://github.com/Valossa515/tap-guard/issues/20) · RF-106 e RF-107 · linha T4 e "estados obrigatórios" da §10 · Etapa 3, terceira spec. Depende da SPEC-031 (#19), fechada.
 > A #20 foi movida com `gh project item-edit` de "Backlog" para **"Em andamento"** no [Project 2](https://github.com/users/Valossa515/projects/2) antes deste plano. Uma nova consulta devolveu "Em andamento". Branch `spec-032-detalhe-do-app` criada a partir da `main` atualizada (`118e9ec`).
 > FT-032 **v1.2** (decisões do usuário e revisão do architect, 2026-12-16), `interface: ui`, **`feature.estimate-lines: 1600`** (era 1.300), **quatro batches** (~375, ~408, ~380 e ~430).
