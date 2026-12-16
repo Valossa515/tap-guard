@@ -1,5 +1,7 @@
 package io.github.valossa515.tapguard.ui.scanresult
 
+import android.graphics.Bitmap
+import android.graphics.Bitmap.Config.ARGB_8888
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
@@ -14,38 +16,52 @@ import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.unit.dp
+import io.github.valossa515.tapguard.R
 import io.github.valossa515.tapguard.core.domain.aRiskResult
 import io.github.valossa515.tapguard.core.domain.risk.RiskLevel
 import io.github.valossa515.tapguard.core.domain.scan.ResultApp
 import io.github.valossa515.tapguard.core.domain.scan.ScanResult
 import io.github.valossa515.tapguard.core.domain.signal.Signal
 import io.github.valossa515.tapguard.ui.components.APP_ICON_PLACEHOLDER_TAG
+import io.github.valossa515.tapguard.ui.components.AppIconLoader
 import io.github.valossa515.tapguard.ui.theme.TapGuardTheme
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -144,14 +160,93 @@ class ScanResultContentTest {
     }
 
     @Test
-    fun `row without icon shows the neutral placeholder`() {
-        show(app("red", RiskLevel.RED, Signal.BANK_LOOKALIKE), app("green", RiskLevel.GREEN))
+    fun `row shows the neutral placeholder when the loader returns null`() {
+        val requested = mutableListOf<String>()
+        val loader =
+            AppIconLoader { packageName, _ ->
+                requested += packageName
+                if (packageName == "com.example.red") Bitmap.createBitmap(40, 40, ARGB_8888).asImageBitmap() else null
+            }
+        show(app("red", RiskLevel.RED, Signal.BANK_LOOKALIKE), app("green", RiskLevel.GREEN), iconLoader = loader)
 
-        val placeholders = compose.onAllNodesWithTag(APP_ICON_PLACEHOLDER_TAG, useUnmergedTree = true)
-        placeholders.assertCountEquals(2)
-        repeat(2) {
-            placeholders[it].assertWidthIsEqualTo(40.dp).assertHeightIsEqualTo(40.dp)
-        }
+        compose
+            .onAllNodesWithTag(APP_ICON_PLACEHOLDER_TAG, useUnmergedTree = true)
+            .assertCountEquals(1)[0]
+            .assertWidthIsEqualTo(40.dp)
+            .assertHeightIsEqualTo(40.dp)
+        assertEquals(setOf("com.example.red", "com.example.green"), requested.toSet())
+    }
+
+    @Test
+    @Config(qualifiers = "h800dp")
+    fun `only a window of the 300 rows is composed with the greens open`() {
+        showContent(threeHundred)
+        assertClickableCountAtMost(MAX_COMPOSED_ROWS)
+
+        openGreens()
+
+        assertClickableCountAtMost(MAX_COMPOSED_ROWS)
+    }
+
+    @Test
+    fun `scrolling reaches the last of the 300 rows`() {
+        showContent(threeHundred)
+        openGreens()
+
+        compose.onNode(hasScrollAction()).performScrollToIndex(LAST_INDEX)
+
+        compose.onNodeWithText("App g149").assertIsDisplayed()
+    }
+
+    @Test
+    fun `key keeps the same row in the same place on a new emission`() {
+        val alerts = (0 until 300).map { red("a%03d".format(it)) }
+        showContent(content(*alerts.toTypedArray()))
+        compose.onNode(hasScrollAction()).performScrollToIndex(100)
+        val before = compose.onNodeWithText("App a100").getUnclippedBoundsInRoot()
+
+        state.value = content(*alerts.toTypedArray(), red("new", score = 100))
+
+        assertEquals(before, compose.onNodeWithText("App a100").getUnclippedBoundsInRoot())
+        compose.onNodeWithText("App new").assertDoesNotExist()
+    }
+
+    @Test
+    fun `icons are requested only for composed rows with the placeholder while loading`() {
+        val requested = mutableListOf<String>()
+        val loader =
+            AppIconLoader { packageName, _ ->
+                requested += packageName
+                awaitCancellation()
+            }
+        showContent(content(*(0 until 300).map { red("a%03d".format(it)) }.toTypedArray()), loader)
+
+        val composedRows = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().size
+        assertEquals(composedRows, placeholderCount())
+        assertTrue("$requested", requested.toSet().size in 1..MAX_COMPOSED_ROWS)
+        assertTrue("$requested", "com.example.a000" in requested)
+        assertFalse("$requested", "com.example.a299" in requested)
+        compose.onNode(hasScrollAction()).performScrollToIndex(299)
+        compose.onNodeWithText("App a299").assertIsDisplayed()
+        compose.waitForIdle()
+
+        assertTrue("$requested", "com.example.a299" in requested)
+        assertTrue("$requested", requested.toSet().size < 300)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `greens header arrow points down collapsed and up expanded with no description`() {
+        showContent(withGreens)
+        assertArrow(R.drawable.ic_expand_more)
+        val collapsed = arrowPixels()
+
+        compose.onNodeWithText(HEADER).performClick()
+
+        assertArrow(R.drawable.ic_expand_less)
+        val expanded = arrowPixels()
+        assertEquals(collapsed.size, expanded.size)
+        assertFalse("a seta desenhada não mudou com o estado", collapsed.contentEquals(expanded))
     }
 
     @Test
@@ -249,18 +344,70 @@ class ScanResultContentTest {
         assertEquals(listOf("com.example.yellow", "com.example.b-green"), clicks)
     }
 
-    private fun show(vararg apps: ResultApp) {
+    private fun show(
+        vararg apps: ResultApp,
+        iconLoader: AppIconLoader = NO_ICONS,
+    ) {
         setContent {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                apps.forEach { ScanResultRow(app = it, onAppClick = { packageName -> clicks += packageName }) }
+                apps.forEach { app ->
+                    ScanResultRow(app = app, iconLoader = iconLoader, onAppClick = { clicks += it })
+                }
             }
         }
     }
 
-    private fun showContent(uiState: ScanResultUiState) {
+    private fun showContent(
+        uiState: ScanResultUiState,
+        iconLoader: AppIconLoader = NO_ICONS,
+    ) {
         state.value = uiState
-        setContent { ScanResultContent(state.value, onAppClick = { clicks += it }, onRetryClick = { retries++ }) }
+        setContent {
+            ScanResultContent(
+                state.value,
+                onAppClick = { clicks += it },
+                onRetryClick = { retries++ },
+                iconLoader = iconLoader,
+            )
+        }
     }
+
+    private fun openGreens() {
+        compose.onNode(hasScrollAction()).performScrollToKey("header:greens")
+        compose.onNodeWithText("150 apps sem nada suspeito").performClick()
+    }
+
+    private fun assertClickableCountAtMost(max: Int) {
+        val count = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().size
+        assertTrue("$count linhas compostas", count in 1..max)
+    }
+
+    private fun placeholderCount() = placeholders().fetchSemanticsNodes().size
+
+    private fun placeholders() = compose.onAllNodesWithTag(APP_ICON_PLACEHOLDER_TAG, useUnmergedTree = true)
+
+    /**
+     * Os pixels da seta como ela foi desenhada, para conferir a pintura e não só a chave de semântica
+     * (a chave e o `painterResource` poderiam ler valores diferentes).
+     */
+    private fun arrowPixels(): IntArray {
+        val image =
+            compose
+                .onNode(SemanticsMatcher.keyIsDefined(ArrowDrawableKey), useUnmergedTree = true)
+                .captureToImage()
+        return IntArray(image.width * image.height).also { image.readPixels(it) }
+    }
+
+    private fun assertArrow(drawable: Int) {
+        val config = compose.onNodeWithText(HEADER).fetchSemanticsNode().config
+        assertEquals(drawable, config[ArrowDrawableKey])
+        assertNull(config.getOrNull(SemanticsProperties.ContentDescription))
+    }
+
+    private fun red(
+        name: String,
+        score: Int = 80,
+    ) = app(name, RiskLevel.RED, Signal.BANK_LOOKALIKE, score = score)
 
     /**
      * Como o `StateRestorationTester`, que pede o `ui-test-manifest`: guarda o estado pelo registro,
@@ -275,7 +422,7 @@ class ScanResultContentTest {
                 val restored = remember { SaveableStateRegistry(saved) { true } }
                 registry = restored
                 CompositionLocalProvider(LocalSaveableStateRegistry provides restored) {
-                    ScanResultContent(uiState, onAppClick = {}, onRetryClick = {})
+                    ScanResultContent(uiState, onAppClick = {}, onRetryClick = {}, iconLoader = NO_ICONS)
                 }
             }
         }
@@ -353,7 +500,19 @@ class ScanResultContentTest {
             app("red", RiskLevel.RED, Signal.BANK_LOOKALIKE),
         )
 
+    private val threeHundred =
+        content(
+            *(0 until 150).map { red("a%03d".format(it)) }.toTypedArray(),
+            *(0 until 150).map { app("g%03d".format(it), RiskLevel.GREEN) }.toTypedArray(),
+        )
+
     private companion object {
+        val NO_ICONS = AppIconLoader { _, _ -> null }
+
+        // 150 alertas, o cabeçalho e 150 verdes: o último índice é 300.
+        const val LAST_INDEX = 300
+        const val MAX_COMPOSED_ROWS = 40
+
         // Textos exatos da tabela de textos do plano e da seção 10 da especificação.
         const val TITLE = "Resultado"
         const val LOADING = "Carregando"

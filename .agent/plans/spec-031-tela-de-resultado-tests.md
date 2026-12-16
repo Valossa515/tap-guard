@@ -521,3 +521,95 @@ A chave e o `contentType` do `LazyColumn` não têm teste neste batch. A rolagem
 | M11 | Vazio com a mensagem de erro | Pega | vazio |
 
 **A M5 sobreviveu, como a emenda 1.7 previa.** Sem rolagem nem nova emissão com a lista mudando de posição, a chave pela posição dá a mesma tela. Quem a pega é o `key-keeps-the-same-row-on-new-emission-AC-016`, no BATCH-06: a lista rolada, uma nova emissão com um app a mais no topo e a mesma linha à vista. Com a chave pela posição, o `LazyListState` fica no mesmo índice, e a linha à vista muda.
+
+## BATCH-06 — Ligação e fecho
+
+### Escopo
+
+- **`ScanResultContentTest`** (Robolectric, sem Hilt):
+  - **os 300 itens:** só uma janela composta, a rolagem até o fim, a mesma linha no mesmo lugar depois de uma nova emissão e os ícones pedidos só para as linhas compostas;
+  - **a seta do cabeçalho:** troca com o estado;
+  - **o carregador devolvendo `null`:** quadrado neutro. Este caso substitui o 6º caso do BATCH-04, porque agora a linha tem o `AppIcon`.
+  - **Os outros casos:** só passam o carregador às linhas e ao conteúdo.
+- **`TapGuardNavHostTest`** (sem Hilt): "Ver apps" leva à T3 falsa, e o toque numa linha leva à T4 com o pacote dela. Os dois casos substituem os antigos do item provisório.
+- **`HomeContentTest`:** os botões no mesmo lugar com e sem varredura, em `Empty` e em `Content`. Os 18 casos da SPEC-030 passam sem mudança.
+- **`HomeScreenTest`** (instrumentado, job "Ponta a ponta"): a T3 com as iscas.
+
+**Emenda 1.8 do contrato e 1.6 do aceite, antes do código.**
+- **A seta em vetor** (nota do plano depois do review do BATCH-05): `ic_expand_more` e `ic_expand_less`, decorativa. O desenho vai numa chave de semântica própria (`ArrowDrawableKey`), que o leitor de tela não lê, porque um `Icon` sem descrição não aparece na árvore de semântica.
+- **O `ScanResultContent` sem o `listState`:** com o carregador de ícones, ele teria seis parâmetros, e o detekt recusa (`LongParameterList`, sem `@Suppress`). O teste da chave confere o lugar da mesma linha na tela (`getUnclippedBoundsInRoot`). Com a chave pela posição, o `LazyColumn` fica no mesmo índice, e a linha desce uma posição.
+- **Os rótulos das iscas** ficam escritos à mão no instrumentado (o `DecoyVariant` não tem rótulo).
+
+### Infraestrutura
+
+- **Os 300:** 150 alertas vermelhos ("App a000" a "App a149", score 80, ordem pelo nome) e 150 verdes ("App g000" a "App g149"). A lista dos verdes é aberta pelo cabeçalho depois de `performScrollToKey("header:greens")`. Só alertas (300) no caso da chave e no dos ícones.
+- **Carregadores falsos:** um que devolve `null`; um que devolve um `Bitmap` de 40 por 40 para um pacote e `null` para o outro; um que anota o pacote e fica suspenso (`awaitCancellation()`).
+- **Navegação:** a T3 falsa é o `ScanResultContent` com um resultado fixo, sem ViewModel.
+- **T2:** `getUnclippedBoundsInRoot()` de "Verificar agora" e de "Acho que caí em um golpe".
+- **Instrumentado:** `performScrollToNode(hasText(rótulo))` no `LazyColumn` da T3, com a lista dos verdes recolhida. Uma isca só é achada se for um alerta.
+
+### Unitários
+
+| # | Teste | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- | --- |
+| 6 | `ScanResultContentTest` | Duas linhas: o carregador dá um ícone para uma e `null` para a outra | Um quadrado neutro só, de 40 por 40 dp; os dois pacotes pedidos | AC-015 |
+| 15 | `ScanResultContentTest` | 300 itens com os verdes abertos | No máximo 40 linhas clicáveis na abertura e com a lista aberta | AC-016 |
+| 16 | `ScanResultContentTest` | 300 itens: rolar até o último índice | "App g149" à vista | AC-016 |
+| 17 | `ScanResultContentTest` | 300 alertas, rolados até "App a100"; nova emissão com um app novo no topo | "App a100" no mesmo lugar da tela | AC-016 |
+| 18 | `ScanResultContentTest` | 300 alertas com um carregador que fica suspenso; depois rolar até o fim | Na abertura, de 1 a 40 pacotes pedidos, com "a000" e sem "a299", e um quadrado por linha composta; no fim, "a299" pedido e menos de 300 no total | AC-015, AC-016 |
+| 19 | `ScanResultContentTest` | O cabeçalho dos verdes antes e depois do toque | A seta para baixo, depois para cima (a chave e a imagem do nó por `captureToImage`, diferentes nos dois estados); o cabeçalho sem descrição | AC-012 |
+| N1 | `TapGuardNavHostTest` | "Ver apps" | A T3 falsa com a linha "App falso" | AC-014 |
+| N2 | `TapGuardNavHostTest` | Toque em "App falso" | A T4 com "Pacote: com.example.fake" | AC-014 |
+| H1 | `HomeContentTest` | `Empty` e `Content`, sem e com varredura | "Verificar agora" e "Acho que caí em um golpe" nos mesmos limites; "Verificando seu aparelho…" só com varredura | AC-019 |
+
+### Instrumentado — `HomeScreenTest` (+1)
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| I1 | Depois da varredura da abertura, "Ver apps" | Cada isca do argumento `decoys` achada na lista recolhida, com "Perfil de golpe"; a `lookalike` com "nome parecido com o de um banco"; o toque na primeira isca abre a T4 com o pacote dela | AC-017 |
+
+### Conferência por mutação planejada (nenhuma commitada)
+
+| # | Mutação | Deve ser pega por |
+| --- | --- | --- |
+| M1 | Chave pela posição (sem `key` nas duas listas), a que sobreviveu no BATCH-05 | 17 |
+| M2 | Ícones pedidos para todas as linhas: um `AppIcon` por alerta antes do `LazyColumn` | 18 |
+| M3 | A seta que não muda com o estado | 19 |
+| M4 | O botão da T2 que desce durante a varredura (o aviso só com varredura, como antes) | H1 |
+| M5 | O toque numa linha levando à rota errada (o pacote provisório) | N2 |
+| M6 | O carregador devolvendo `null` sem o quadrado neutro (nada no lugar) | 6 |
+| M7 | O ícone nunca aparece (sempre o quadrado) | 6 |
+| M8 | Sem o `LazyColumn`: o `items` dos alertas trocado por um laço que compõe todas as linhas | 15, 18 |
+| M9 | "Ver apps" levando à rota errada | N1 |
+| M10 | O aviso da T2 lido pelo leitor de tela fora da varredura (sem o `clearAndSetSemantics`) | testes da SPEC-030 (`assertDoesNotExist(SCANNING)`) |
+
+### Resultados do BATCH-06
+
+- **Robolectric:** os 129 testes unitários do `app` passaram, com 19 no `ScanResultContentTest` (13 do BATCH-04 e do BATCH-05, o 6º trocado pelo caso do carregador e 5 novos), 2 casos trocados no `TapGuardNavHostTest` e 1 novo no `HomeContentTest`.
+- **Um caso antigo ajustado:** `card test reading returns to existing home and back closes the app`. Com o lugar do aviso sempre ocupado, a T2 passa da altura padrão do Robolectric (470 dp) e volta rolada até "Testar meu cartão". O teste rola até o título antes de conferir.
+- **Instrumentados, no emulador da API 37** (`ponta-a-ponta.sh rodar`, as cinco iscas, 2026-12-15): os 11 passaram, com o `seeAppsListsDecoysAsScamProfileAndOpensDetail` em 9 s. No CI, o job "Ponta a ponta" roda o mesmo script nas APIs 26, 31 e 34.
+- **Infraestrutura que mudou:** no caso dos ícones, um `waitForIdle()` depois da rolagem, porque os `produceState` das linhas novas só rodam quando o relógio do teste avança.
+
+### Conferência por mutação do BATCH-06
+
+Controle antes (51 testes das três classes, todos verdes). Para cada mutação: trocas exatas que aparecem uma vez só, o diff mostrado, os resultados apagados antes e um XML novo exigido; o arquivo foi devolvido byte a byte num `finally`. Nenhuma mutação foi commitada.
+
+| # | Mutação | Resultado | Pega por |
+| --- | --- | --- | --- |
+| M1 | Chave pela posição (sem `key` nas duas listas) | Pega | `key keeps the same row in the same place on a new emission` (a que sobreviveu no BATCH-05) |
+| M2 | Ícones pedidos para todas as linhas (`LaunchedEffect` por alerta antes do `LazyColumn`) | Pega | `icons are requested only for composed rows…` |
+| M3 | A seta que não muda com o estado | Pega | `greens header arrow points down collapsed and up expanded…` |
+| M4 | O botão da T2 que desce durante a varredura (o aviso só com varredura) | Pega | `buttons keep their place when the scan starts…` |
+| M5 | O toque numa linha levando ao pacote provisório | Pega | `scan result row goes to app detail with its package` |
+| M6 | O carregador devolvendo `null` sem o quadrado neutro | Pega | o caso do carregador e o dos ícones |
+| M7 | O ícone nunca aparece | Pega | `row shows the neutral placeholder when the loader returns null` |
+| M8 | Os alertas compostos todos num item só | Pega | os quatro casos dos 300 itens |
+| M9 | "Ver apps" levando à T4 | Pega | os dois casos novos da navegação |
+| M10 | O aviso da T2 lido pelo leitor de tela fora da varredura | Pega | três casos da SPEC-030 e o novo da T2 |
+| M11 | A pintura da seta fixa, com a chave seguindo o estado | Pega (na segunda rodada) | `greens header arrow…`, pela comparação das imagens ("a seta desenhada não mudou com o estado") |
+
+**11 de 11 pegas.**
+
+- **Primeira rodada:** a M11 sobreviveu. O teste lia só a chave de semântica, e um `Icon` sem descrição não deixa o desenho na árvore de semântica.
+- **Correção, pedida pelo usuário antes do push:** o caso 19 captura a imagem do nó da seta com `captureToImage`, com a lista recolhida e com ela aberta, e confere que as duas são diferentes. O caso roda com `@GraphicsMode(NATIVE)`, só nele: é o primeiro uso no projeto. A chave continua para dizer qual seta, e a imagem prova que a pintura mudou.
+- **Segunda rodada** (controle verde antes, com a M3 junto): a M11 caiu pela comparação das imagens, e a M3 continua pega.

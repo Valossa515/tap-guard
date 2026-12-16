@@ -8,11 +8,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,42 +20,50 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.valossa515.tapguard.R
 import io.github.valossa515.tapguard.core.domain.scan.ResultApp
 import io.github.valossa515.tapguard.core.domain.scan.ScanResult
 import io.github.valossa515.tapguard.core.domain.signal.Signal
-import io.github.valossa515.tapguard.ui.components.AppIconPlaceholder
+import io.github.valossa515.tapguard.ui.components.AppIcon
+import io.github.valossa515.tapguard.ui.components.AppIconLoader
 import io.github.valossa515.tapguard.ui.components.RiskLevelBadge
 import io.github.valossa515.tapguard.ui.components.RiskLevelUi
 import io.github.valossa515.tapguard.ui.components.labelRes
 import io.github.valossa515.tapguard.ui.components.toUi
 
-/** T3 Resultado (vazia). O item provisório abre a T4. */
+/**
+ * T3 Resultado com estado (SPEC-031): liga o [ScanResultViewModel] ao [ScanResultContent], com o
+ * carregador de ícones do ViewModel (o cache vive e morre com ele). O `hiltViewModel()` daqui só roda
+ * pelo padrão do `scanResultScreen` do `TapGuardNavHost`: os testes de navegação passam uma T3 falsa,
+ * sem ViewModel.
+ */
 @Composable
 fun ScanResultScreen(
-    onAppClick: () -> Unit,
+    onAppClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: ScanResultViewModel = hiltViewModel(),
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(all = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(space = 16.dp),
-    ) {
-        Text(
-            text = stringResource(id = R.string.scan_result_title),
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        Button(onClick = onAppClick) {
-            Text(text = stringResource(id = R.string.scan_result_provisional_app))
-        }
-    }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    ScanResultContent(
+        uiState = uiState,
+        onAppClick = onAppClick,
+        onRetryClick = viewModel::onRetryClick,
+        iconLoader = viewModel.icons,
+        modifier = modifier,
+    )
 }
 
 /**
@@ -69,16 +77,15 @@ fun ScanResultScreen(
  *   lista dos verdes começa recolhida, e o estado aberto fica num `rememberSaveable` fora da lista,
  *   que sobrevive à rotação. Sem verdes, não há cabeçalho.
  * - **Chaves:** a de cada linha é o pacote, e a das outras tem `:`, que um pacote nunca tem: numa
- *   nova emissão, a linha na tela continua a mesma. O [listState] vem de fora para os testes
- *   conferirem a rolagem.
+ *   nova emissão, a linha na tela continua a mesma, no mesmo lugar.
  */
 @Composable
 fun ScanResultContent(
     uiState: ScanResultUiState,
     onAppClick: (String) -> Unit,
     onRetryClick: () -> Unit,
+    iconLoader: AppIconLoader,
     modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState(),
 ) {
     var greensExpanded by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxSize()) {
@@ -118,56 +125,57 @@ fun ScanResultContent(
             }
 
             is ScanResultUiState.Content -> {
-                ResultList(
-                    result = uiState.result,
-                    greensExpanded = greensExpanded,
-                    onGreensHeaderClick = { greensExpanded = !greensExpanded },
-                    onAppClick = onAppClick,
-                    listState = listState,
-                )
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    resultItems(
+                        result = uiState.result,
+                        greensExpanded = greensExpanded,
+                        onGreensHeaderClick = { greensExpanded = !greensExpanded },
+                        onAppClick = onAppClick,
+                        iconLoader = iconLoader,
+                    )
+                }
             }
         }
     }
 }
 
-@Composable
-private fun ResultList(
+private fun LazyListScope.resultItems(
     result: ScanResult,
     greensExpanded: Boolean,
     onGreensHeaderClick: () -> Unit,
     onAppClick: (String) -> Unit,
-    listState: LazyListState,
+    iconLoader: AppIconLoader,
 ) {
-    LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
-        if (result.alerts.isEmpty()) {
-            item(key = NO_ALERTS_KEY, contentType = MESSAGE_TYPE) {
-                Message(text = stringResource(id = R.string.risk_level_green_text))
-            }
-        } else {
-            items(items = result.alerts, key = { it.packageName }, contentType = { APP_TYPE }) {
-                ScanResultRow(app = it, onAppClick = onAppClick)
-            }
+    if (result.alerts.isEmpty()) {
+        item(key = NO_ALERTS_KEY, contentType = MESSAGE_TYPE) {
+            Message(text = stringResource(id = R.string.risk_level_green_text))
         }
-        if (result.greens.isNotEmpty()) {
-            item(key = GREENS_HEADER_KEY, contentType = HEADER_TYPE) {
-                GreensHeader(
-                    count = result.greens.size,
-                    expanded = greensExpanded,
-                    onClick = onGreensHeaderClick,
-                )
-            }
+    } else {
+        items(items = result.alerts, key = { it.packageName }, contentType = { APP_TYPE }) {
+            ScanResultRow(app = it, iconLoader = iconLoader, onAppClick = onAppClick)
         }
-        if (greensExpanded) {
-            items(items = result.greens, key = { it.packageName }, contentType = { APP_TYPE }) {
-                ScanResultRow(app = it, onAppClick = onAppClick)
-            }
+    }
+    if (result.greens.isNotEmpty()) {
+        item(key = GREENS_HEADER_KEY, contentType = HEADER_TYPE) {
+            GreensHeader(
+                count = result.greens.size,
+                expanded = greensExpanded,
+                onClick = onGreensHeaderClick,
+            )
+        }
+    }
+    if (greensExpanded) {
+        items(items = result.greens, key = { it.packageName }, contentType = { APP_TYPE }) {
+            ScanResultRow(app = it, iconLoader = iconLoader, onAppClick = onAppClick)
         }
     }
 }
 
 /**
- * O cabeçalho dos verdes: "N apps sem nada suspeito", um botão que abre e fecha a lista, com o
- * estado "recolhida" ou "aberta" para o leitor de tela.
+ * O cabeçalho dos verdes: "N apps sem nada suspeito" e uma seta, num botão que abre e fecha a lista,
+ * com o estado "recolhida" ou "aberta" para o leitor de tela. A seta aponta para baixo com a lista
+ * recolhida e para cima com ela aberta. É decorativa, sem descrição, porque o estado já vai para o
+ * leitor de tela; o desenho vai em [ArrowDrawableKey], que só os testes leem.
  */
 @Composable
 private fun GreensHeader(
@@ -179,17 +187,32 @@ private fun GreensHeader(
         stringResource(
             id = if (expanded) R.string.scan_result_greens_expanded else R.string.scan_result_greens_collapsed,
         )
-    Text(
-        text = pluralStringResource(id = R.plurals.home_count_green, count = count, count),
+    val arrow = if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more
+    Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { stateDescription = state }
                 .padding(horizontal = 24.dp, vertical = 16.dp),
-        style = MaterialTheme.typography.titleSmall,
-    )
+        horizontalArrangement = Arrangement.spacedBy(space = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = pluralStringResource(id = R.plurals.home_count_green, count = count, count),
+            modifier = Modifier.weight(weight = 1f),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Icon(
+            painter = painterResource(id = arrow),
+            contentDescription = null,
+            modifier = Modifier.semantics { this[ArrowDrawableKey] = arrow },
+        )
+    }
 }
+
+/** O drawable da seta do cabeçalho dos verdes, para os testes. O leitor de tela não lê esta chave. */
+internal val ArrowDrawableKey = SemanticsPropertyKey<Int>(name = "ArrowDrawable")
 
 @Composable
 private fun Message(text: String) {
@@ -207,14 +230,15 @@ private const val NO_ALERTS_KEY = "message:no-alerts"
 private const val GREENS_HEADER_KEY = "header:greens"
 
 /**
- * Uma linha da T3 (SPEC-031), sem estado: o espaço do ícone, o nome gravado na varredura, o
- * [RiskLevelBadge] e, só nos amarelos e nos vermelhos, a frase dos motivos, sem cortar o texto. O
- * `clickable` une a linha num nó só para o leitor de tela (nome, nível e motivos), e o toque passa o
- * pacote, nos três níveis.
+ * Uma linha da T3 (SPEC-031), sem estado: o ícone do app (ou o espaço neutro, pelo [AppIcon]), o
+ * nome gravado na varredura, o [RiskLevelBadge] e, só nos amarelos e nos vermelhos, a frase dos
+ * motivos, sem cortar o texto. O `clickable` une a linha num nó só para o leitor de tela (nome, nível
+ * e motivos), e o toque passa o pacote, nos três níveis.
  */
 @Composable
 internal fun ScanResultRow(
     app: ResultApp,
+    iconLoader: AppIconLoader,
     onAppClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -227,7 +251,7 @@ internal fun ScanResultRow(
                 .padding(horizontal = 24.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(space = 16.dp),
     ) {
-        AppIconPlaceholder()
+        AppIcon(packageName = app.packageName, loader = iconLoader)
         Column(
             modifier = Modifier.weight(weight = 1f),
             verticalArrangement = Arrangement.spacedBy(space = 4.dp),

@@ -644,6 +644,7 @@
   - **`HomeContent` (BATCH-03, `app/ui/home/HomeScreen.kt`):** sem estado e sem ViewModel; recebe o `HomeUiState`, o `onScanNowClick` e um `HomeNavigation` com as quatro saídas. "Verificar agora" fica com `enabled = !isScanning`, e o "Verificando seu aparelho…" aparece por cima do resultado salvo. "Ver apps" só em `Content`; cartão, emergência e configurações nos quatro estados. O semáforo e as contagens ocupam um espaço reservado que o BATCH-04 preenche (emenda 1.4 do contrato).
   - **Semáforo e contagens (BATCH-04):** o espaço reservado vira o `RiskLevelIndicator` com `summary.level.toUi()`, que segue o modo escuro do `TapGuardTheme`, e as contagens em texto. O `toUi()` (`ui/components`) liga o `RiskLevel` do domínio ao `RiskLevelUi` um para um, sem regra. As contagens usam `plurals` com `one` e `other`; o vermelho e o amarelo com zero mostram a frase própria ("Nenhum app…"), porque o pt-BR não usa a categoria `zero`, e a linha verde some com zero. O progresso do `Loading` tem a descrição "Carregando" para o leitor de tela (nota do usuário depois do review do BATCH-03; emenda 1.5 do contrato).
   - **Ligação (BATCH-05):** a `HomeScreen` com estado (`hiltViewModel()` e `collectAsStateWithLifecycle`) chama o `HomeContent`; a `MainActivity` é `@AndroidEntryPoint`. O `TapGuardNavHost` recebe a T2 pelo parâmetro `homeScreen`, cujo padrão é essa `HomeScreen`: é o único `hiltViewModel()` do app. O `TapGuardNavHostTest` passa uma T2 falsa numa `ComponentActivity` simples e roda sem Hilt e sem varredura. O Hilt só entra no `HomeScreenTest` instrumentado, que confere a T2 não verde com as iscas no job "Ponta a ponta". O `espresso-core` 3.7.0 entrou no `androidTest`, porque o 3.5.0 que o `ui-test-junit4` traz quebra na API 37.
+  - **Segundo `hiltViewModel()` (SPEC-031 BATCH-06, ADR-027):** a T3 entra pelo mesmo caminho. O `TapGuardNavHost` recebe também `scanResultScreen: @Composable ((String) -> Unit) -> Unit`, cujo padrão é a `ScanResultScreen` com estado, e o toque numa linha abre a T4 com o pacote dela. Os dois `hiltViewModel()` do app ficam só nos padrões dos dois parâmetros; o `TapGuardNavHostTest` passa as duas telas falsas.
 - **Alternatives:**
   - porta no `core-domain` com corrotinas (recusada pelo usuário: o domínio fica sem dependências);
   - leitura `suspend` relida depois de cada varredura (recusada pelo usuário: a T2 não veria o que a vigia e os confiáveis mudassem);
@@ -693,7 +694,7 @@
 
 ## ADR-027 — Tela de resultado: ordem no domínio, os apps da última varredura lidos numa transação e os ícones com cache em bytes
 - **Date:** 2026-12-11
-- **Status:** Aceita (SPEC-031 BATCH-01, #19). Estende o ADR-025. Ícones no BATCH-02 e estado da T3 no BATCH-03 (2026-12-14); linha e conteúdo da T3 no BATCH-04 e no BATCH-05 (2026-12-15).
+- **Status:** Aceita (SPEC-031 BATCH-01, #19). Estende o ADR-025. Ícones no BATCH-02 e estado da T3 no BATCH-03 (2026-12-14); linha e conteúdo da T3 no BATCH-04 e no BATCH-05 (2026-12-15); ligação, navegação e C-10 no BATCH-06 (2026-12-15). **SPEC-031 concluída em 2026-12-15.**
 - **Context:**
   - A T3 (RF-105) mostra os apps da última varredura: os amarelos e os vermelhos primeiro, "ordenados por score decrescente", e os verdes numa lista recolhida.
   - A T2 já mostra as contagens dessa varredura (ADR-025). Se a T3 lesse outra varredura, a lista não bateria com o semáforo.
@@ -745,6 +746,12 @@
     - o cabeçalho é um botão com o estado "recolhida" ou "aberta" para o leitor de tela, e some sem verdes;
     - só verdes: "Nada suspeito encontrado." e os verdes a um toque;
     - a restauração é testada por um `SaveableStateRegistry` no próprio teste, porque o `StateRestorationTester` pede o `ui-test-manifest` (emenda 1.7).
+  - **Ligação da T3 (BATCH-06):**
+    - a `ScanResultScreen` com estado (`hiltViewModel()` e `collectAsStateWithLifecycle`) passa ao `ScanResultContent` o "Tentar de novo" e o carregador com o cache do ViewModel;
+    - o `AppIcon` pede o ícone por `produceState` quando a linha é composta: só as linhas à vista do `LazyColumn`, com o quadrado neutro enquanto carrega e quando o carregador devolve `null`;
+    - o `ScanResultContent` perdeu o `listState`, que só servia aos testes: com o carregador, seriam seis parâmetros, e o detekt recusa (`LongParameterList`, sem `@Suppress`); a lista virou `LazyListScope.resultItems` (emenda 1.8);
+    - a seta do cabeçalho dos verdes é um vetor (`ic_expand_more` e `ic_expand_less`, sem `material-icons`), decorativa, porque o estado já vai para o leitor de tela; o desenho vai numa chave de semântica que só os testes leem (emenda 1.8);
+    - na T2, o lugar de "Verificando seu aparelho…" fica sempre ocupado (o texto invisível e fora da semântica sem varredura), e os botões não mudam de lugar quando a varredura começa.
   - **Conferência por mutação** (nenhuma commitada): detalhe em `spec-031-tela-de-resultado-tests.md`.
 
 ## Pending decisions (especificação, seção 13)

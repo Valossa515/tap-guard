@@ -1,6 +1,6 @@
 # Plan: SPEC-031 — Tela de resultado (T3)
 
-> **Status: BATCH-01 entregue (PR #98); BATCH-02 em andamento desde 2026-12-14, com a divisão em seis batches aprovada pelo usuário.**
+> **Status: concluída em 2026-12-15** (BATCH-06, branch `spec-031-tela-de-resultado-batch-06`; PRs #98, #99, #100, #101 e #103 antes). Seis batches, com a divisão aprovada pelo usuário em 2026-12-14.
 > [Issue #19](https://github.com/Valossa515/tap-guard/issues/19) · RF-105 · linha T3 e "estados obrigatórios" da §10 · Etapa 3, segunda spec. Depende da SPEC-030 (#18), fechada.
 > A #19 foi movida com `gh project item-edit` de "Pronta" para **"Em andamento"** no [Project 2](https://github.com/users/Valossa515/projects/2) antes deste plano. Uma nova consulta devolveu "Em andamento". Branch `spec-031-tela-de-resultado` criada a partir da `main` atualizada (`a3ae5d6`).
 > FT-031 **v1.1**, `interface: ui`, **`feature.estimate-lines: 1570`** (era 1.900), **quatro batches** (~330, ~435, ~460 e ~350).
@@ -208,14 +208,14 @@ Seis tarefas desde a emenda 1.2 (2026-12-14), uma por batch:
 3. [x] BATCH-03 — **estado da T3:** `ExpectedFailure.kt` e o `HomeViewModel` usando-o; `ScanResultUiState` e `ScanResultViewModel` já com o cache; `ScanResultViewModelTest` (8). O `HomeViewModelTest` passa sem mudança.
 4. [x] BATCH-04 — **linha da T3:** `RiskLevelBadge`, `Signal.labelRes()`, `AppIconPlaceholder`, o `iconRes()` interno, os textos da linha e a linha; `ScanResultContentTest` com os 5 casos da linha.
 5. [x] BATCH-05 — **conteúdo da T3:** `ScanResultContent` com os quatro estados, só verdes e a lista recolhida com o estado salvo; os textos dos estados; `ScanResultContentTest` +7.
-6. [ ] BATCH-06 — **ligação e fecho:**
+6. [x] BATCH-06 — **ligação e fecho:**
    - o `AppIcon`; a tela com estado e a navegação; a T2 sem deslocamento;
    - os testes dos 300 itens, da navegação, da T2 e o instrumentado;
    - **a seta do cabeçalho dos verdes** (pedido do usuário depois do review do BATCH-05), com emenda do contrato antes do código:
      - uma seta em vetor no `res/drawable` (sem `material-icons`), que muda com o estado aberto ou recolhido;
      - decorativa, sem descrição, porque o estado já vai para o leitor de tela pelo `stateDescription`;
      - com teste e conferência por mutação (a seta que não muda com o estado);
-   - a C-10 no emulador (com a depuração sem fio do A54 desligada antes); a rodada no A54 (ícones e `gfxinfo`);
+   - a C-10 no emulador (com a depuração sem fio do A54 desligada antes); a rodada no A54 (ícones e `gfxinfo`), feita antes do push, a pedido do usuário;
    - a documentação; `./gradlew build` e a validação do SDD. Fecha a #19.
 
 ## Documentação
@@ -393,3 +393,54 @@ Nenhuma mudança de schema: sem coluna, sem índice, `1.json` igual. A relação
   - **O código (+30, 171 contra 141):** o KDoc do conteúdo e do cabeçalho; as chaves nos ramos do `when`, que o ktlint pede; os argumentos em linhas próprias, pelo limite de linha do detekt.
   - **Os testes (+14, 193 contra 179):** o 8º caso, da emenda 1.7, e o registro de estado da restauração (~25 linhas) no lugar do `StateRestorationTester`. As 7 linhas removidas são a montagem da tela do BATCH-04, que virou a função comum `setContent`.
 - **Divergências do contrato:** só as da emenda 1.7, nenhuma de comportamento.
+
+## Conferência do BATCH-06 — 2026-12-15
+
+- **Antes do código, num commit próprio: a emenda 1.8 do contrato e a 1.6 do aceite.**
+  - **A seta em vetor do cabeçalho dos verdes** (a nota do review do BATCH-05): `ic_expand_more` e `ic_expand_less`, decorativa. O desenho vai numa chave de semântica que só os testes leem. Tem o cenário `greens-header-arrow-follows-the-state-AC-012`.
+  - **O carregador que devolve `null`:** o 6º caso do BATCH-04 passa a ter um carregador com um ícone para um pacote e `null` para o outro.
+  - **A chave pela posição:** conferida pelo lugar da mesma linha na tela.
+  - **O `ScanResultContent` sem o `listState`:** com o carregador, seriam seis parâmetros, e o detekt recusa (`LongParameterList`, sem `@Suppress`). A lista virou `LazyListScope.resultItems`.
+  - **Os rótulos das iscas** ficam escritos à mão no instrumentado.
+- **Entrou, um commit por tarefa:**
+  - o `AppIcon` na linha: o ícone pedido por `produceState` só quando a linha é composta, com o quadrado neutro enquanto carrega e com `null`;
+  - a `ScanResultScreen` com estado (`hiltViewModel()` e `collectAsStateWithLifecycle`), com o "Tentar de novo" e o cache do ViewModel; saíram o item provisório e "App de teste";
+  - a T3 no `TapGuardNavHost` pelo `scanResultScreen`: "Ver apps" leva a ela, e o toque numa linha abre a T4 com o pacote; o pacote provisório ficou só para a T9;
+  - a seta em vetor no cabeçalho dos verdes;
+  - os botões da T2 sem deslocamento: o lugar de "Verificando seu aparelho…" fica sempre ocupado (texto invisível e fora da semântica sem varredura).
+- **Testes:**
+  - **Robolectric:** 129 testes unitários do `app` passando; o `ScanResultContentTest` com 19.
+  - **Instrumentado:** o `HomeScreenTest` com a T3 e as iscas, verde no emulador da API 37 junto com os outros 10. No CI, roda no job "Ponta a ponta".
+  - **Um caso antigo da navegação ajustado:** a T2 ficou 40 dp mais alta (plano de testes).
+- **Mutações:** 11 de 11 pegas, com controle antes e resultados novos exigidos. Entre elas, a chave pela posição, que tinha sobrevivido no BATCH-05. A M11 (a pintura da seta fixa, com a chave seguindo o estado) sobreviveu na primeira rodada. Caiu na segunda, depois que o caso da seta passou a comparar as imagens do nó por `captureToImage` com `@GraphicsMode(NATIVE)` (pedido do usuário antes do push).
+- **C-10 (2026-12-15, emulador da API 37):** conferida, com a depuração sem fio do A54 desligada e o adb sem nenhum aparelho antes.
+  - O release foi assinado com a chave de debug local no scratchpad e passou no `apksigner verify`; o pacote ficou sem `DEBUGGABLE`.
+  - Na T3, "Banco Tap Guard Teste" tem "Perfil de golpe" e "Instalado fora da loja, pode usar NFC e instalado há poucos dias", **sem "nome parecido com o de um banco"**.
+  - Nenhuma mudança no `build.gradle.kts`, no `ci.yml` nem no `ponta-a-ponta.sh`. Os pacotes foram desinstalados, o APK assinado apagado e o emulador desligado.
+  - Registro no runbook e na linha C-10 do plano da SPEC-022.
+- **Rodada no A54 (2026-12-15, antes do push, a pedido do usuário; só o app de debug, sem isca, sem nomes de apps):** registro no runbook › "T3 no aparelho (SPEC-031)".
+  - 113 apps: 0 vermelhos, 13 amarelos e 100 verdes.
+  - Do toque em "Ver apps" ao último quadro da T3: ~790 ms nas três rodadas, com a animação.
+  - Rolagem até o fim com os verdes abertos e o cache frio: 1.226 quadros, 2,28% lentos, percentil 90 de 17 ms.
+  - Ícones: nenhum quadrado neutro 1,5 s depois de cada arrasto, nos cinco pontos medidos.
+  - O app foi desinstalado, com `adb disconnect` no fim.
+- **Review:**
+  - **Um achado, corrigido:** o KDoc da `MainActivity` falava só do `hiltViewModel()` da T2.
+  - **Conferido:** os dois `hiltViewModel()` só nos padrões dos parâmetros do `NavHost` (AC-020); nenhum `@Suppress` novo; nenhuma permissão nova; nenhuma biblioteca nova; nenhum resto de `scan_result_provisional_app` nem do `listState`. O ícone e o quadrado têm o mesmo tamanho, então a linha não pula quando o ícone chega.
+- **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação. Inclui ktlint, o detekt nos seis módulos, `lintDebug`, `lintRelease`, o lint de cada variante e o `koverVerify`. `validate-spec.sh` com as 62 especificações válidas.
+- **Tamanho real:** 451 linhas adicionadas e 100 removidas (148 de Kotlin, 20 dos dois vetores, 1 removida do `strings.xml` e 283 de testes, sem Markdown nem artefatos do SDD), contra ~356 (81 + 275): 27% acima, e abaixo de 500. Eram 431 antes das 20 linhas da comparação das imagens da seta, pedida antes do push.
+  - **O código (+87, 168 contra 81):**
+    - a seta da emenda 1.8 (o cabeçalho numa `Row` com o `Icon` e a chave, ~25 linhas, e os 20 dos dois vetores), que a estimativa não tinha;
+    - a lista em `LazyListScope.resultItems`, que reindentou ~30 linhas, contadas como removidas e adicionadas;
+    - os KDocs do `AppIcon`, da tela com estado e do aviso da T2.
+  - **Os testes (+8, 283 contra 275):** 263 até a conferência e 20 da comparação das imagens da seta.
+- **Divergências do contrato:** só as da emenda 1.8, nenhuma de comportamento.
+
+## Fecho da SPEC-031 — 2026-12-15
+
+- **Seis batches:** a T3 lista os apps da última varredura, a mesma da T2, com os alertas por score, o selo do nível e os motivos em português, e os verdes numa lista recolhida. Os ícones são lidos só para as linhas à vista. O toque abre a T4 com o pacote, e a C-10 foi conferida.
+- **Tamanho real da spec:** 2.349 linhas adicionadas (431, 364, 343, 396, 364 e 451, sem Markdown nem artefatos do SDD; a configuração comum do detekt do BATCH-03 fica à parte):
+  - contra ~1.570 da primeira estimativa (quatro batches): 50% acima;
+  - contra ~2.058 da reestimativa da emenda 1.2 (seis batches): 14% acima.
+  - O excesso veio dos cenários pedidos depois das estimativas (as emendas 1.4 a 1.8), dos KDocs e das quebras de linha do ktlint e do detekt.
+
