@@ -134,3 +134,70 @@ Uma mutação só conta como pega com um teste falhando. Nenhuma quebrou a compi
 **Nenhuma sobreviveu.** A M16 (`ON_START` no lugar de `ON_RESUME`) fica para o BATCH-04.
 
 **Segunda rodada da M7, da M8 e da M9:** o `./gradlew build` recusou o `appInfoIntent` (o ktlint junta a expressão numa linha de 136 colunas, abaixo dos 140 dele, e o detekt recusa linhas acima de 120). Os dois intents passaram por um `packageIntent(action, packageName)` privado, com a constante importada. As três mutações foram reescritas sobre o código novo (a ação do desinstalar, o `Uri.parse` no auxiliar comum e a ação das informações) e rodadas de novo, depois de um novo controle com 20 testes: **as três pegas**. Na M8, os dois casos dos intents falham, porque o auxiliar é comum.
+
+## BATCH-02 — Estado da T4
+
+### Escopo
+
+- **`AppDetailViewModel`** (`AppDetailViewModelTest`, JUnit 4 na JVM, sem Robolectric): os 14 cenários do contrato (emenda 1.2).
+  - **Leitura:** `Loading` antes da primeira emissão; `NotInLastScan` sem varredura ou sem o pacote; `Content` com o `ResultApp` do pacote nos alertas e nos verdes; uma nova emissão atualiza o conteúdo na mesma assinatura.
+  - **Só leitura:** o construtor com `@AssistedInject` recebe só o pacote, a porta da varredura, o verificador e o carregador de ícones (nenhum `ScanDevice`).
+  - **Instalado:** nada é conferido antes de `onScreenResumed()`, e cada chamada confere uma vez; `false` dá `Uninstalled` sobre o `Content` e sobre o `NotInLastScan`; reinstalado (`true` depois de `false`) volta ao `Content`.
+  - **Erro:** cada tipo conhecido dá `Error`, e "Tentar de novo" assina de novo e volta ao `Content`; **o `Error` continua acima do desinstalado** (cenário novo da emenda 1.2: a leitura que falhou é `Error` com qualquer resposta de "instalado", pela tabela de prioridade da arquitetura).
+  - **Cancelamento e exceção fora da lista:** o cancelamento nunca vira `Error`; uma exceção fora da lista sobe e não vira `Error`.
+
+**Fica de fora:**
+- **`AppDetailUiState`:** tipos selados sem lógica (contrato, `excluded`).
+- **O gatilho no `ON_RESUME`:** a `ScreenResumedEffect` e o `AppDetailResumeEffectTest` são do BATCH-04 (M16).
+- **O ícone:** `icons` é o carregador recebido, sem cache e sem lógica; nenhum caso.
+
+### Infraestrutura
+
+- **Base:** o padrão do `HomeViewModelTest` (SKILLS › ViewModels): `Dispatchers.setMain(StandardTestDispatcher())` no `@Before` e `resetMain()` no `@After`; um coletor no `backgroundScope` com `UnconfinedTestDispatcher(testScheduler)` mantém o `WhileSubscribed` ativo; `runCurrent()` antes de ler `uiState.value`. Sem Turbine.
+- **Porta falsa:** como a do `ScanResultViewModelTest`: cada `observeLatestResult()` é uma assinatura nova (contada) que relança a falha da linha atual, como o Room.
+- **Verificador falso:** `InstalledPackageChecker` com a resposta trocável (`installed`) e a lista dos pacotes conferidos (uma entrada por chamada).
+- **Ícones:** `AppIconLoader { _, _ -> null }`. O ViewModel da T4 não cria `LruCache`, então não precisa do Robolectric.
+- **Dados:** `ResultApp` com `aRiskResult` dos fixtures do domínio: o pacote da rota (`com.example.target`) vermelho nos alertas, ou verde nos verdes, ao lado de outro app que vem antes dele na ordem do domínio (para a busca sem filtro devolver o app errado).
+- **Exceção fora da lista:** `assertThrows` em volta do `runTest`, que relança a exceção não tratada dos dispatchers de teste.
+- **Construtor:** por reflexão, o único construtor com `@AssistedInject` e os tipos dos parâmetros, como o caso do `ScanResultViewModelTest`.
+
+### Unitários — `AppDetailViewModelTest`
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | Porta sem emissão | `Loading` | AC-005 |
+| 2 | Porta com `null` | `NotInLastScan` | AC-005 |
+| 3 | Pacote nos alertas, depois de outro alerta de score maior | `Content` com o `ResultApp` do pacote | AC-005 |
+| 4 | Pacote nos verdes, com um alerta na varredura | `Content` com o `ResultApp` do pacote | AC-005 |
+| 5 | Varredura sem o pacote | `NotInLastScan` | AC-005 |
+| 6 | Nova emissão com o app mudado | `Content` novo, numa assinatura só | AC-005 |
+| 7 | Construtor com `@AssistedInject` | Um só, com `String`, `ScanResultRepository`, `InstalledPackageChecker` e `AppIconLoader` | AC-005 |
+| 8 | Antes de `onScreenResumed()`, com o verificador respondendo `false`; depois duas chamadas | Nenhuma conferência e `Content` antes; uma conferência do pacote por chamada | AC-006 |
+| 9 | `false` com o pacote na varredura; `false` com a varredura sem o pacote | `Uninstalled` nos dois | AC-006 |
+| 10 | `false` e depois `true` (reinstalado), com uma volta cada | `Uninstalled` e depois `Content` | AC-006 |
+| 11 | Cada tipo conhecido (`SecurityException`, `SQLiteException`, `IllegalStateException`, `IllegalArgumentException`); depois "Tentar de novo" com a porta sã | `Error` para cada um; `Content` e duas assinaturas depois do "Tentar de novo" | AC-007 |
+| 12 | Leitura que falhou e o verificador respondendo `false` | `Error`, não `Uninstalled` | AC-007 |
+| 13 | Porta que lança `CancellationException` | Nunca `Error` (fica `Loading`) | AC-008 |
+| 14 | Porta que lança `UnsupportedOperationException` | A exceção sobe; nunca `Error` | AC-008 |
+
+### Conferência por mutação planejada (nenhuma commitada)
+
+As mutações M17 a M31 do bloco `mutations` do contrato (emenda 1.2: o bloco não tinha as do BATCH-02). Mesmas regras do BATCH-01.
+
+| # | Mutação | Deve ser pega por |
+| --- | --- | --- |
+| M17 | `stateIn` com `NotInLastScan` como valor inicial | 1 |
+| M18 | Sem o app, a leitura dá `Loading` | 2, 5 |
+| M19 | Busca só nos alertas | 4 |
+| M20 | Busca sem filtrar pelo pacote (`firstOrNull()`) | 3, 5 |
+| M21 | Leitura só com a primeira emissão (`take(1)`) | 6 |
+| M22 | Construtor com `scanDevice: ScanDevice? = null` | 7 |
+| M23 | `init` chamando `onScreenResumed()` | 8 |
+| M24 | `onScreenResumed()` sem a conferência | 8, 9 |
+| M25 | `Uninstalled` com `installed != true` | 8 |
+| M26 | `Uninstalled` só sobre o `Content` | 9 |
+| M27 | A conferência só grava `false` | 10 |
+| M28 | `onRetryClick()` sem incrementar | 11 |
+| M29 | `Uninstalled` também sobre o `Error` | 12 |
+| M30 | O `catch` também emite `Error` para `CancellationException` | 13 |
+| M31 | O `catch` emite `Error` para qualquer exceção | 14 |
