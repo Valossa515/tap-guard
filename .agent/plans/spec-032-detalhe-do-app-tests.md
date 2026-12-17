@@ -201,3 +201,45 @@ As mutações M17 a M31 do bloco `mutations` do contrato (emenda 1.2: o bloco n�
 | M29 | `Uninstalled` também sobre o `Error` | 12 |
 | M30 | O `catch` também emite `Error` para `CancellationException` | 13 |
 | M31 | O `catch` emite `Error` para qualquer exceção | 14 |
+
+### Resultados do BATCH-02 — 2026-12-17
+
+- **Contagem:** `AppDetailViewModelTest` 14 (os 13 cenários do contrato e o `error stays over uninstalled` da emenda 1.2).
+- **Resultado:** todos passaram, com XML novo, na JVM, sem Robolectric.
+- **Só no CI:** nenhum; todos rodam no Windows.
+- **Nomes:** cada caso tem o nome do cenário do contrato (achado do review, como no BATCH-01).
+- **Ajuste depois da primeira rodada de mutações:** o carregador de ícones passou a ser dado por nome (`iconLoader = { _, _ -> null }`). Com o lambda no fim da chamada, a M22 (um parâmetro `scanDevice: ScanDevice? = null` depois do carregador) parava na compilação do teste, porque o lambda caía no parâmetro novo. Nenhum código de produção mudou por causa dos testes.
+
+### Conferência por mutação do BATCH-02 (nenhuma commitada)
+
+**Como rodou:** um script no scratchpad, fora do repositório (`spec032_b02_mutations.py`), com as regras do BATCH-01:
+- trocas exatas, cada uma aparecendo uma vez só, com o diff mostrado (a M21 e a M22 têm duas: o `import` e o uso);
+- a pasta de resultados do `app` apagada antes de cada rodada, e um XML mais novo que o início exigido;
+- só o `AppDetailViewModelTest` rodado;
+- o arquivo devolvido byte a byte num `finally`.
+
+Uma mutação só conta como pega com um teste falhando.
+
+**Primeira rodada:** controle com 14 testes, sem falha. Catorze pegas. A **M22 parou na compilação do teste**, e por isso não contou como pega (ajuste acima).
+
+**Segunda rodada, com o teste corrigido:** novo controle com 14 testes, sem falha, e as 15 mutações de novo.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M17 | `stateIn` com `NotInLastScan` no lugar de `Loading` | Pega | carregando; cancelamento |
+| M18 | Sem o app, `Loading` | Pega | sem varredura; sem o pacote |
+| M19 | Busca só nos alertas | Pega | pacote nos verdes |
+| M20 | Busca sem filtrar pelo pacote | Pega | pacote nos alertas; nos verdes; sem o pacote |
+| M21 | Leitura com `take(1)` | Pega | nova emissão |
+| M22 | Construtor com `scanDevice: ScanDevice? = null` | Pega | construtor sem `ScanDevice` |
+| M23 | `init` chamando `onScreenResumed()` | Pega | nada antes da volta; erro acima do desinstalado |
+| M24 | `onScreenResumed()` sem a conferência | Pega | nada antes da volta; desinstalado; reinstalado; erro acima do desinstalado |
+| M25 | `Uninstalled` com `installed != true` | Pega | sete casos, entre eles nada antes da volta |
+| M26 | `Uninstalled` só sobre o `Content` | Pega | desinstalado sobre o fora da varredura |
+| M27 | A conferência só grava `false` | Pega | reinstalado |
+| M28 | `onRetryClick()` sem incrementar | Pega | cada falha conhecida e "Tentar de novo" |
+| M29 | `Uninstalled` também sobre o `Error` | Pega | erro acima do desinstalado |
+| M30 | `CancellationException` vira `Error` | Pega | cancelamento |
+| M31 | Qualquer exceção vira `Error` | Pega | cancelamento; exceção fora da lista |
+
+**Nenhuma sobreviveu.** A M16 (`ON_START` no lugar de `ON_RESUME`) fica para o BATCH-04.
