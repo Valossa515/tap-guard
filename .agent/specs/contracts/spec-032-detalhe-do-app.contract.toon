@@ -6,11 +6,12 @@
 # Uma permissao nova: android.permission.REQUEST_DELETE_PACKAGES so no manifesto do app (ADR-028); sem @Suppress novo; sem biblioteca nova; sem mudanca de schema nem de build nem de CI
 # Estimativa pelos arquivos com os fatores reais da SPEC-031 (codigo x1.48; testes de ViewModel e adaptador x1.57; Compose x1.3; strings e manifesto sem fator): cerca de 1600 linhas (375 no BATCH-01 e 408 no BATCH-02 e 380 no BATCH-03 e 430 no BATCH-04); corte de reserva: a conferencia de instalado do ViewModel vai ao BATCH-03 se o BATCH-02 passar de 470
 # Emenda 1.1 (2026-12-16; plano aprovado pelo usuario com dois ajustes antes do codigo): (1) a conferencia de instalado roda no ON_RESUME e nunca no ON_START porque o dialogo Desinstalar? do sistema e uma atividade transparente e com ele aberto a T4 so pausa (no retorno vem ON_RESUME e nao ON_START); o efeito vira internal ScreenResumedEffect(onResumed) na AppDetailScreen.kt (BATCH-04) com o teste AppDetailResumeEffectTest que pausa e retoma sem parar (ON_PAUSE e ON_RESUME por um LifecycleRegistry proprio em LocalLifecycleOwner) e a mutacao ON_RESUME por ON_START; (2) quando a tela do sistema nao existe o startSystemScreen mostra a mensagem curta Nao foi possivel abrir essa tela neste celular. (Toast curto; texto system_screen_unavailable) sem fechar o app; cenario missing-activity-shows-short-message-and-does-not-crash-AC-004; bloco mutations com as mutacoes de cada batch
+# Emenda 1.2 (2026-12-17; BATCH-02 antes dos testes): o bloco mutations nao tinha as mutacoes do BATCH-02; entram M17 a M31 pelos cenarios do AppDetailViewModelTest; a M29 (o desinstalado tambem sobre o Error) sobreviveria aos 13 cenarios porque nenhum junta a falha da leitura com a conferencia false; entra o cenario error-stays-over-uninstalled-AC-007 (a tabela de prioridade da arquitetura: a leitura que falhou e Error com qualquer resposta de instalado)
 # Cada linha diz o batch
 
 contract:
   feature-ref: FT-032
-  version: 1.1
+  version: 1.2
 
 layers:
   app-texts:
@@ -54,7 +55,7 @@ layers:
       .agent/plans/spec-032-detalhe-do-app-tests.md,create,BATCH-01: plano de testes (papel tester) e resultados e mutacoes; secoes dos batches seguintes
       .agent/specs/features/spec-032-detalhe-do-app.spec.toon,modify,revisao do architect: emenda 1.2 com a estimativa de 1560 e os batches
 
-mutations[16]{id,batch,change,caught-by}:
+mutations[31]{id,batch,change,caught-by}:
   M1,BATCH-01,explanationRes do S2 devolve o recurso do S3,SignalExplanationTest nine-distinct-explanations-different-from-labels
   M2,BATCH-01,explanationRes do S1 devolve labelRes do S1,SignalExplanationTest nine-distinct-explanations-different-from-labels
   M3,BATCH-01,o texto do S8 perde a segunda frase em strings.xml,SignalExplanationTest each-explanation-has-two-sentences
@@ -71,6 +72,21 @@ mutations[16]{id,batch,change,caught-by}:
   M14,BATCH-01,INTERNET no manifesto do app,MergedManifestTest allowlist-has-request-delete-packages-and-still-refuses-internet
   M15,BATCH-01,InstalledPackageModule liga o verificador a uma classe que sempre responde true,InstalledPackageModuleTest graph-provides-package-manager-installed-package-checker
   M16,BATCH-04,ScreenResumedEffect com Lifecycle.Event.ON_START no lugar de ON_RESUME,AppDetailResumeEffectTest pause-and-resume-without-stop-runs-the-check-again
+  M17,BATCH-02,stateIn com AppDetailUiState.NotInLastScan como valor inicial no lugar de Loading,AppDetailViewModelTest loading-until-first-read
+  M18,BATCH-02,a leitura sem o app devolve AppDetailUiState.Loading no lugar de NotInLastScan,AppDetailViewModelTest no-scan-is-not-in-last-scan e package-absent-is-not-in-last-scan
+  M19,BATCH-02,a busca pelo pacote so nos alertas (sem os verdes),AppDetailViewModelTest package-in-greens-is-content
+  M20,BATCH-02,a busca devolve o primeiro app da varredura sem filtrar pelo pacote,AppDetailViewModelTest package-absent-is-not-in-last-scan e package-in-alerts-is-content
+  M21,BATCH-02,a leitura so com a primeira emissao (take(1)),AppDetailViewModelTest new-emission-updates-content
+  M22,BATCH-02,o construtor injetado ganha scanDevice: ScanDevice? = null,AppDetailViewModelTest injected-constructor-has-no-scan-device
+  M23,BATCH-02,um init que chama onScreenResumed (conferencia antes da volta ao primeiro plano),AppDetailViewModelTest nothing-checked-before-screen-resumed-and-one-check-per-resume
+  M24,BATCH-02,onScreenResumed sem a conferencia,AppDetailViewModelTest nothing-checked-before-screen-resumed-and-one-check-per-resume e not-installed-is-uninstalled-over-content-and-over-not-in-last-scan
+  M25,BATCH-02,Uninstalled com installed != true (ainda nao conferido vira desinstalado),AppDetailViewModelTest nothing-checked-before-screen-resumed-and-one-check-per-resume
+  M26,BATCH-02,Uninstalled so sobre o Content (read is Content no lugar de read != Error),AppDetailViewModelTest not-installed-is-uninstalled-over-content-and-over-not-in-last-scan
+  M27,BATCH-02,a conferencia so grava a resposta false,AppDetailViewModelTest reinstalled-returns-to-content
+  M28,BATCH-02,onRetryClick sem incrementar readAttempts,AppDetailViewModelTest each-expected-type-is-error-and-retry-returns-to-content
+  M29,BATCH-02,Uninstalled tambem sobre o Error (sem read != Error),AppDetailViewModelTest error-stays-over-uninstalled
+  M30,BATCH-02,o catch tambem emite Error para CancellationException,AppDetailViewModelTest cancellation-never-becomes-error
+  M31,BATCH-02,o catch emite Error para qualquer excecao,AppDetailViewModelTest unexpected-exception-is-not-an-error
 
 migrations[0]:
 
@@ -112,7 +128,7 @@ test-strategy:
       file: app/src/test/kotlin/io/github/valossa515/tapguard/ui/appdetail/AppDetailViewModelTest.kt
       type: junit4-jvm
       batch: BATCH-02
-      scenarios[13]:
+      scenarios[14]:
         loading-until-first-read-AC-005
         no-scan-is-not-in-last-scan-AC-005
         package-in-alerts-is-content-AC-005
@@ -124,6 +140,7 @@ test-strategy:
         not-installed-is-uninstalled-over-content-and-over-not-in-last-scan-AC-006
         reinstalled-returns-to-content-AC-006
         each-expected-type-is-error-and-retry-returns-to-content-AC-007
+        error-stays-over-uninstalled-AC-007
         cancellation-never-becomes-error-AC-008
         unexpected-exception-is-not-an-error-AC-008
     - target: AppDetailContent

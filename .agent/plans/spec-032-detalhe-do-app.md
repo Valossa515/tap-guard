@@ -1,6 +1,6 @@
 # Plan: SPEC-032 — Detalhe do app (T4)
 
-> **Status: aprovada pelo usuário em 2026-12-16, com dois ajustes registrados antes do código** (emenda 1.1 do contrato e 1.3 do aceite): a conferência de "ainda instalado" no `ON_RESUME` e nunca no `ON_START`, com um teste de pausar e retomar sem parar; e a mensagem "Não foi possível abrir essa tela neste celular." quando a tela do sistema não existe. BATCH-01 na branch `spec-032-detalhe-do-app-batch-01`.
+> **Status: aprovada pelo usuário em 2026-12-16, com dois ajustes registrados antes do código** (emenda 1.1 do contrato e 1.3 do aceite): a conferência de "ainda instalado" no `ON_RESUME` e nunca no `ON_START`, com um teste de pausar e retomar sem parar; e a mensagem "Não foi possível abrir essa tela neste celular." quando a tela do sistema não existe. BATCH-01 na branch `spec-032-detalhe-do-app-batch-01`; BATCH-02 na `spec-032-detalhe-do-app-batch-02`.
 > [Issue #20](https://github.com/Valossa515/tap-guard/issues/20) · RF-106 e RF-107 · linha T4 e "estados obrigatórios" da §10 · Etapa 3, terceira spec. Depende da SPEC-031 (#19), fechada.
 > A #20 foi movida com `gh project item-edit` de "Backlog" para **"Em andamento"** no [Project 2](https://github.com/users/Valossa515/projects/2) antes deste plano. Uma nova consulta devolveu "Em andamento". Branch `spec-032-detalhe-do-app` criada a partir da `main` atualizada (`118e9ec`).
 > FT-032 **v1.2** (decisões do usuário e revisão do architect, 2026-12-16), `interface: ui`, **`feature.estimate-lines: 1600`** (era 1.300), **quatro batches** (~375, ~408, ~380 e ~430).
@@ -222,7 +222,7 @@ Cada batch compila e passa no `./gradlew build` sozinho; o ViewModel e o conteú
 ## Tarefas
 
 1. [x] BATCH-01 — frases e plataforma: `Signal.explanationRes()` e as nove frases aprovadas; a leitura de "instalado" e o `@Binds`; os intents; a permissão (D2); os testes; conferência por mutação; ADR; plano de testes.
-2. [ ] BATCH-02 — estado da T4: `AppDetailUiState`, `AppDetailViewModel` e o teste; conferência por mutação.
+2. [x] BATCH-02 — estado da T4: `AppDetailUiState`, `AppDetailViewModel` e o teste; conferência por mutação.
 3. [ ] BATCH-03 — conteúdo da T4: `AppDetailContent` com os estados e as frases; os textos; o teste; conferência por mutação.
 4. [ ] BATCH-04 — ações, ligação e fecho: botões, tela com estado, navegação e o pedido de varredura; os testes da navegação, da T2 e o instrumentado do marco; a conferência à mão no emulador; a documentação; `./gradlew build` e a validação do SDD. Fecha a #20.
 
@@ -237,6 +237,25 @@ Cada batch compila e passa no `./gradlew build` sozinho; o ViewModel e o conteú
 - **Para os próximos batches:** o BATCH-02 tem ~408 na revisão do architect. Se passar de 470, a reserva vai para o BATCH-03, como a revisão já prevê.
 - **Review:** dois achados baixos, corrigidos: o KDoc do `startSystemScreen` não dizia que ele precisa do contexto da atividade, e o caso da tela ausente tinha um nome diferente do cenário do contrato.
 - **Build:** o primeiro `./gradlew build` falhou no ktlint e depois no detekt, por uma linha que um junta (até 140 colunas) e o outro recusa (acima de 120). Os intents passaram por um auxiliar privado, a M7, a M8 e a M9 rodaram de novo (pegas), e o build ficou verde: ktlint, detekt, o lint de cada variante, o `koverVerify` do `core-domain` e os 140 testes de unidade do `app`.
+
+## Conferência do BATCH-02 (2026-12-17)
+
+- **Entregue:** `AppDetailUiState`, com os cinco estados, e o `AppDetailViewModel`:
+  - o pacote por injeção assistida;
+  - a última varredura filtrada pelo pacote nos alertas e nos verdes;
+  - a conferência de "instalado" a cada `onScreenResumed()`;
+  - a prioridade `Loading`, `Error`, `Uninstalled` e a varredura, com "ainda não conferido" mostrando o conteúdo;
+  - "Tentar de novo" e o cancelamento.
+
+  O `AppDetailViewModelTest` tem 14 casos.
+- **Emenda 1.2 do contrato, antes dos testes:**
+  - o bloco `mutations` não tinha as mutações do BATCH-02, e entraram da M17 à M31;
+  - a M29 (desinstalado também sobre o erro) sobreviveria aos 13 cenários, então entrou o cenário `error-stays-over-uninstalled` (a tabela de prioridade da arquitetura).
+- **Testes:** 14 casos, todos verdes. 15 mutações, todas pegas (plano de testes). A M22 só foi pega na segunda rodada, depois de um ajuste no teste: na primeira, ela parava na compilação.
+- **Tamanho real:** 408 linhas adicionadas e nenhuma removida (117 de código e 291 de testes, sem Markdown nem artefatos do SDD), contra ~408 da revisão do architect: igual, e abaixo de 470. **O corte de reserva não foi usado:** a conferência de "instalado" fica no BATCH-02. Contra a tabela do plano (~305), código ×1,05 (117 contra 111) e testes ×1,48 (291 contra 196), pelos 14 casos no lugar dos ~9 do plano.
+- **Review:** um achado baixo, corrigido: os casos com os nomes dos cenários do contrato.
+- **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação: ktlint, o detekt nos seis módulos, `lintDebug`, `lintRelease`, `lintVitalAnalyzeRelease`, o lint de cada variante da isca e o `koverVerify` do `core-domain` (97,5% de linhas). Os 154 testes de unidade do `app` passaram (140 e os 14 novos). `validate-spec.sh` com as 65 especificações válidas.
+- **Para o BATCH-03:** continua com ~380 na revisão do architect.
 
 ## Documentação
 
