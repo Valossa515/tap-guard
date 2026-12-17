@@ -47,13 +47,13 @@ class AppDetailViewModelTest {
     }
 
     @Test
-    fun `state is loading until the first read`() =
+    fun `loading until first read`() =
         runTest {
             assertEquals(AppDetailUiState.Loading, collected().uiState.value)
         }
 
     @Test
-    fun `no saved scan is not in last scan`() =
+    fun `no scan is not in last scan`() =
         runTest {
             results.emit(null)
 
@@ -61,7 +61,7 @@ class AppDetailViewModelTest {
         }
 
     @Test
-    fun `package in the alerts is content`() =
+    fun `package in alerts is content`() =
         runTest {
             results.emit(ScanResult(listOf(TARGET_RED, OTHER_RED)))
 
@@ -69,7 +69,7 @@ class AppDetailViewModelTest {
         }
 
     @Test
-    fun `package in the greens is content`() =
+    fun `package in greens is content`() =
         runTest {
             results.emit(ScanResult(listOf(TARGET_GREEN, OTHER_RED)))
 
@@ -77,7 +77,7 @@ class AppDetailViewModelTest {
         }
 
     @Test
-    fun `scan without the package is not in last scan`() =
+    fun `package absent is not in last scan`() =
         runTest {
             results.emit(ScanResult(listOf(OTHER_RED)))
 
@@ -85,7 +85,7 @@ class AppDetailViewModelTest {
         }
 
     @Test
-    fun `new emission updates the content`() =
+    fun `new emission updates content`() =
         runTest {
             results.emit(ScanResult(listOf(TARGET_RED)))
             val viewModel = collected()
@@ -116,7 +116,7 @@ class AppDetailViewModelTest {
     }
 
     @Test
-    fun `nothing is checked before the screen resumes and each resume checks once`() =
+    fun `nothing checked before screen resumed and one check per resume`() =
         runTest {
             installed.answer = false
             results.emit(ScanResult(listOf(TARGET_RED)))
@@ -172,7 +172,7 @@ class AppDetailViewModelTest {
         }
 
     @Test
-    fun `each expected failure type is an error and retry returns to the content`() =
+    fun `each expected type is error and retry returns to content`() =
         runTest {
             val failures =
                 listOf(
@@ -215,7 +215,7 @@ class AppDetailViewModelTest {
         }
 
     @Test
-    fun `cancellation never becomes an error`() =
+    fun `cancellation never becomes error`() =
         runTest {
             results.fail(CancellationException("cancelada"))
 
@@ -223,7 +223,7 @@ class AppDetailViewModelTest {
         }
 
     @Test
-    fun `unexpected exception is not turned into an error`() {
+    fun `unexpected exception is not an error`() {
         val thrown =
             assertThrows(UnsupportedOperationException::class.java) {
                 runTest {
@@ -238,7 +238,7 @@ class AppDetailViewModelTest {
     }
 
     private fun TestScope.collected(): AppDetailViewModel {
-        val viewModel = AppDetailViewModel(TARGET, results, installed) { _, _ -> null }
+        val viewModel = AppDetailViewModel(TARGET, results, installed, iconLoader = { _, _ -> null })
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         runCurrent()
         return viewModel
