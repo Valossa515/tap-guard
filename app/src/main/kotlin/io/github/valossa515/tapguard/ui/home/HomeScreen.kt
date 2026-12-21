@@ -34,10 +34,10 @@ import io.github.valossa515.tapguard.ui.components.RiskLevelIndicator
 import io.github.valossa515.tapguard.ui.components.toUi
 
 /**
- * T2 Início com estado (SPEC-030): liga o [HomeViewModel] ao [HomeContent]. O `hiltViewModel()` daqui
- * é o único do app e só roda pelo padrão do `homeScreen` do `TapGuardNavHost`: os testes de navegação
- * passam uma T2 falsa, sem ViewModel e sem varredura. O [scanRequest] é o pedido de varredura deixado
- * pela T4 (SPEC-032), atendido pelo [ScanRequestEffect].
+ * T2 Início com estado (SPEC-030): liga o [HomeViewModel] ao [HomeContent]. O `hiltViewModel()`
+ * daqui só roda pelo padrão do `homeScreen` do `TapGuardNavHost` (o da T3, pelo `scanResultScreen`):
+ * os testes de navegação passam uma T2 falsa, sem ViewModel e sem varredura. O [scanRequest] é o
+ * pedido de varredura deixado pela T4 (SPEC-032), atendido pelo [ScanRequestEffect].
  */
 @Composable
 fun HomeScreen(
