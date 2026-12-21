@@ -306,3 +306,43 @@ As mutações M32 a M47 do bloco `mutations` do contrato (emenda 1.3: o bloco n�
 | M45 | O verde por `signals.isEmpty()` no lugar do nível | 8 |
 | M46 | Sem a introdução | 6, 7 |
 | M47 | O cabeçalho com `Text(app.packageName)` | 9 |
+
+### Resultados do BATCH-03 — 2026-12-21
+
+- **Contagem:** `AppDetailContentTest` 9 (os nove cenários do contrato, com os nomes deles).
+- **Resultado:** todos passaram, com XML novo, no Robolectric, sem Hilt.
+- **Só no CI:** nenhum; todos rodam no Windows.
+- **Ajuste antes do primeiro verde:** a conferência de "nenhuma frase cortada" falhou sem `maxLines`. No modo gráfico padrão do Robolectric o texto não é medido: cada `TextLayoutResult` tinha uma linha e `didOverflowWidth = true`. Só o caso das nove frases ganhou `@GraphicsMode(NATIVE)`, e nele cada frase tem quatro ou cinco linhas, sem corte (nota no SKILLS). Nenhum código de produção mudou por causa dos testes.
+
+### Conferência por mutação do BATCH-03 (nenhuma commitada)
+
+**Como rodou:** um script no scratchpad, fora do repositório (`spec032_b03_mutations.py`), com as regras dos batches anteriores:
+- trocas exatas, cada uma aparecendo uma vez só, com o diff mostrado (a M35 e a M41 têm duas: os dois botões; o `import` e o uso);
+- a pasta de resultados do `app` apagada antes de cada rodada, e um XML mais novo que o início exigido;
+- só o `AppDetailContentTest` rodado;
+- o arquivo devolvido byte a byte num `finally`, conferido no fim.
+
+Uma mutação só conta como pega com um teste falhando. Nenhuma parou na compilação.
+
+**Controle antes, sem mutação:** 9 testes, sem falha.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M32 | Progresso sem a descrição | Pega | carregando |
+| M33 | `NotInLastScan` com o texto do desinstalado | Pega | fora da última varredura |
+| M34 | `Uninstalled` com o texto do fora da varredura | Pega | desinstalado |
+| M35 | "Verificar agora" com `onClick` vazio | Pega | fora da última varredura; desinstalado |
+| M36 | "Tentar de novo" chama `onScanNowClick` | Pega | erro |
+| M37 | O nome sem `heading` | Pega | cabeçalho |
+| M38 | Sem o `AppIcon` | Pega | cabeçalho |
+| M39 | Selo vermelho fixo | Pega | cabeçalho; verde |
+| M40 | Frases na ordem do conjunto | Pega | nove frases |
+| M41 | `labelRes` no lugar de `explanationRes` | Pega | nove frases; amarelo |
+| M42 | Sem `verticalScroll` | Pega | nove frases |
+| M43 | `maxLines = 1` | Pega | nove frases |
+| M44 | `Signal.entries` sem filtro | Pega | amarelo |
+| M45 | Verde por `signals.isEmpty()` | Pega | verde |
+| M46 | Sem a introdução | Pega | nove frases; amarelo |
+| M47 | `Text(app.packageName)` no cabeçalho | Pega | nenhum pacote |
+
+**Nenhuma sobreviveu.** As M16 e M48 a M64 ficam para o BATCH-04.
