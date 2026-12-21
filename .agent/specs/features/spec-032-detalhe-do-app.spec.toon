@@ -4,14 +4,15 @@
 # Planejada em 2026-12-16
 # Emenda 1.1 (2026-12-16; decisoes do usuario): nove textos aprovados com duas frases curtas cada (o que o app pode fazer ou o fato e depois por que importa num golpe) e o S7 reescrito pelo usuario; desinstalar pela opcao A (ACTION_DELETE com REQUEST_DELETE_PACKAGES exigida pelo MergedManifestTest e registrada num ADR); verde com Nada suspeito encontrado. no lugar das frases; botoes Desinstalar e Ver nas configuracoes; o pacote sai da tela; desinstalar conferido a mao so no emulador e nada desinstalado do A54
 # Emenda 1.2 (2026-12-16; revisao do architect): estimativa de 1600 pelos arquivos do contrato com os fatores reais da SPEC-031 (375 e 408 e 380 e 430); o pacote entra no ViewModel por injecao assistida; instalado por getApplicationEnabledSetting no ON_RESUME; Verificar agora pelo savedStateHandle da entrada da T2 atendido pelo onScanNowClick; o botao de confiavel ja existe na SPEC-032 mas so aparece com onTrustClick nao nulo (a SPEC-033 so passa a acao); ADR-028
+# Emenda 1.3 (2026-12-21; divisao aprovada pelo usuario antes do codigo do BATCH-04): o BATCH-04 reestimado passou de 500 (~552) e vira BATCH-04 acoes e efeitos (~283; Refs #20) e BATCH-05 ligacao e fecho (~270; o unico que fecha a #20); estimate-lines passa a 1850 (421 e 408 e 460 reais nos tres primeiros batches e ~283 e ~270)
 
 feature:
   id: FT-032
   name: SPEC-032 Detalhe do app (T4)
-  version: 1.2
+  version: 1.3
   status: draft
   interface: ui
-  estimate-lines: 1600
+  estimate-lines: 1850
 
 requirement:
   summary: A T4 mostra um app da ultima varredura aberto pelo pacote da rota AppDetailRoute; icone e nome e selo do nivel e cada sinal encontrado explicado numa frase propria em linguagem simples (RF-106); acoes desinstalar e ver nas configuracoes que so abrem telas do sistema (RF-107); marcar como confiavel fica para a SPEC-033 com a tela pronta para receber a acao. Estados carregando e conteudo e fora da ultima verificacao e desinstalado e erro. E o primeiro marco demonstravel da #20 (a isca vermelha com a explicacao) provado por teste instrumentado no job Ponta a ponta
@@ -66,8 +67,9 @@ assumptions[9]:
   Marcar como confiavel e RF-108 sao da SPEC-033 (#21) que depende desta; o item Atende RF-107 da #20 fica com duas das tres acoes
   Estimativa 1600 (era 1300 no plano) pela base real da SPEC-031 sobre os arquivos do contrato: codigo x1.48 sobre a estimativa crua por arquivo e strings e manifesto sem fator; testes de ViewModel e de adaptador x1.57; Compose x1.3; sem testes de banco; sem Markdown nem artefatos do SDD; corte de reserva: a conferencia de instalado vai ao BATCH-03 se o BATCH-02 passar de 470
 
-batches[4]{id,scope,estimate}:
+batches[5]{id,scope,estimate}:
   BATCH-01,Frases e plataforma: Signal.explanationRes e as nove frases; leitura de instalado com Binds; intents de desinstalar e de informacoes do app; permissao e MergedManifestTest; testes; ADR; plano de testes; Refs #20,375 lines
   BATCH-02,Estado da T4: AppDetailUiState e AppDetailViewModel (leitura filtrada e cinco estados e Tentar de novo e instalado na volta e erro e cancelamento); AppDetailViewModelTest; Refs #20,408 lines
   BATCH-03,Conteudo da T4: AppDetailContent com os estados e o cabecalho e as frases na ordem de S1 a S9 e o verde; textos dos estados; AppDetailContentTest; Refs #20,380 lines
-  BATCH-04,Acoes e ligacao e fecho: botoes sem o de confiavel; AppDetailScreen com estado; appDetailScreen no NavHost; Verificar agora levando a varredura da T2; testes da navegacao e da T2 e o instrumentado do marco; conferencia a mao no emulador; documentacao; SPEC-032 concluida; fecha a #20,430 lines
+  BATCH-04,Acoes e efeitos (emenda 1.3): botoes no conteudo com o de confiavel so com a acao; ScreenResumedEffect; HomeScanRequest e ScanRequestEffect e o parametro scanRequest da HomeScreen; AppDetailContentTest +4 e AppDetailResumeEffectTest e ScanRequestEffectTest; sem uso no app ate o BATCH-05; Refs #20,283 lines
+  BATCH-05,Ligacao e fecho (emenda 1.3): AppDetailScreen com estado; appDetailScreen e o pedido de varredura no NavHost; saida do Pacote; AppDetailScreenTest dos dois botoes; TapGuardNavHostTest; o instrumentado do marco; conferencia a mao no emulador; documentacao; SPEC-032 concluida; fecha a #20,270 lines

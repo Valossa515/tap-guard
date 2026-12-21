@@ -1,6 +1,6 @@
 # Plan: SPEC-032 — Detalhe do app (T4)
 
-> **Status: aprovada pelo usuário em 2026-12-16, com dois ajustes registrados antes do código** (emenda 1.1 do contrato e 1.3 do aceite): a conferência de "ainda instalado" no `ON_RESUME` e nunca no `ON_START`, com um teste de pausar e retomar sem parar; e a mensagem "Não foi possível abrir essa tela neste celular." quando a tela do sistema não existe. BATCH-01 na branch `spec-032-detalhe-do-app-batch-01`; BATCH-02 na `spec-032-detalhe-do-app-batch-02`; BATCH-03 na `spec-032-detalhe-do-app-batch-03`.
+> **Status: aprovada pelo usuário em 2026-12-16, com dois ajustes registrados antes do código** (emenda 1.1 do contrato e 1.3 do aceite): a conferência de "ainda instalado" no `ON_RESUME` e nunca no `ON_START`, com um teste de pausar e retomar sem parar; e a mensagem "Não foi possível abrir essa tela neste celular." quando a tela do sistema não existe. BATCH-01 na branch `spec-032-detalhe-do-app-batch-01`; BATCH-02 na `spec-032-detalhe-do-app-batch-02`; BATCH-03 na `spec-032-detalhe-do-app-batch-03`; BATCH-04 na `spec-032-detalhe-do-app-batch-04`. **Divisão do BATCH-04 em BATCH-04 e BATCH-05 aprovada pelo usuário em 2026-12-21** (emenda 1.4 do contrato, 1.3 da spec e 1.4 do aceite), com a estimativa da SPEC-032 em ~1.850.
 > [Issue #20](https://github.com/Valossa515/tap-guard/issues/20) · RF-106 e RF-107 · linha T4 e "estados obrigatórios" da §10 · Etapa 3, terceira spec. Depende da SPEC-031 (#19), fechada.
 > A #20 foi movida com `gh project item-edit` de "Backlog" para **"Em andamento"** no [Project 2](https://github.com/users/Valossa515/projects/2) antes deste plano. Uma nova consulta devolveu "Em andamento". Branch `spec-032-detalhe-do-app` criada a partir da `main` atualizada (`118e9ec`).
 > FT-032 **v1.2** (decisões do usuário e revisão do architect, 2026-12-16), `interface: ui`, **`feature.estimate-lines: 1600`** (era 1.300), **quatro batches** (~375, ~408, ~380 e ~430).
@@ -217,14 +217,15 @@ O `MergedManifestTest` passa a exigir a permissão. O architect registra num ADR
 
 Cada batch compila e passa no `./gradlew build` sozinho; o ViewModel e o conteúdo ficam sem uso até o BATCH-04, como na SPEC-031. A leitura de "instalado" vem antes do ViewModel, porque o grafo do Hilt não compila sem o `@Binds` (a mesma ordem dos ícones na SPEC-031).
 
-**Nos PRs do BATCH-01 ao BATCH-03, só "Refs #20":** nenhum Closes, Fixes ou Resolves seguido do número, nem em tabela. Só o BATCH-04 fecha a #20.
+**Nos PRs do BATCH-01 ao BATCH-04, só "Refs #20":** nenhum Closes, Fixes ou Resolves seguido do número, nem em tabela. Só o BATCH-05 fecha a #20 (divisão aprovada em 2026-12-21).
 
 ## Tarefas
 
 1. [x] BATCH-01 — frases e plataforma: `Signal.explanationRes()` e as nove frases aprovadas; a leitura de "instalado" e o `@Binds`; os intents; a permissão (D2); os testes; conferência por mutação; ADR; plano de testes.
 2. [x] BATCH-02 — estado da T4: `AppDetailUiState`, `AppDetailViewModel` e o teste; conferência por mutação.
 3. [x] BATCH-03 — conteúdo da T4: `AppDetailContent` com os estados e as frases; os textos; o teste; conferência por mutação.
-4. [ ] BATCH-04 — ações, ligação e fecho: botões, tela com estado, navegação e o pedido de varredura; os testes da navegação, da T2 e o instrumentado do marco; a conferência à mão no emulador; a documentação; `./gradlew build` e a validação do SDD. Fecha a #20.
+4. [ ] BATCH-04 — ações e efeitos: os botões no conteúdo, o `ScreenResumedEffect`, o `HomeScanRequest`, o `ScanRequestEffect` e o parâmetro da `HomeScreen`; os testes deles; conferência por mutação. Refs #20.
+5. [ ] BATCH-05 — ligação e fecho: a tela com estado, o `NavHost` com o pedido de varredura, a saída do "Pacote"; o teste dos dois botões, o da navegação e o instrumentado do marco; a conferência à mão no emulador; a documentação; `./gradlew build` e a validação do SDD. Fecha a #20.
 
 ## Conferência do BATCH-01 (2026-12-16)
 
@@ -284,6 +285,7 @@ Cada batch compila e passa no `./gradlew build` sozinho; o ViewModel e o conteú
 
 ### Teste novo: a ligação dos dois botões com o sistema
 
+- **Ajuste do usuário (2026-12-21):** o teste abre a T4 de um pacote falso, `com.example.fake`, diferente do pacote do Tap Guard. Assim a mutação dos `Intent` com o pacote do próprio app no lugar do pacote da rota passa a ser pega, e as duas mutações (botões trocados, M65; pacote do próprio app, M66) entram no contrato (emenda 1.4). O teste é do BATCH-05.
 - **O quê:** um teste no Robolectric da `AppDetailScreen` com estado, com o ViewModel criado no teste (a porta e o verificador falsos, como no `AppDetailViewModelTest`) e passado pelo parâmetro `viewModel`, sem Hilt. Ele toca em "Desinstalar" e em "Ver nas configurações" e confere, com `shadowOf(activity).nextStartedActivity`, a ação de cada `Intent` (`ACTION_DELETE` e `ACTION_APPLICATION_DETAILS_SETTINGS`) e o pacote do app (`package:<pacote>`).
 - **Mutações:**
   - **botões trocados:** "Desinstalar" com o `appInfoIntent` e "Ver nas configurações" com o `uninstallIntent`;
@@ -308,7 +310,7 @@ Cada batch compila e passa no `./gradlew build` sozinho; o ViewModel e o conteú
 
 Com os testes de Compose ×1,28 acima da estimativa, como no BATCH-03, o total chegaria a ~620.
 
-### Proposta de divisão (aguarda a aprovação do usuário antes do código)
+### Divisão (aprovada pelo usuário em 2026-12-21; emenda 1.4)
 
 | Batch | Escopo | Código | Testes | Total | PR |
 | --- | --- | --- | --- | --- | --- |
@@ -316,7 +318,7 @@ Com os testes de Compose ×1,28 acima da estimativa, como no BATCH-03, o total c
 | BATCH-05 | **Ligação e fecho:** a `AppDetailScreen` com estado; o `appDetailScreen` e o pedido de varredura no `TapGuardNavHost`; a saída do "Pacote"; o teste dos dois botões (emenda 1.4); o `TapGuardNavHostTest`; o instrumentado com o cenário novo; a conferência à mão no emulador; a documentação; a SPEC-032 concluída; mutações M57 a M66 | ~70 | ~200 | **~270** | fecha a #20 |
 
 - **Cada batch passa no build sozinho:** no BATCH-04 a `HomeScreen` ganha o parâmetro com padrão `None`, e os botões e o efeito da T4 ficam sem uso até o BATCH-05, como o conteúdo neste batch.
-- **Se for aprovada:** a spec ganha o quinto batch (`feature.estimate-lines` passa a ~1.850: os reais 421, 408 e 460 e os ~283 e ~270 estimados, ~1.842 arredondado), a regra "só o último batch fecha a #20" passa ao BATCH-05, e o aceite AC-018 é ajustado.
+- **Registrado na emenda 1.4:** a spec ganha o quinto batch (`feature.estimate-lines` passa a ~1.850: os reais 421, 408 e 460 e os ~283 e ~270 estimados, ~1.842 arredondado), a regra "só o último batch fecha a #20" passa ao BATCH-05, e o aceite AC-018 foi ajustado.
 
 ## Documentação
 
