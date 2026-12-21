@@ -16,10 +16,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 /**
- * O ícone de um app na linha da T3 (SPEC-031), pedido ao [loader] só quando a linha é composta: numa
- * lista, só as linhas à vista. O tamanho em pixels sai de 40 dp na densidade da tela. Enquanto o ícone
- * carrega, e quando o pacote não existe mais (o carregador devolve `null`), fica o
- * [AppIconPlaceholder]. O ícone é decorativo: o nome do app está na linha.
+ * O ícone de um app na linha da T3 (SPEC-031) e no cabeçalho da T4 (SPEC-032), pedido ao [loader] só
+ * quando é composto: numa lista, só as linhas à vista. O tamanho em pixels sai de 40 dp na densidade
+ * da tela. Enquanto o ícone carrega, e quando o pacote não existe mais (o carregador devolve `null`),
+ * fica o [AppIconPlaceholder]. O ícone é decorativo: o nome do app está ao lado.
  */
 @Composable
 fun AppIcon(

@@ -15,7 +15,7 @@
     <string name="risk_level_yellow_short">Merece atenção</string>
     <string name="risk_level_red_short">Perfil de golpe</string>
 
-    <!-- Rótulos curtos dos sinais (SPEC-031), juntados nos motivos da linha da T3 e reaproveitados pela T4.
+    <!-- Rótulos curtos dos sinais (SPEC-031), juntados nos motivos da linha da T3. A T4 nunca os mostra: usa as explicações abaixo.
          "pode" só nos sinais que vêm de uma declaração ou de um pedido de permissão; os outros descrevem um fato
          ou um estado do aparelho. -->
     <string name="signal_untrusted_install_source_label">instalado fora da loja</string>

@@ -20,9 +20,9 @@ import io.github.valossa515.tapguard.R
 import io.github.valossa515.tapguard.ui.theme.LocalTapGuardDarkTheme
 
 /**
- * Selo do nível de um app na T3 (SPEC-031): cor, ícone e texto curto na tela, com as cores e os
- * ícones do [RiskLevelIndicator] da T2 (RNF-06: o nível nunca só pela cor). O ícone não tem
- * descrição: o texto curto já diz o nível, e é ele que o leitor de tela lê.
+ * Selo do nível de um app na T3 (SPEC-031) e na T4 (SPEC-032): cor, ícone e texto curto na tela, com
+ * as cores e os ícones do [RiskLevelIndicator] da T2 (RNF-06: o nível nunca só pela cor). O ícone não
+ * tem descrição: o texto curto já diz o nível, e é ele que o leitor de tela lê.
  */
 @Composable
 fun RiskLevelBadge(
