@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.valossa515.tapguard.R
 import io.github.valossa515.tapguard.core.domain.scan.ResultApp
 import io.github.valossa515.tapguard.core.domain.signal.Signal
@@ -48,6 +50,17 @@ fun AppDetailScreen(
         )
         Text(text = stringResource(id = R.string.app_detail_package_name, packageName))
     }
+}
+
+/**
+ * Chama [onResumed] a cada `ON_RESUME` da T4, o primeiro na abertura: é quando a tela com estado
+ * confere se o pacote ainda está instalado. `ON_RESUME`, e nunca `ON_START`: o diálogo "Desinstalar?"
+ * do sistema é uma atividade transparente, e com ele aberto a T4 só pausa; na volta vem `ON_RESUME`
+ * sem `ON_START` (emenda 1.1).
+ */
+@Composable
+internal fun ScreenResumedEffect(onResumed: () -> Unit) {
+    LifecycleEventEffect(event = Lifecycle.Event.ON_RESUME) { onResumed() }
 }
 
 /**
