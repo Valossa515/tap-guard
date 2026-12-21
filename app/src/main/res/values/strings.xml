@@ -44,6 +44,13 @@
     <!-- Aviso curto quando o celular não tem a tela do sistema pedida pela T4 (SPEC-032): o app não fecha. -->
     <string name="system_screen_unavailable">Não foi possível abrir essa tela neste celular.</string>
 
+    <!-- Estados da T4 (SPEC-032, seção 10): a introdução das frases dos sinais e as mensagens fora do conteúdo. A T4 só
+         lê, então o erro é de leitura. -->
+    <string name="app_detail_intro">O que encontramos neste app:</string>
+    <string name="app_detail_not_in_last_scan">Este app não aparece na última verificação.</string>
+    <string name="app_detail_uninstalled">Este app não está mais instalado.</string>
+    <string name="app_detail_error">Não conseguimos mostrar este app agora. Tente de novo.</string>
+
     <!-- Junção dos motivos da linha da T3 (SPEC-031): por recursos, e não pelo ListFormatter, para seguir o idioma dos rótulos. -->
     <string name="scan_result_reasons_join">%1$s, %2$s</string>
     <string name="scan_result_reasons_join_last">%1$s e %2$s</string>
