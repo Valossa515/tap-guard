@@ -51,6 +51,12 @@
     <string name="app_detail_uninstalled">Este app não está mais instalado.</string>
     <string name="app_detail_error">Não conseguimos mostrar este app agora. Tente de novo.</string>
 
+    <!-- Ações da T4 (SPEC-032, RF-107): cada uma só abre uma tela do sistema. "Marcar como confiável" aparece só com a
+         ação da SPEC-033; a T4 da SPEC-032 não o mostra. -->
+    <string name="app_detail_uninstall">Desinstalar</string>
+    <string name="app_detail_open_settings">Ver nas configurações</string>
+    <string name="app_detail_trust">Marcar como confiável</string>
+
     <!-- Junção dos motivos da linha da T3 (SPEC-031): por recursos, e não pelo ListFormatter, para seguir o idioma dos rótulos. -->
     <string name="scan_result_reasons_join">%1$s, %2$s</string>
     <string name="scan_result_reasons_join_last">%1$s e %2$s</string>

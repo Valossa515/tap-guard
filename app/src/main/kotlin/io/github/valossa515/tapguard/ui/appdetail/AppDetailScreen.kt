@@ -11,7 +11,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,6 +22,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.valossa515.tapguard.R
 import io.github.valossa515.tapguard.core.domain.scan.ResultApp
 import io.github.valossa515.tapguard.core.domain.signal.Signal
@@ -49,6 +53,17 @@ fun AppDetailScreen(
 }
 
 /**
+ * Chama [onResumed] a cada `ON_RESUME` da T4, o primeiro na abertura: é quando a tela com estado
+ * confere se o pacote ainda está instalado. `ON_RESUME`, e nunca `ON_START`: o diálogo "Desinstalar?"
+ * do sistema é uma atividade transparente, e com ele aberto a T4 só pausa; na volta vem `ON_RESUME`
+ * sem `ON_START` (emenda 1.1).
+ */
+@Composable
+internal fun ScreenResumedEffect(onResumed: () -> Unit) {
+    LifecycleEventEffect(event = Lifecycle.Event.ON_RESUME) { onResumed() }
+}
+
+/**
  * As saídas da T4 (SPEC-032, RF-107). As ações sobre o app recebem o pacote dele; cada uma só abre uma
  * tela do sistema ou navega, e quem monta é a tela com estado.
  *
@@ -73,6 +88,8 @@ data class AppDetailActions(
  *   tela e o selo do nível. Num alerta, "O que encontramos neste app:" e a explicação de cada sinal
  *   numa linha própria, na ordem de S1 a S9 (`Signal.entries`), sem cortar o texto: a coluna rola.
  *   Num verde, só "Nada suspeito encontrado.", mesmo com sinais (Q1). O pacote não aparece (RNF-07).
+ * - **Ações, só no conteúdo:** "Desinstalar" e "Ver nas configurações", e "Marcar como confiável"
+ *   só com `onTrustClick`; cada uma recebe o pacote do app.
  */
 @Composable
 fun AppDetailContent(
@@ -126,6 +143,7 @@ fun AppDetailContent(
 
             is AppDetailUiState.Content -> {
                 AppDetails(app = uiState.app, iconLoader = iconLoader)
+                AppActions(app = uiState.app, actions = actions)
             }
         }
     }
@@ -179,6 +197,28 @@ private fun AppDetails(
                 text = stringResource(id = signal.explanationRes()),
                 style = MaterialTheme.typography.bodyLarge,
             )
+        }
+    }
+}
+
+/**
+ * As ações sobre o app (RF-107), abaixo das frases: "Desinstalar" e "Ver nas configurações" abrem
+ * telas do sistema pela tela com estado; "Marcar como confiável" só aparece com a ação da SPEC-033.
+ */
+@Composable
+private fun AppActions(
+    app: ResultApp,
+    actions: AppDetailActions,
+) {
+    Button(onClick = { actions.onUninstallClick(app.packageName) }) {
+        Text(text = stringResource(id = R.string.app_detail_uninstall))
+    }
+    OutlinedButton(onClick = { actions.onOpenSettingsClick(app.packageName) }) {
+        Text(text = stringResource(id = R.string.app_detail_open_settings))
+    }
+    actions.onTrustClick?.let { onTrustClick ->
+        TextButton(onClick = { onTrustClick(app.packageName) }) {
+            Text(text = stringResource(id = R.string.app_detail_trust))
         }
     }
 }

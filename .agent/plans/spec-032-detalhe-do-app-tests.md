@@ -346,3 +346,95 @@ Uma mutação só conta como pega com um teste falhando. Nenhuma parou na compil
 | M47 | `Text(app.packageName)` no cabeçalho | Pega | nenhum pacote |
 
 **Nenhuma sobreviveu.** As M16 e M48 a M64 ficam para o BATCH-04.
+
+## BATCH-04 — Ações e efeitos
+
+### Escopo
+
+Os nove cenários do contrato para o BATCH-04 (emenda 1.4), em três classes, todas no Robolectric com Compose e sem Hilt:
+- **`AppDetailContentTest` +4:**
+  - "Desinstalar" e "Ver nas configurações" entregam o pacote do app, cada um ao seu lambda;
+  - sem `onTrustClick`, nenhum botão de confiável;
+  - com `onTrustClick`, "Marcar como confiável" aparece e entrega o pacote (o caminho da SPEC-033);
+  - nenhum dos três botões fora do conteúdo, mesmo com `onTrustClick`.
+- **`AppDetailResumeEffectTest`:** o `ScreenResumedEffect` não chama nada abaixo de `RESUMED` e chama uma vez no primeiro `ON_RESUME`; pausar e retomar sem parar (`ON_PAUSE` e `ON_RESUME`, como com o diálogo transparente de desinstalar) chama de novo.
+- **`ScanRequestEffectTest`:** um pedido pendente varre uma vez e depois é marcado como atendido; uma recomposição com um pedido pendente novo não varre de novo; sem pedido, nada.
+
+**Fica de fora:**
+- **A `AppDetailScreen` com estado, o `NavHost` e o instrumentado:** são do BATCH-05 (emenda 1.4).
+- **`HomeScanRequest`:** `data class` sem lógica (contrato, `excluded`).
+- **A ligação do `ScanRequestEffect` na `HomeScreen`:** a `HomeScreen` com estado só roda pelo `hiltViewModel()`, coberta pelo instrumentado (ADR-025). O caminho do pedido até a T2 é conferido no `TapGuardNavHostTest` do BATCH-05.
+
+### Infraestrutura
+
+- **Base:** `createEmptyComposeRule()` com uma `ComponentActivity` do `Robolectric.buildActivity`, `TapGuardTheme` e `@Config(sdk = [36])`, como no BATCH-03.
+- **Ações:** listas com os pacotes recebidos por "Desinstalar", "Ver nas configurações" e "Marcar como confiável". Os botões ficam abaixo das frases e são alcançados com `performScrollTo`.
+- **Ciclo de vida:** um `LifecycleOwner` do teste com um `LifecycleRegistry` próprio, passado pelo `LocalLifecycleOwner` do `lifecycle-runtime-compose`. O teste o move de estado:
+  - começa em `CREATED`, para o primeiro `ON_RESUME` ser o do teste (pega a M53, que chamaria na composição);
+  - pausar e retomar é `ON_PAUSE` e depois `ON_RESUME`, sem `ON_STOP` nem `ON_START` (pega a M16).
+- **Pedido de varredura:** um `HomeScanRequest` num `mutableStateOf`, com um registro em ordem de "varreu" e "atendido". A recomposição troca o pedido por outro objeto também pendente, como o `NavHost` faria ao recompor com um lambda novo.
+
+### Robolectric com Compose
+
+| # | Classe | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- | --- |
+| 1 | `AppDetailContentTest` | Conteúdo vermelho; toque em "Desinstalar" e em "Ver nas configurações" | Cada lambda recebe só `com.example.target`, uma vez | AC-012 |
+| 2 | `AppDetailContentTest` | Conteúdo sem `onTrustClick` | Nenhum "Marcar como confiável"; "Desinstalar" e "Ver nas configurações" aparecem | AC-012 |
+| 3 | `AppDetailContentTest` | Conteúdo com `onTrustClick`; toque em "Marcar como confiável" | O lambda de confiável recebe o pacote; os outros dois, nada | AC-012 |
+| 4 | `AppDetailContentTest` | Os quatro estados fora do conteúdo, com `onTrustClick` | Nenhum dos três botões | AC-012 |
+| 5 | `AppDetailResumeEffectTest` | Dono em `CREATED`; depois `RESUMED` | Nenhuma chamada antes; uma depois | AC-006 |
+| 6 | `AppDetailResumeEffectTest` | Dono em `RESUMED`; `ON_PAUSE` e `ON_RESUME` | Uma chamada e depois duas | AC-006 |
+| 7 | `ScanRequestEffectTest` | Pedido pendente | "varreu" e depois "atendido", uma vez cada | AC-014 |
+| 8 | `ScanRequestEffectTest` | Pedido pendente; recomposição com outro pedido pendente | Uma varredura só | AC-014 |
+| 9 | `ScanRequestEffectTest` | `HomeScanRequest.None` | Nenhuma varredura nem "atendido" | AC-014 |
+
+### Conferência por mutação planejada (nenhuma commitada)
+
+As mutações do bloco `mutations` do contrato para o BATCH-04: a M16 e a M48 à M56 (emenda 1.4). Mesmas regras dos batches anteriores.
+
+| # | Mutação | Deve ser pega por |
+| --- | --- | --- |
+| M16 | `ON_START` no lugar de `ON_RESUME` | 6 |
+| M48 | "Desinstalar" chama `onOpenSettingsClick` | 1 |
+| M49 | "Ver nas configurações" passa `app.label` | 1 |
+| M50 | Confiável sempre visível (`onTrustClick ?: {}`) | 2 |
+| M51 | Confiável chama `onUninstallClick` | 3 |
+| M52 | "Desinstalar" e "Ver nas configurações" também no `Uninstalled` | 4 |
+| M53 | `LaunchedEffect(Unit)` no lugar do `LifecycleEventEffect` | 5, 6 |
+| M54 | Sem `request.onHandled()` | 7 |
+| M55 | `onScanNow` direto na composição | 8 |
+| M56 | Sem o `if (request.pending)` | 9 |
+
+### Resultados do BATCH-04 — 2026-12-21
+
+- **Contagem:** `AppDetailContentTest` 13 (os 9 do BATCH-03 e os 4 das ações), `AppDetailResumeEffectTest` 2 e `ScanRequestEffectTest` 3. Cada caso tem o nome do cenário do contrato.
+- **Resultado:** todos passaram de primeira, com XML novo, no Robolectric, sem Hilt.
+- **Só no CI:** nenhum; todos rodam no Windows.
+- **Nenhum código de produção mudou por causa dos testes.**
+
+### Conferência por mutação do BATCH-04 (nenhuma commitada)
+
+**Como rodou:** um script no scratchpad, fora do repositório (`spec032_b04_mutations.py`), com as regras dos batches anteriores:
+- trocas exatas, cada uma aparecendo uma vez só, com o diff mostrado (a M53 tem duas: o uso e o `import` do `LaunchedEffect`);
+- a pasta de resultados do `app` apagada antes de cada rodada, e um XML mais novo que o início exigido;
+- só as classes de teste da mutação rodadas;
+- os dois arquivos de produção (`AppDetailScreen.kt` e `HomeScreen.kt`) devolvidos byte a byte num `finally`, conferidos no fim.
+
+Uma mutação só conta como pega com um teste falhando. Nenhuma parou na compilação.
+
+**Controle antes, sem mutação:** 18 testes das três classes, sem falha.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M16 | `ON_START` no lugar de `ON_RESUME` | Pega | pausar e retomar sem parar |
+| M48 | "Desinstalar" chama `onOpenSettingsClick` | Pega | os dois botões com o pacote |
+| M49 | "Ver nas configurações" passa `app.label` | Pega | os dois botões com o pacote |
+| M50 | Confiável sempre visível | Pega | sem a ação, sem o botão |
+| M51 | Confiável chama `onUninstallClick` | Pega | com a ação, o botão entrega o pacote |
+| M52 | Os dois botões também no `Uninstalled` | Pega | botões só no conteúdo |
+| M53 | `LaunchedEffect(Unit)` no lugar do `LifecycleEventEffect` | Pega | primeiro `ON_RESUME`; pausar e retomar |
+| M54 | Sem `request.onHandled()` | Pega | o pedido varre e é atendido; recomposição |
+| M55 | `onScanNow` direto na composição | Pega | recomposição |
+| M56 | Sem o `if (request.pending)` | Pega | sem pedido, nada |
+
+**Nenhuma sobreviveu.** A M57 à M66 ficam para o BATCH-05.
