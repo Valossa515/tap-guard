@@ -49,6 +49,9 @@ class AppDetailContentTest {
     private var scanNowClicks = 0
     private var retries = 0
     private val requestedIcons = mutableListOf<String>()
+    private val uninstalls = mutableListOf<String>()
+    private val settings = mutableListOf<String>()
+    private val trusts = mutableListOf<String>()
     private val state = mutableStateOf<AppDetailUiState>(AppDetailUiState.Loading)
 
     @Test
@@ -171,13 +174,67 @@ class AppDetailContentTest {
         }
     }
 
-    private fun show(uiState: AppDetailUiState) {
+    @Test
+    fun `uninstall and settings buttons pass the package`() {
+        show(content(RiskLevel.RED, *Signal.entries.toTypedArray()))
+
+        click(UNINSTALL)
+        assertEquals(listOf(PACKAGE), uninstalls)
+        assertEquals(emptyList<String>(), settings)
+        click(OPEN_SETTINGS)
+
+        assertEquals(listOf(PACKAGE), uninstalls)
+        assertEquals(listOf(PACKAGE), settings)
+    }
+
+    @Test
+    fun `no trust action means no trust button`() {
+        show(content(RiskLevel.RED, Signal.BANK_LOOKALIKE))
+
+        assertExists(UNINSTALL, OPEN_SETTINGS)
+        assertDoesNotExist(TRUST)
+    }
+
+    @Test
+    fun `trust action shows button and passes the package`() {
+        show(content(RiskLevel.YELLOW, Signal.SMS_PERMISSION), withTrust = true)
+
+        click(TRUST)
+
+        assertEquals(listOf(PACKAGE), trusts)
+        assertEquals(emptyList<String>(), uninstalls + settings)
+    }
+
+    @Test
+    fun `buttons only in content`() {
+        show(AppDetailUiState.Loading, withTrust = true)
+        val states =
+            listOf(
+                AppDetailUiState.Loading,
+                AppDetailUiState.NotInLastScan,
+                AppDetailUiState.Uninstalled,
+                AppDetailUiState.Error,
+            )
+
+        states.forEach { uiState ->
+            state.value = uiState
+            compose.waitForIdle()
+
+            assertDoesNotExist(UNINSTALL, OPEN_SETTINGS, TRUST)
+        }
+    }
+
+    private fun show(
+        uiState: AppDetailUiState,
+        withTrust: Boolean = false,
+    ) {
         state.value = uiState
         val actions =
             AppDetailActions(
-                onUninstallClick = {},
-                onOpenSettingsClick = {},
+                onUninstallClick = { uninstalls += it },
+                onOpenSettingsClick = { settings += it },
                 onScanNowClick = { scanNowClicks++ },
+                onTrustClick = if (withTrust) ({ trusts += it }) else null,
             )
         val loader =
             AppIconLoader { packageName, _ ->
@@ -210,6 +267,13 @@ class AppDetailContentTest {
                 ),
         ),
     )
+
+    private fun click(text: String) {
+        compose
+            .onNodeWithText(text)
+            .performScrollTo()
+            .performClick()
+    }
 
     private fun layoutOf(text: String): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()
@@ -249,6 +313,9 @@ class AppDetailContentTest {
         const val SCAN_NOW = "Verificar agora"
         const val RETRY = "Tentar de novo"
         const val INTRO = "O que encontramos neste app:"
+        const val UNINSTALL = "Desinstalar"
+        const val OPEN_SETTINGS = "Ver nas configurações"
+        const val TRUST = "Marcar como confiável"
         const val SMS_EXPLANATION =
             "Pode ler ou receber SMS. Golpes usam isso para pegar os códigos de confirmação que o banco manda por " +
                 "mensagem."
