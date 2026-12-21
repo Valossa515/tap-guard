@@ -224,7 +224,7 @@ Cada batch compila e passa no `./gradlew build` sozinho; o ViewModel e o conteú
 1. [x] BATCH-01 — frases e plataforma: `Signal.explanationRes()` e as nove frases aprovadas; a leitura de "instalado" e o `@Binds`; os intents; a permissão (D2); os testes; conferência por mutação; ADR; plano de testes.
 2. [x] BATCH-02 — estado da T4: `AppDetailUiState`, `AppDetailViewModel` e o teste; conferência por mutação.
 3. [x] BATCH-03 — conteúdo da T4: `AppDetailContent` com os estados e as frases; os textos; o teste; conferência por mutação.
-4. [ ] BATCH-04 — ações e efeitos: os botões no conteúdo, o `ScreenResumedEffect`, o `HomeScanRequest`, o `ScanRequestEffect` e o parâmetro da `HomeScreen`; os testes deles; conferência por mutação. Refs #20.
+4. [x] BATCH-04 — ações e efeitos: os botões no conteúdo, o `ScreenResumedEffect`, o `HomeScanRequest`, o `ScanRequestEffect` e o parâmetro da `HomeScreen`; os testes deles; conferência por mutação. Refs #20.
 5. [ ] BATCH-05 — ligação e fecho: a tela com estado, o `NavHost` com o pedido de varredura, a saída do "Pacote"; o teste dos dois botões, o da navegação e o instrumentado do marco; a conferência à mão no emulador; a documentação; `./gradlew build` e a validação do SDD. Fecha a #20.
 
 ## Conferência do BATCH-01 (2026-12-16)
@@ -280,6 +280,25 @@ Cada batch compila e passa no `./gradlew build` sozinho; o ViewModel e o conteú
 - **Review:** dois achados baixos, corrigidos: o comentário dos rótulos curtos no `strings.xml` dizia que a T4 os reaproveita, e os KDocs do `AppIcon` e do `RiskLevelBadge` falavam só da T3.
 - **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação: ktlint, o detekt nos seis módulos, `lintDebug`, `lintRelease`, `lintVitalAnalyzeRelease`, o lint de cada variante da isca e o `koverVerify` do `core-domain` (97,5% de linhas). Os 163 testes de unidade do `app` passaram (154 e os 9 novos). `validate-spec.sh` com as 65 especificações válidas.
 - **Para o BATCH-04:** ~430 na revisão do architect, menos o `AppDetailActions` (já entregue), mais a saída do "Pacote" e o cenário instrumentado novo da emenda 1.3.
+
+## Conferência do BATCH-04 (2026-12-21)
+
+- **Entregue:**
+  - no `AppDetailContent`, só no conteúdo, "Desinstalar" (`Button`) e "Ver nas configurações" (`OutlinedButton`) com o pacote do app, e "Marcar como confiável" (`TextButton`) só com a ação;
+  - os três textos;
+  - o `ScreenResumedEffect` no `ON_RESUME`;
+  - o `HomeScanRequest` e o `ScanRequestEffect`, com o parâmetro `scanRequest` da `HomeScreen` (padrão `None`).
+
+  Nada disso é ligado ao `NavHost` ainda: a ligação é do BATCH-05.
+- **Emenda 1.4, antes do código:** a divisão aprovada, a estimativa de ~1.850, o `AppDetailScreenTest` do BATCH-05 com `com.example.fake` e as mutações M65 e M66.
+- **Testes:** 9 casos novos (4 no `AppDetailContentTest`, 2 no `AppDetailResumeEffectTest` e 3 no `ScanRequestEffectTest`), todos verdes de primeira. 10 mutações (M16 e M48 a M56), todas pegas (plano de testes).
+- **Tamanho real:** 307 linhas adicionadas e 6 removidas (88 de código, com 6 de XML, e 219 de testes, sem Markdown nem artefatos do SDD), contra ~283 da divisão: **8% acima**, e abaixo de 500. Código ×0,98 (88 contra ~90) e testes ×1,13 (219 contra ~193):
+  - o `AppDetailResumeEffectTest` (77 contra ~45) tem um `LifecycleOwner` próprio e o KDoc do motivo;
+  - o `ScanRequestEffectTest` (72 contra ~50) registra a ordem de "varreu" e "atendido" e força a recomposição;
+  - os 4 casos das ações (~67) ficaram abaixo dos ~98 estimados.
+- **Review:** um achado baixo, corrigido: o KDoc da `HomeScreen` dizia que o `hiltViewModel()` dela é o único do app (antigo, mas no parágrafo que este batch mudou).
+- **Build:** o primeiro `./gradlew build --rerun-tasks` parou no detekt, com uma linha de 128 colunas no mesmo KDoc, que o detekt da conferência do commit não tinha acusado. O parágrafo foi refeito. O segundo build ficou verde, sem aviso de compilação: ktlint, o detekt nos seis módulos, `lintDebug`, `lintRelease`, `lintVitalAnalyzeRelease`, o lint de cada variante da isca e o `koverVerify` do `core-domain` (97,5% de linhas). Os 172 testes de unidade do `app` passaram (163 e os 9 novos). `validate-spec.sh` com as 65 especificações válidas.
+- **Para o BATCH-05:** continua com ~270.
 
 ## Preparação do BATCH-04 (anotada em 2026-12-21, pedido do usuário)
 

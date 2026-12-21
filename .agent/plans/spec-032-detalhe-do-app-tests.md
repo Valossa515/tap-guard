@@ -404,3 +404,37 @@ As mutações do bloco `mutations` do contrato para o BATCH-04: a M16 e a M48 à
 | M54 | Sem `request.onHandled()` | 7 |
 | M55 | `onScanNow` direto na composição | 8 |
 | M56 | Sem o `if (request.pending)` | 9 |
+
+### Resultados do BATCH-04 — 2026-12-21
+
+- **Contagem:** `AppDetailContentTest` 13 (os 9 do BATCH-03 e os 4 das ações), `AppDetailResumeEffectTest` 2 e `ScanRequestEffectTest` 3. Cada caso tem o nome do cenário do contrato.
+- **Resultado:** todos passaram de primeira, com XML novo, no Robolectric, sem Hilt.
+- **Só no CI:** nenhum; todos rodam no Windows.
+- **Nenhum código de produção mudou por causa dos testes.**
+
+### Conferência por mutação do BATCH-04 (nenhuma commitada)
+
+**Como rodou:** um script no scratchpad, fora do repositório (`spec032_b04_mutations.py`), com as regras dos batches anteriores:
+- trocas exatas, cada uma aparecendo uma vez só, com o diff mostrado (a M53 tem duas: o uso e o `import` do `LaunchedEffect`);
+- a pasta de resultados do `app` apagada antes de cada rodada, e um XML mais novo que o início exigido;
+- só as classes de teste da mutação rodadas;
+- os dois arquivos de produção (`AppDetailScreen.kt` e `HomeScreen.kt`) devolvidos byte a byte num `finally`, conferidos no fim.
+
+Uma mutação só conta como pega com um teste falhando. Nenhuma parou na compilação.
+
+**Controle antes, sem mutação:** 18 testes das três classes, sem falha.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M16 | `ON_START` no lugar de `ON_RESUME` | Pega | pausar e retomar sem parar |
+| M48 | "Desinstalar" chama `onOpenSettingsClick` | Pega | os dois botões com o pacote |
+| M49 | "Ver nas configurações" passa `app.label` | Pega | os dois botões com o pacote |
+| M50 | Confiável sempre visível | Pega | sem a ação, sem o botão |
+| M51 | Confiável chama `onUninstallClick` | Pega | com a ação, o botão entrega o pacote |
+| M52 | Os dois botões também no `Uninstalled` | Pega | botões só no conteúdo |
+| M53 | `LaunchedEffect(Unit)` no lugar do `LifecycleEventEffect` | Pega | primeiro `ON_RESUME`; pausar e retomar |
+| M54 | Sem `request.onHandled()` | Pega | o pedido varre e é atendido; recomposição |
+| M55 | `onScanNow` direto na composição | Pega | recomposição |
+| M56 | Sem o `if (request.pending)` | Pega | sem pedido, nada |
+
+**Nenhuma sobreviveu.** A M57 à M66 ficam para o BATCH-05.
