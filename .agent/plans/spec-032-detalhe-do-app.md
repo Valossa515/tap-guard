@@ -280,6 +280,44 @@ Cada batch compila e passa no `./gradlew build` sozinho; o ViewModel e o conteú
 - **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação: ktlint, o detekt nos seis módulos, `lintDebug`, `lintRelease`, `lintVitalAnalyzeRelease`, o lint de cada variante da isca e o `koverVerify` do `core-domain` (97,5% de linhas). Os 163 testes de unidade do `app` passaram (154 e os 9 novos). `validate-spec.sh` com as 65 especificações válidas.
 - **Para o BATCH-04:** ~430 na revisão do architect, menos o `AppDetailActions` (já entregue), mais a saída do "Pacote" e o cenário instrumentado novo da emenda 1.3.
 
+## Preparação do BATCH-04 (anotada em 2026-12-21, pedido do usuário)
+
+### Teste novo: a ligação dos dois botões com o sistema
+
+- **O quê:** um teste no Robolectric da `AppDetailScreen` com estado, com o ViewModel criado no teste (a porta e o verificador falsos, como no `AppDetailViewModelTest`) e passado pelo parâmetro `viewModel`, sem Hilt. Ele toca em "Desinstalar" e em "Ver nas configurações" e confere, com `shadowOf(activity).nextStartedActivity`, a ação de cada `Intent` (`ACTION_DELETE` e `ACTION_APPLICATION_DETAILS_SETTINGS`) e o pacote do app (`package:<pacote>`).
+- **Mutações:**
+  - **botões trocados:** "Desinstalar" com o `appInfoIntent` e "Ver nas configurações" com o `uninstallIntent`;
+  - **pacote errado:** o pacote do próprio Tap Guard (`context.packageName`) no lugar do pacote do app. O parâmetro `packageName` da rota não serve como mutação, porque tem o mesmo valor do pacote do app, e o teste não teria como pegá-la.
+- **Contrato:** uma emenda 1.4, antes do código do BATCH-04, para:
+  - tirar a ligação dos intents da linha `excluded` da `AppDetailScreen` com estado (o `hiltViewModel` com `creationCallback` continua só no instrumentado);
+  - incluir o arquivo de teste e os cenários;
+  - incluir as duas mutações (M65 e M66).
+- **A conferência à mão no emulador (AC-016) continua:** o diálogo do sistema, a tela de informações e o "Este app não está mais instalado." na volta.
+
+### Reestimativa do BATCH-04: ~552, acima de 500
+
+| Item | Linhas |
+| --- | --- |
+| Revisão do architect (código 174 e testes 258) | ~430 |
+| `AppDetailActions`, já entregue no BATCH-03 | −15 |
+| Saída do "Pacote" (o texto, a `AppDetailScreen` antiga e os dois casos do `TapGuardNavHostTest`; a linha do instrumentado já estava contada) | +5 |
+| Cenário instrumentado novo da emenda 1.3 (sem botão de confiável), 10 × 1,3 | +13 |
+| `AppDetailResumeEffectTest` (emenda 1.1), que a tabela do architect não contava, 35 × 1,3 | +45 |
+| Teste novo dos dois botões, 55 × 1,3 | +72 |
+| **Total** | **~552** |
+
+Com os testes de Compose ×1,28 acima da estimativa, como no BATCH-03, o total chegaria a ~620.
+
+### Proposta de divisão (aguarda a aprovação do usuário antes do código)
+
+| Batch | Escopo | Código | Testes | Total | PR |
+| --- | --- | --- | --- | --- | --- |
+| BATCH-04 | **Ações e efeitos**, sem uso no app até o BATCH-05: os botões no `AppDetailContent` (com o de confiável só com a ação) e os três textos; o `ScreenResumedEffect`; o `HomeScanRequest`, o `ScanRequestEffect` e o parâmetro `scanRequest` da `HomeScreen` (padrão `None`); `AppDetailContentTest` +4, `AppDetailResumeEffectTest` e `ScanRequestEffectTest`; mutações M16, M48 a M56 | ~90 | ~193 | **~283** | Refs #20 |
+| BATCH-05 | **Ligação e fecho:** a `AppDetailScreen` com estado; o `appDetailScreen` e o pedido de varredura no `TapGuardNavHost`; a saída do "Pacote"; o teste dos dois botões (emenda 1.4); o `TapGuardNavHostTest`; o instrumentado com o cenário novo; a conferência à mão no emulador; a documentação; a SPEC-032 concluída; mutações M57 a M66 | ~70 | ~200 | **~270** | fecha a #20 |
+
+- **Cada batch passa no build sozinho:** no BATCH-04 a `HomeScreen` ganha o parâmetro com padrão `None`, e os botões e o efeito da T4 ficam sem uso até o BATCH-05, como o conteúdo neste batch.
+- **Se for aprovada:** a spec ganha o quinto batch (`feature.estimate-lines` passa a ~1.850: os reais 421, 408 e 460 e os ~283 e ~270 estimados, ~1.842 arredondado), a regra "só o último batch fecha a #20" passa ao BATCH-05, e o aceite AC-018 é ajustado.
+
 ## Documentação
 
 - **ADR novo** (`decisions.md`, escrito pelo architect): a T4 sobre a porta da T3, a conferência de "instalado", o desinstalar (D2) e a ligação do confiável para a SPEC-033. O ADR-025 passa a citar três `hiltViewModel()`.
