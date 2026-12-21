@@ -16,6 +16,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,14 +36,17 @@ import io.github.valossa515.tapguard.ui.components.toUi
 /**
  * T2 Início com estado (SPEC-030): liga o [HomeViewModel] ao [HomeContent]. O `hiltViewModel()` daqui
  * é o único do app e só roda pelo padrão do `homeScreen` do `TapGuardNavHost`: os testes de navegação
- * passam uma T2 falsa, sem ViewModel e sem varredura.
+ * passam uma T2 falsa, sem ViewModel e sem varredura. O [scanRequest] é o pedido de varredura deixado
+ * pela T4 (SPEC-032), atendido pelo [ScanRequestEffect].
  */
 @Composable
 fun HomeScreen(
     navigation: HomeNavigation,
     modifier: Modifier = Modifier,
+    scanRequest: HomeScanRequest = HomeScanRequest.None,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
+    ScanRequestEffect(request = scanRequest, onScanNow = viewModel::onScanNowClick)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     HomeContent(
         uiState = uiState,
@@ -50,6 +54,25 @@ fun HomeScreen(
         navigation = navigation,
         modifier = modifier,
     )
+}
+
+/**
+ * Atende o pedido de varredura da T4 (SPEC-032) uma vez: com o pedido pendente, chama [onScanNow] e
+ * marca o pedido como atendido. Uma recomposição com o mesmo pedido pendente não varre de novo, porque
+ * o efeito só recomeça quando o pedido sai e volta. Um pedido durante a varredura da abertura cai na
+ * trava do toque duplo do [HomeViewModel]: uma varredura só.
+ */
+@Composable
+internal fun ScanRequestEffect(
+    request: HomeScanRequest,
+    onScanNow: () -> Unit,
+) {
+    if (request.pending) {
+        LaunchedEffect(Unit) {
+            onScanNow()
+            request.onHandled()
+        }
+    }
 }
 
 /**
