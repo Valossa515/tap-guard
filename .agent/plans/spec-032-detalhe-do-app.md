@@ -1,6 +1,6 @@
 # Plan: SPEC-032 — Detalhe do app (T4)
 
-> **Status: aprovada pelo usuário em 2026-12-16, com dois ajustes registrados antes do código** (emenda 1.1 do contrato e 1.3 do aceite): a conferência de "ainda instalado" no `ON_RESUME` e nunca no `ON_START`, com um teste de pausar e retomar sem parar; e a mensagem "Não foi possível abrir essa tela neste celular." quando a tela do sistema não existe. BATCH-01 na branch `spec-032-detalhe-do-app-batch-01`; BATCH-02 na `spec-032-detalhe-do-app-batch-02`.
+> **Status: aprovada pelo usuário em 2026-12-16, com dois ajustes registrados antes do código** (emenda 1.1 do contrato e 1.3 do aceite): a conferência de "ainda instalado" no `ON_RESUME` e nunca no `ON_START`, com um teste de pausar e retomar sem parar; e a mensagem "Não foi possível abrir essa tela neste celular." quando a tela do sistema não existe. BATCH-01 na branch `spec-032-detalhe-do-app-batch-01`; BATCH-02 na `spec-032-detalhe-do-app-batch-02`; BATCH-03 na `spec-032-detalhe-do-app-batch-03`.
 > [Issue #20](https://github.com/Valossa515/tap-guard/issues/20) · RF-106 e RF-107 · linha T4 e "estados obrigatórios" da §10 · Etapa 3, terceira spec. Depende da SPEC-031 (#19), fechada.
 > A #20 foi movida com `gh project item-edit` de "Backlog" para **"Em andamento"** no [Project 2](https://github.com/users/Valossa515/projects/2) antes deste plano. Uma nova consulta devolveu "Em andamento". Branch `spec-032-detalhe-do-app` criada a partir da `main` atualizada (`118e9ec`).
 > FT-032 **v1.2** (decisões do usuário e revisão do architect, 2026-12-16), `interface: ui`, **`feature.estimate-lines: 1600`** (era 1.300), **quatro batches** (~375, ~408, ~380 e ~430).
@@ -223,7 +223,7 @@ Cada batch compila e passa no `./gradlew build` sozinho; o ViewModel e o conteú
 
 1. [x] BATCH-01 — frases e plataforma: `Signal.explanationRes()` e as nove frases aprovadas; a leitura de "instalado" e o `@Binds`; os intents; a permissão (D2); os testes; conferência por mutação; ADR; plano de testes.
 2. [x] BATCH-02 — estado da T4: `AppDetailUiState`, `AppDetailViewModel` e o teste; conferência por mutação.
-3. [ ] BATCH-03 — conteúdo da T4: `AppDetailContent` com os estados e as frases; os textos; o teste; conferência por mutação.
+3. [x] BATCH-03 — conteúdo da T4: `AppDetailContent` com os estados e as frases; os textos; o teste; conferência por mutação.
 4. [ ] BATCH-04 — ações, ligação e fecho: botões, tela com estado, navegação e o pedido de varredura; os testes da navegação, da T2 e o instrumentado do marco; a conferência à mão no emulador; a documentação; `./gradlew build` e a validação do SDD. Fecha a #20.
 
 ## Conferência do BATCH-01 (2026-12-16)
@@ -256,6 +256,67 @@ Cada batch compila e passa no `./gradlew build` sozinho; o ViewModel e o conteú
 - **Review:** um achado baixo, corrigido: os casos com os nomes dos cenários do contrato.
 - **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação: ktlint, o detekt nos seis módulos, `lintDebug`, `lintRelease`, `lintVitalAnalyzeRelease`, o lint de cada variante da isca e o `koverVerify` do `core-domain` (97,5% de linhas). Os 154 testes de unidade do `app` passaram (140 e os 14 novos). `validate-spec.sh` com as 65 especificações válidas.
 - **Para o BATCH-03:** continua com ~380 na revisão do architect.
+
+## Conferência do BATCH-03 (2026-12-21)
+
+- **Entregue:** o `AppDetailContent` sem estado, numa coluna que rola:
+  - `Loading` com o progresso descrito "Carregando";
+  - `NotInLastScan` e `Uninstalled` com a mensagem de cada um e "Verificar agora";
+  - `Error` com a mensagem e "Tentar de novo";
+  - no `Content`, o cabeçalho (ícone ou espaço neutro, o nome como título e o selo) e, nos alertas, "O que encontramos neste app:" com a explicação de cada sinal na ordem de S1 a S9, sem cortar; no verde, só "Nada suspeito encontrado." (Q1).
+
+  Também o `AppDetailActions` (o `onTrustClick` anulável) e os quatro textos dos estados. O `AppDetailContentTest` tem 9 casos.
+- **Emenda 1.3 do contrato, antes do código:**
+  - o bloco `mutations` não tinha as mutações do BATCH-03 nem as do BATCH-04 além da M16: entraram a M32 à M47 e a M48 à M64;
+  - a M64 (a `AppDetailScreen` passando um `onTrustClick` não nulo) sobreviveria a todos os cenários, então entrou o cenário instrumentado `decoy-detail-has-uninstall-and-settings-and-no-trust-button` (BATCH-04);
+  - **a saída do texto "Pacote: …" passou ao BATCH-04:** o `TapGuardNavHostTest` (dois casos) e o `HomeScreenTest` instrumentado ainda o conferem e só mudam no BATCH-04. Tirá-lo agora quebraria o build deste batch e o job "Ponta a ponta".
+- **Testes:** 9 casos, todos verdes. 16 mutações, todas pegas (plano de testes). O caso das nove frases roda com `@GraphicsMode(NATIVE)`, porque só nele o Robolectric mede o texto.
+- **Tamanho real:** 460 linhas adicionadas e 8 removidas (168 de código, com 8 de XML, e 292 de testes, sem Markdown nem artefatos do SDD), contra ~380 da revisão do architect: **21% acima**, e abaixo de 500. Código ×1,11 (168 contra 152) e testes ×1,28 (292 contra 228):
+  - as nove frases e os nove rótulos curtos escritos à mão no teste (~35 linhas);
+  - a conferência de corte pelo `TextLayoutResult` e da rolagem até a última frase (emenda 1.3);
+  - o `AppDetailActions` inteiro aqui, que a estimativa contava no BATCH-04;
+  - os KDocs do `AppIcon` e do `RiskLevelBadge` (achado do review).
+- **Review:** dois achados baixos, corrigidos: o comentário dos rótulos curtos no `strings.xml` dizia que a T4 os reaproveita, e os KDocs do `AppIcon` e do `RiskLevelBadge` falavam só da T3.
+- **Build:** `./gradlew build --rerun-tasks` verde, sem aviso de compilação: ktlint, o detekt nos seis módulos, `lintDebug`, `lintRelease`, `lintVitalAnalyzeRelease`, o lint de cada variante da isca e o `koverVerify` do `core-domain` (97,5% de linhas). Os 163 testes de unidade do `app` passaram (154 e os 9 novos). `validate-spec.sh` com as 65 especificações válidas.
+- **Para o BATCH-04:** ~430 na revisão do architect, menos o `AppDetailActions` (já entregue), mais a saída do "Pacote" e o cenário instrumentado novo da emenda 1.3.
+
+## Preparação do BATCH-04 (anotada em 2026-12-21, pedido do usuário)
+
+### Teste novo: a ligação dos dois botões com o sistema
+
+- **O quê:** um teste no Robolectric da `AppDetailScreen` com estado, com o ViewModel criado no teste (a porta e o verificador falsos, como no `AppDetailViewModelTest`) e passado pelo parâmetro `viewModel`, sem Hilt. Ele toca em "Desinstalar" e em "Ver nas configurações" e confere, com `shadowOf(activity).nextStartedActivity`, a ação de cada `Intent` (`ACTION_DELETE` e `ACTION_APPLICATION_DETAILS_SETTINGS`) e o pacote do app (`package:<pacote>`).
+- **Mutações:**
+  - **botões trocados:** "Desinstalar" com o `appInfoIntent` e "Ver nas configurações" com o `uninstallIntent`;
+  - **pacote errado:** o pacote do próprio Tap Guard (`context.packageName`) no lugar do pacote do app. O parâmetro `packageName` da rota não serve como mutação, porque tem o mesmo valor do pacote do app, e o teste não teria como pegá-la.
+- **Contrato:** uma emenda 1.4, antes do código do BATCH-04, para:
+  - tirar a ligação dos intents da linha `excluded` da `AppDetailScreen` com estado (o `hiltViewModel` com `creationCallback` continua só no instrumentado);
+  - incluir o arquivo de teste e os cenários;
+  - incluir as duas mutações (M65 e M66).
+- **A conferência à mão no emulador (AC-016) continua:** o diálogo do sistema, a tela de informações e o "Este app não está mais instalado." na volta.
+
+### Reestimativa do BATCH-04: ~552, acima de 500
+
+| Item | Linhas |
+| --- | --- |
+| Revisão do architect (código 174 e testes 258) | ~430 |
+| `AppDetailActions`, já entregue no BATCH-03 | −15 |
+| Saída do "Pacote" (o texto, a `AppDetailScreen` antiga e os dois casos do `TapGuardNavHostTest`; a linha do instrumentado já estava contada) | +5 |
+| Cenário instrumentado novo da emenda 1.3 (sem botão de confiável), 10 × 1,3 | +13 |
+| `AppDetailResumeEffectTest` (emenda 1.1), que a tabela do architect não contava, 35 × 1,3 | +45 |
+| Teste novo dos dois botões, 55 × 1,3 | +72 |
+| **Total** | **~552** |
+
+Com os testes de Compose ×1,28 acima da estimativa, como no BATCH-03, o total chegaria a ~620.
+
+### Proposta de divisão (aguarda a aprovação do usuário antes do código)
+
+| Batch | Escopo | Código | Testes | Total | PR |
+| --- | --- | --- | --- | --- | --- |
+| BATCH-04 | **Ações e efeitos**, sem uso no app até o BATCH-05: os botões no `AppDetailContent` (com o de confiável só com a ação) e os três textos; o `ScreenResumedEffect`; o `HomeScanRequest`, o `ScanRequestEffect` e o parâmetro `scanRequest` da `HomeScreen` (padrão `None`); `AppDetailContentTest` +4, `AppDetailResumeEffectTest` e `ScanRequestEffectTest`; mutações M16, M48 a M56 | ~90 | ~193 | **~283** | Refs #20 |
+| BATCH-05 | **Ligação e fecho:** a `AppDetailScreen` com estado; o `appDetailScreen` e o pedido de varredura no `TapGuardNavHost`; a saída do "Pacote"; o teste dos dois botões (emenda 1.4); o `TapGuardNavHostTest`; o instrumentado com o cenário novo; a conferência à mão no emulador; a documentação; a SPEC-032 concluída; mutações M57 a M66 | ~70 | ~200 | **~270** | fecha a #20 |
+
+- **Cada batch passa no build sozinho:** no BATCH-04 a `HomeScreen` ganha o parâmetro com padrão `None`, e os botões e o efeito da T4 ficam sem uso até o BATCH-05, como o conteúdo neste batch.
+- **Se for aprovada:** a spec ganha o quinto batch (`feature.estimate-lines` passa a ~1.850: os reais 421, 408 e 460 e os ~283 e ~270 estimados, ~1.842 arredondado), a regra "só o último batch fecha a #20" passa ao BATCH-05, e o aceite AC-018 é ajustado.
 
 ## Documentação
 

@@ -756,7 +756,7 @@
 
 ## ADR-028 — Detalhe do app: desinstalar pelo diálogo do sistema com `REQUEST_DELETE_PACKAGES`, a T4 sobre a porta da T3 e a nova verificação pela T2
 - **Date:** 2026-12-16
-- **Status:** Aceita (SPEC-032 BATCH-01, #20). A opção A do desinstalar foi decidida pelo usuário em 2026-12-16, com dois ajustes na aprovação do plano (`ON_RESUME` e o aviso sem a tela do sistema). Explicações dos sinais, verificação de instalado, telas do sistema e a permissão no BATCH-01 (2026-12-16). O `AppDetailViewModel` com a injeção assistida e a prioridade dos estados no BATCH-02 (2026-12-17).
+- **Status:** Aceita (SPEC-032 BATCH-01, #20). A opção A do desinstalar foi decidida pelo usuário em 2026-12-16, com dois ajustes na aprovação do plano (`ON_RESUME` e o aviso sem a tela do sistema). Explicações dos sinais, verificação de instalado, telas do sistema e a permissão no BATCH-01 (2026-12-16). O `AppDetailViewModel` com a injeção assistida e a prioridade dos estados no BATCH-02 (2026-12-17). O `AppDetailContent` sem estado, com os estados, o cabeçalho e as frases na ordem de S1 a S9, no BATCH-03 (2026-12-21).
 - **Context:**
   - A T4 (RF-106, RF-107) mostra um app da última varredura e oferece desinstalar, ver nas configurações e, na SPEC-033, marcar como confiável.
   - A regra do projeto: o app nunca desinstala nem bloqueia sozinho, só abre a tela do sistema.

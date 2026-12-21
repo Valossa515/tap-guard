@@ -243,3 +243,106 @@ Uma mutação só conta como pega com um teste falhando.
 | M31 | Qualquer exceção vira `Error` | Pega | cancelamento; exceção fora da lista |
 
 **Nenhuma sobreviveu.** A M16 (`ON_START` no lugar de `ON_RESUME`) fica para o BATCH-04.
+
+## BATCH-03 — Conteúdo da T4
+
+### Escopo
+
+- **`AppDetailContent`** (`AppDetailContentTest`, Robolectric com Compose, sem Hilt): os nove cenários do contrato (emenda 1.3).
+  - **Fora do conteúdo:** `Loading` com o progresso descrito "Carregando"; `NotInLastScan` e `Uninstalled` com a mensagem de cada um e "Verificar agora", que chama `actions.onScanNowClick`; `Error` com a mensagem e "Tentar de novo", que chama `onRetryClick`. Cada botão chama só o seu lambda.
+  - **Cabeçalho:** o espaço neutro de 40 dp com um carregador sem ícone, o nome como o único título (`heading`) para o leitor de tela e o texto do selo.
+  - **Frases:** num vermelho com os nove sinais fora de ordem, "O que encontramos neste app:" e as nove frases exatas, escritas à mão, na ordem de S1 a S9; a última alcançada pela rolagem e nenhuma cortada (emenda 1.3); num amarelo com um sinal, só a frase dele, sem o rótulo curto.
+  - **Verde (Q1):** com S2 e S3, "Nada suspeito encontrado." e o selo "Nada suspeito", sem a introdução nem as frases.
+  - **Pacote (AC-002):** em nenhum dos cinco estados o pacote aparece, nem "Pacote".
+
+**Fica de fora:**
+- **Os botões das ações e o de confiável:** são do BATCH-04 (AC-012), com os quatro cenários de ações.
+- **`AppDetailActions`:** `data class` de lambdas sem lógica (contrato, `excluded`).
+- **A `AppDetailScreen` antiga e o texto do pacote dela:** ficam até o BATCH-04 (emenda 1.3); o `TapGuardNavHostTest` continua conferindo "Pacote: …".
+
+### Infraestrutura
+
+- **Base:** o padrão do `ScanResultContentTest`: `createEmptyComposeRule()` com uma `ComponentActivity` do `Robolectric.buildActivity`, `TapGuardTheme` e `@Config(sdk = [36])`; o estado num `mutableStateOf` para trocar sem compor de novo.
+- **Ações:** um `AppDetailActions` com contadores, e um contador para o `onRetryClick`.
+- **Ícones:** `AppIconLoader` que devolve `null` e guarda os pacotes pedidos.
+- **Dados:** `ResultApp` com `aRiskResult` dos fixtures do domínio, com o pacote `com.example.target`.
+- **Ordem das frases:** pelo topo de cada nó (`getUnclippedBoundsInRoot`), estritamente crescente, porque a coluna compõe tudo, mesmo fora da tela.
+- **Texto cortado:** o `TextLayoutResult` de cada frase, pela ação de semântica `GetTextLayoutResult`, sem `hasVisualOverflow`.
+- **Rolagem:** `performScrollTo` na frase do S9 e `assertIsDisplayed`: sem um pai que rola, o `performScrollTo` falha.
+
+### Robolectric com Compose — `AppDetailContentTest`
+
+| # | Cenário | Esperado | Aceite |
+| --- | --- | --- | --- |
+| 1 | `Loading` | O título e o progresso indeterminado descrito "Carregando"; nenhuma mensagem nem botão | AC-009 |
+| 2 | `NotInLastScan`; toque em "Verificar agora" | "Este app não aparece na última verificação."; um `onScanNowClick` e nenhum `onRetryClick`; sem progresso | AC-009 |
+| 3 | `Uninstalled`; toque em "Verificar agora" | "Este app não está mais instalado."; um `onScanNowClick` e nenhum `onRetryClick`; sem a mensagem do fora da varredura | AC-009 |
+| 4 | `Error`; toque em "Tentar de novo" | "Não conseguimos mostrar este app agora. Tente de novo."; um `onRetryClick` e nenhum `onScanNowClick` | AC-009 |
+| 5 | Amarelo com S8 e carregador sem ícone | O espaço neutro de 40 dp e o pacote pedido ao carregador; o nome é o único título; "Merece atenção" | AC-010 |
+| 6 | Vermelho com os nove sinais em ordem inversa | A introdução e as nove frases exatas, de cima para baixo na ordem de S1 a S9; nenhuma cortada; a do S9 aparece depois da rolagem; nenhum rótulo curto | AC-010 |
+| 7 | Amarelo com S8 | A introdução e só a frase do S8; nenhuma das outras oito; sem "pode ler ou receber SMS" | AC-010 |
+| 8 | Verde com S2 e S3 | "Nada suspeito encontrado." e "Nada suspeito"; sem a introdução nem as frases do S2 e do S3 | AC-011 |
+| 9 | Os cinco estados, com o conteúdo vermelho e o verde | Nenhum texto com o pacote nem com "Pacote" | AC-002 |
+
+### Conferência por mutação planejada (nenhuma commitada)
+
+As mutações M32 a M47 do bloco `mutations` do contrato (emenda 1.3: o bloco não tinha as do BATCH-03). Mesmas regras dos batches anteriores.
+
+| # | Mutação | Deve ser pega por |
+| --- | --- | --- |
+| M32 | Progresso sem a descrição | 1 |
+| M33 | `NotInLastScan` com o texto do desinstalado | 2 |
+| M34 | `Uninstalled` com o texto do fora da varredura | 3 |
+| M35 | "Verificar agora" com `onClick` vazio nos dois estados | 2, 3 |
+| M36 | "Tentar de novo" chama `actions.onScanNowClick` | 4 |
+| M37 | O nome sem `heading` | 5 |
+| M38 | O cabeçalho sem o `AppIcon` | 5 |
+| M39 | `RiskLevelBadge(RiskLevelUi.RED)` fixo | 5, 8 |
+| M40 | As frases na ordem do conjunto do app | 6 |
+| M41 | `labelRes` no lugar de `explanationRes` | 6, 7 |
+| M42 | Sem `verticalScroll` | 6 |
+| M43 | Cada frase com `maxLines = 1` | 6 |
+| M44 | As frases de `Signal.entries` sem filtrar | 7 |
+| M45 | O verde por `signals.isEmpty()` no lugar do nível | 8 |
+| M46 | Sem a introdução | 6, 7 |
+| M47 | O cabeçalho com `Text(app.packageName)` | 9 |
+
+### Resultados do BATCH-03 — 2026-12-21
+
+- **Contagem:** `AppDetailContentTest` 9 (os nove cenários do contrato, com os nomes deles).
+- **Resultado:** todos passaram, com XML novo, no Robolectric, sem Hilt.
+- **Só no CI:** nenhum; todos rodam no Windows.
+- **Ajuste antes do primeiro verde:** a conferência de "nenhuma frase cortada" falhou sem `maxLines`. No modo gráfico padrão do Robolectric o texto não é medido: cada `TextLayoutResult` tinha uma linha e `didOverflowWidth = true`. Só o caso das nove frases ganhou `@GraphicsMode(NATIVE)`, e nele cada frase tem quatro ou cinco linhas, sem corte (nota no SKILLS). Nenhum código de produção mudou por causa dos testes.
+
+### Conferência por mutação do BATCH-03 (nenhuma commitada)
+
+**Como rodou:** um script no scratchpad, fora do repositório (`spec032_b03_mutations.py`), com as regras dos batches anteriores:
+- trocas exatas, cada uma aparecendo uma vez só, com o diff mostrado (a M35 e a M41 têm duas: os dois botões; o `import` e o uso);
+- a pasta de resultados do `app` apagada antes de cada rodada, e um XML mais novo que o início exigido;
+- só o `AppDetailContentTest` rodado;
+- o arquivo devolvido byte a byte num `finally`, conferido no fim.
+
+Uma mutação só conta como pega com um teste falhando. Nenhuma parou na compilação.
+
+**Controle antes, sem mutação:** 9 testes, sem falha.
+
+| # | Mutação | Resultado | Testes que falharam |
+| --- | --- | --- | --- |
+| M32 | Progresso sem a descrição | Pega | carregando |
+| M33 | `NotInLastScan` com o texto do desinstalado | Pega | fora da última varredura |
+| M34 | `Uninstalled` com o texto do fora da varredura | Pega | desinstalado |
+| M35 | "Verificar agora" com `onClick` vazio | Pega | fora da última varredura; desinstalado |
+| M36 | "Tentar de novo" chama `onScanNowClick` | Pega | erro |
+| M37 | O nome sem `heading` | Pega | cabeçalho |
+| M38 | Sem o `AppIcon` | Pega | cabeçalho |
+| M39 | Selo vermelho fixo | Pega | cabeçalho; verde |
+| M40 | Frases na ordem do conjunto | Pega | nove frases |
+| M41 | `labelRes` no lugar de `explanationRes` | Pega | nove frases; amarelo |
+| M42 | Sem `verticalScroll` | Pega | nove frases |
+| M43 | `maxLines = 1` | Pega | nove frases |
+| M44 | `Signal.entries` sem filtro | Pega | amarelo |
+| M45 | Verde por `signals.isEmpty()` | Pega | verde |
+| M46 | Sem a introdução | Pega | nove frases; amarelo |
+| M47 | `Text(app.packageName)` no cabeçalho | Pega | nenhum pacote |
+
+**Nenhuma sobreviveu.** As M16 e M48 a M64 ficam para o BATCH-04.
